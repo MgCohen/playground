@@ -2514,3 +2514,17 @@ A toy root splits a task into 2 children with `spawn_child` (`inApp: false`), th
 | The root reports done | Pass | About 2 minutes after the start |
 | Files, archive, reports | Pass | `a.txt` = alpha, `b.txt` = beta. Child A archived, child B not. Both child reports reached the root |
 | `orch supervisor stop` | Pass | Port 7871 does not answer. No repository file changed. The live store and port 7777 not used |
+
+## Fix: race in the stream filter test (2026-11-28)
+
+On a fast PC, `StreamFilterTests.The_http_api_takes_a_stream_parameter` failed each run: 826 passed, 1 failed.
+
+| # | Finding | Fix |
+|---|---|---|
+| SF-F1 | The supervisor runs inside the `WebApplicationFactory`. It forwards the child question `toolu_c` to the parent (also stream `C`) before the test reads `/api/stream?stream=C&kind=question`. The stream then holds 2 question events, and the test expected exactly 1 | The test checks that the stream holds the asked question and not the question of the other stream. The forward is correct behavior |
+
+### Test results
+
+| Step | Result |
+|---|---|
+| `dotnet test --solution Orchestrator.slnx`, 3 runs | Pass each run: 827 passed, 0 failed, 13 skipped |
