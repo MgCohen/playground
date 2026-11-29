@@ -2823,3 +2823,61 @@ Findings:
 - The user deferred the approval of the M plan (Q8). Q8 stays open. No default applies, and no step starts.
 - The Parakeet spike on port 7830 is stopped. Start it again only after the approval: `dotnet run --project spikes/m1-dictation`.
 - The tests with the user's own voice (PC and phone) did not run.
+
+## Blazor navigation spikes (2026-11-22)
+
+Eight spikes build the same two-page app with one navigation option each. The spec is `spikes/blazor-nav/SPEC.md` (flows F1 to F7). Each folder has a `RESULT.md`. The analysis is on the Spikes and Microsoft tabs of `docs/motion-prior-art.html`.
+
+| Spike | Shape | Result |
+|---|---|---|
+| 01 native | Blazor `Router`, `NavigationManager` | F5 fails by design (no keep-alive) |
+| 02 Toolbelt ViewTransition | View transitions around the router | Works; the direction is a mark that we set by hand |
+| 03 Bit.Brouter | Its own router with hooks and keep-alive | F1 to F5 pass after a `StateHasChanged` fix; no typed result |
+| 04 ReactiveUI | View-model stack | URL stays `/`; back does nothing after a tab change |
+| 05 MASA PageStack | UI kit with tabs and a stack | Pushed pages are full-screen dialogs; `StackPop` fires two times |
+| 06 Ant ReuseTabs | UI kit with kept tabs | F4 is one visit late (no activation hook) |
+| 07 Router + PageHost (own) | Default `Router`, our `PageHost` in `<Found>`, one `Navigator` | F1 to F7 pass; F4 needs a state subscription |
+| 08 SiteRouter (own) | No `Router`, one `NavState` (Oqtane model) | F1 to F7 pass; needs `MapFallback`; not-found gives 200 |
+
+Findings:
+- The best fit is spike 07. Bit.Brouter is the best library.
+- No library waits for the end of a page transition. Toolbelt and Brouter resolve when the browser captures the old page. Brouter has a 500 ms fallback timer, which probably explains its 500 ms gap in a hidden pane. MASA listens for `transitionend`.
+- Blazor has no native `@onanimationend`. The official custom events (`[EventHandler]`, `registerCustomEventType`) were not checked when we made the motion waits. Our `getAnimations` + `finished` wait still fits the pipeline better: it gives a `Task`, and it ends at once when no animation runs (lesson I13).
+- .NET 11 throws when a custom event name is the same as its browser event name. MASA 1.11.9 registers `transitionend` with the same name.
+- Microsoft declines a page stack and keep-alive. Transitions (#10389) and nested routes (#11212) are in ".NET 12 Planning".
+
+### Official mechanisms, measured (spike 09, 2026-11-22)
+
+Spike `spikes/blazor-nav/09-official` measures the official parts that the first spikes did not test. The data is in its `RESULT.md`.
+
+| Mechanism | Measured | Fit for our pipeline |
+|---|---|---|
+| Custom event on `animationend`, `transitionend`, `animationcancel` | Same latency as the interop wait (344 ms against 344 ms). One event for each animation, child and property (3 for a stagger, 2 for two transitions). No event with no motion | Does not replace `MotionWait`. Possible for "tell this component" cases only |
+| Hybrid: our JS wait dispatches a DOM event, a custom event delivers it | Works, same time | No `Task`, no call id, no cancel. The interop wait stays |
+| `OnAfterRender` | 7 of 7 probes saw the class and all animations at the first call | The correct start point for a wait. Already used |
+| Several `RegisterLocationChangingHandler` and `NavigationLock` | They run at the same time. The motion handler ends 200 ms before the guard decides | Use one handler that runs our steps in order: guard, then motion |
+| Second move during a handler | The old token fires at once | Each step of a move takes the token |
+| `NavigationOptions.HistoryEntryState` | The handler gets the target state and the current state, also for the browser back and forward | Gives the push or back direction for moves from code. `NavLink` gives `null` |
+| Enhanced navigation events | 0 events in an interactive app | Not usable |
+| `@on...:preventDefault` and `:stopPropagation` | The flag of the last render applies, not the flag that the handler sets | Static rules only. A gesture that decides at event time stays in JS |
+| Custom event `tracedclick` on the layout root | Sees each click with its `data-test`, also when `stopPropagation` stops `onclick` | An official base for the input trace (Tracing T-G2) |
+| `IHandleEvent` on a page base | Sees each event and its argument type, not the element | A trace of page handlers |
+| `CircuitHandler.CreateInboundActivityHandler` | 4 activities for each click, with no kind | Timing only |
+
+### Event channel against IJSRuntime (spike 10, 2026-11-22)
+
+Spike `spikes/blazor-nav/10-events` runs the same navigation pipeline in two ways: an event channel with no `IJSRuntime` call (C# renders a command element, a script runs it and sends `orch-done` events, a custom event brings each phase back), and `IJSRuntime` calls. The data is in its `RESULT.md`.
+
+| Step (median of 20 navigations) | Event channel | IJSRuntime |
+|---|---|---|
+| Captured | 24 ms | 24 ms |
+| View transition finished | 349 ms | 349 ms |
+| Enter wait ended | 514 ms | 514 ms |
+| Inbound activities to "finished" | 14 | 11 |
+| A JS error | Timeout after the C# limit (2007 ms) | `JSException` after 14 ms |
+
+Findings:
+- The event channel can carry the pipeline. The times are the same: the motion is the cost, not the transport.
+- It gives a two-phase result from one command. It has no error path, and it is our own RPC (ids, phases, outlet, observer).
+- Keep `IJSRuntime` for the commands that C# starts. Use custom events for what the browser starts (input, gestures).
+

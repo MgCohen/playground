@@ -15,6 +15,8 @@ Read these files before you change this project:
 | `docs/notion-store.html` | How it works on a Notion store: topology, parties, flows, many sessions, the databases (https://claude.ai/artifact/KhdASSSsP6qvtREeeo52Nw) |
 | `docs/voice-dictation.html` | Voice dictation discovery: scope, current state, problems, open questions (https://claude.ai/artifact/1SeKtR99MvW6c6fko6rL65) |
 | `docs/handover/M.md` | Handover of voice dictation: state, open question, run recipe, next steps |
+| `docs/motion-prior-art.html` | Prior art for the motion and navigation controller, with the Blazor navigation spikes and the Microsoft state (https://claude.ai/artifact/JBM4fGbpvrNMRvWmPxEK6q) |
+| `docs/blazor-events.html` | What the official Blazor event and navigation mechanisms give us, measured in spikes 09 and 10 (https://claude.ai/artifact/XxQpm7s4zAMuWNL2xcJJbE) |
 
 ## Rules
 
