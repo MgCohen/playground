@@ -163,7 +163,7 @@ public sealed class StreamFilterTests
         var child = messages.NewSession(new BriefFields { Title = "K", Goal = "g", Cwd = "C:/x", Parent = parent }, "test");
         var other = messages.NewSession(new BriefFields { Title = "O", Goal = "g", Cwd = "C:/x" }, "test");
         var asked = files.SaveDecision(new Decision("toolu_c", child) { Question = "Q" });
-        files.SaveDecision(new Decision("toolu_o", other) { Question = "Q" });
+        var otherAsked = files.SaveDecision(new Decision("toolu_o", other) { Question = "Q" });
         var client = factory.CreateClient();
         async Task<List<string>> Values(string path, string property)
         {
@@ -171,8 +171,10 @@ public sealed class StreamFilterTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), path);
             return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.EnumerateArray().Select(e => e.GetProperty(property).GetString()!).ToList();
         }
-        Assert.That(await Values("/api/stream?stream=C&kind=question", "id"), Is.EqualTo(new[] { asked.Id }));
-        Assert.That(await Values("/api/stream/decisions?stream=C", "id"), Is.EqualTo(new[] { asked.Id }));
+        // The supervisor runs in the factory and can forward the child question to the parent (also stream C)
+        // before the request. So the stream must hold the asked question and no question of the other stream.
+        Assert.That(await Values("/api/stream?stream=C&kind=question", "id"), Does.Contain(asked.Id).And.Not.Contain(otherAsked.Id));
+        Assert.That(await Values("/api/stream/decisions?stream=C", "id"), Does.Contain(asked.Id).And.Not.Contain(otherAsked.Id));
         Assert.That(await Values("/api/events?stream=C&kind=brief", "session"), Is.EqualTo(new[] { parent, child }));
         Assert.That(await Values("/api/decisions?stream=C", "id"), Is.EqualTo(new[] { "toolu_c" }));
         Assert.That(await Values("/api/sessions?stream=C", "id"), Is.EquivalentTo(new[] { parent, child }));

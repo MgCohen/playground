@@ -2583,3 +2583,17 @@ sequenceDiagram
 2. Read the inbox of a party with a relation query (`To` contains the party row), in place of a filter of the full feed.
 3. Start a real cloud session with `ORCH_STORE=notion:...` and `NOTION_TOKEN`, and run one question and answer.
 4. If N1-1 or N1-2 blocks the work, go to a database store (for example D1 behind the store API).
+
+## Fix: race in the stream filter test (2026-11-28)
+
+On a fast PC, `StreamFilterTests.The_http_api_takes_a_stream_parameter` failed each run: 826 passed, 1 failed.
+
+| # | Finding | Fix |
+|---|---|---|
+| SF-F1 | The supervisor runs inside the `WebApplicationFactory`. It forwards the child question `toolu_c` to the parent (also stream `C`) before the test reads `/api/stream?stream=C&kind=question`. The stream then holds 2 question events, and the test expected exactly 1 | The test checks that the stream holds the asked question and not the question of the other stream. The forward is correct behavior |
+
+### Test results
+
+| Step | Result |
+|---|---|
+| `dotnet test --solution Orchestrator.slnx`, 3 runs | Pass each run: 827 passed, 0 failed, 13 skipped |
