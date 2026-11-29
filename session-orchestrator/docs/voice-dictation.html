@@ -1,0 +1,470 @@
+<title>Voice Dictation Discovery</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column, a sticky tab bar, foldable sections. Same tokens as the other orchestrator pages. */
+:root {
+  --bg: #f6f7f8;
+  --panel: #ffffff;
+  --fg: #1b2126;
+  --muted: #5b6670;
+  --line: #d9dee3;
+  --accent: #0f6e78;
+  --accent-soft: #e2f1f2;
+  --ok: #2c7a3f;
+  --warn: #9a6200;
+  --bad: #b0322b;
+  --code-bg: #eef1f3;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171b; --panel: #192026; --fg: #e3e8ec; --muted: #9aa6b0; --line: #2c363e;
+    --accent: #5cc3cc; --accent-soft: #173238; --ok: #6cc684; --warn: #e0a548; --bad: #ef7d74;
+    --code-bg: #20292f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171b; --panel: #192026; --fg: #e3e8ec; --muted: #9aa6b0; --line: #2c363e;
+  --accent: #5cc3cc; --accent-soft: #173238; --ok: #6cc684; --warn: #e0a548; --bad: #ef7d74;
+  --code-bg: #20292f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 940px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+header { display: flex; flex-direction: column; gap: 8px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 32px; line-height: 1.15; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 20px; margin: 0; text-wrap: balance; }
+p, li { max-width: 72ch; }
+p { margin: 0; }
+ul, ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 5px; }
+.summary { color: var(--muted); max-width: 72ch; }
+nav {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  padding-block: 8px; border-bottom: 1px solid var(--line); display: flex; gap: 4px; flex-wrap: wrap;
+}
+nav button {
+  font: 500 14px var(--font-body); color: var(--muted); background: transparent; border: 1px solid transparent;
+  border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+nav button:hover { color: var(--fg); background: var(--code-bg); }
+nav button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+nav button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { font-family: var(--font-mono); font-size: 12px; margin-left: 4px; }
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.panel.off { display: none; }
+details.fold { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+details.fold > summary {
+  cursor: pointer; list-style: none; padding: 12px 14px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+}
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "▸"; color: var(--accent); font-size: 13px; width: 12px; flex: none; }
+details.fold[open] > summary::before { content: "▾"; }
+details.fold > summary h2 { flex: 1 1 260px; min-width: 0; }
+details.fold > summary .hint { color: var(--muted); font-size: 13px; }
+.body { padding: 0 14px 16px 36px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (max-width: 560px) { .body { padding-left: 14px; } }
+.scroll { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-mono); font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+code { font-family: var(--font-mono); font-size: 13px; background: var(--code-bg); border-radius: 4px; padding: 1px 5px; }
+td code { white-space: nowrap; }
+pre.mermaid { margin: 0; background: transparent; text-align: center; font-family: var(--font-body); }
+.pill { font-family: var(--font-mono); font-size: 12px; border-radius: 12px; padding: 1px 8px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--ok); border-color: var(--ok); }
+.pill.warn { color: var(--warn); border-color: var(--warn); }
+.pill.bad { color: var(--bad); border-color: var(--bad); }
+.pill.rec { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.note { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--code-bg); border-radius: 0 6px 6px 0; max-width: 72ch; }
+.q { display: flex; flex-direction: column; gap: 8px; }
+.q dl { margin: 0; display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; }
+.q dt { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding-top: 2px; }
+.q dd { margin: 0; min-width: 0; }
+@media (max-width: 560px) { .q dl { grid-template-columns: 1fr; gap: 2px; } .q dd { margin-bottom: 8px; } }
+.closed summary h2 { color: var(--muted); }
+.empty { color: var(--muted); font-style: italic; }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">session-orchestrator · session M · voice dictation · 2026-11-25</div>
+  <h1>Voice Dictation Discovery</h1>
+  <p class="summary">The user speaks, and the app makes the text of answers, messages and briefs. This page records the scope, the current state, the problems and the open questions.</p>
+  <p class="note">State: the user deferred the approval of the plan (Q8). No step starts, and the test server is stopped. To continue on a different computer, read <code>session-orchestrator/docs/handover/M.md</code> on the branch <code>orch/session-4822b534</code>.</p>
+</header>
+
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" data-tab="context" aria-selected="true">Context</button>
+  <button role="tab" data-tab="engines" aria-selected="false">Engine options</button>
+  <button role="tab" data-tab="questions" aria-selected="false">Open questions <span class="count">1</span></button>
+</nav>
+
+<!-- ============ CONTEXT ============ -->
+<div class="panel" id="context">
+
+<details class="fold" open>
+  <summary><h2>Scope of the session</h2><span class="hint">what is in, what is out</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>In scope</th><th>Out of scope</th></tr>
+      <tr>
+        <td><ul><li>Discovery of the current state</li><li>Discussion of the goals with the user, in this chat</li><li>A written plan for voice dictation</li><li>Tests on a store copy with a fake provider, ports 7830-7839</li></ul></td>
+        <td><ul><li>App code before the user approves the plan</li><li>The work of D, V, L and P</li><li>Merges</li><li>The live store (<code>session-orchestrator/store/</code>) and port 7777</li></ul></td>
+      </tr>
+    </table></div>
+    <p>Rule from the user, relayed by the root: the user works only in the root session.</p>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Goal of the user</h2><span class="hint">from the discussion, 2026-11-18</span></summary>
+  <div class="body">
+    <ul>
+      <li>The user does most work by dictation, in Claude Code on the PC and in Remote Control on the phone.</li>
+      <li>The same dictation must work in the orchestrator app: click the mic on any card, speak, and the text goes into the field.</li>
+      <li>Apps: the tray widget on Windows now, and an Android app later.</li>
+      <li>Users: only the user. It is a private tool, not a consumer product. The user's own subscriptions are acceptable.</li>
+      <li>Language: English first. Portuguese is good to have.</li>
+      <li>Length: usually 30 seconds to 5 minutes, often in the middle. Sometimes a short answer.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Expected output</h2><span class="hint">the done check</span></summary>
+  <div class="body">
+    <ol>
+      <li>The user and the session discuss the situation and the goals.</li>
+      <li>The session writes a plan for voice dictation in <code>docs/plan.md</code>.</li>
+      <li>The user approves the plan.</li>
+    </ol>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Current understanding</h2><span class="hint">how dictation works today</span></summary>
+  <div class="body">
+    <div class="scroll"><pre class="mermaid">
+flowchart LR
+  B["Mic button<br/>Mic.razor"] --> S["speech.js"]
+  S --> W["Browser speech engine<br/>(Web Speech API)"]
+  W --> C["Chrome or Edge browser:<br/>cloud engine of the browser"]
+  W --> V["Tray, WebView2:<br/>probably no engine"]
+  C --> F["Text field"]
+  V -. "probably fails, no error shows" .-> F
+    </pre></div>
+    <ul>
+      <li>There is one shared script, <code>speech.js</code>. The web UI and the tray widget both load it.</li>
+      <li>The tray widget shows the same Razor cards as the web UI through a BlazorWebView on WebView2.</li>
+      <li>The decision of 2026-11-16 in <code>decisions.md</code> says: "Phone dictation in the text field. No extra code." That means the mic key of the phone keyboard.</li>
+      <li>Nobody planned dictation as a feature with goals, and nobody tested a real transcript on a device.</li>
+      <li>The newest code is on <code>orch/integration-final</code>. The <code>main</code> branch does not have the tray app.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="fold">
+  <summary><h2>What we have</h2><span class="hint">code, UI and tests, with file names</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>Part</th><th>File</th><th>State</th></tr>
+      <tr><td>Speech script</td><td><code>src/Orchestrator.Web/wwwroot/speech.js</code></td><td>The browser speech engine. It stops at the first pause and shows text only at the end. It has no error handler. The language comes from the page (<code>lang="en"</code>)</td></tr>
+      <tr><td>Mic button</td><td><code>Components/Cards/Mic.razor</code></td><td>One button next to each free-text field. Hidden if the browser has no speech engine</td></tr>
+      <tr><td>Fields with a mic</td><td><code>DecisionCard</code>, <code>DefaultCard</code>, <code>SessionCard</code>, <code>NewSessionForm</code>, the answer sheet in <code>Pages/Cards.razor</code></td><td><span class="pill ok">present</span></td></tr>
+      <tr><td>"Speak" card action</td><td><code>Ui.cs</code> (<code>CardDo.Speak</code>), <code>orchSpeech.focus</code> in <code>speech.js</code></td><td>Opens the answer sheet and starts the mic</td></tr>
+      <tr><td>Tray widget</td><td><code>src/Orchestrator.Tray/wwwroot/index.html</code></td><td>Loads <code>speech.js</code>. No mic permission handler in the WebView2 host</td></tr>
+      <tr><td>Tests</td><td><code>InboxUiTests</code>, <code>NewSessionFormTests</code>, <code>WebTests</code></td><td>They check only that each field has a mic button. A B1 check hid the buttons in a Chrome with no speech engine</td></tr>
+      <tr><td>Methods with no code</td><td>Windows Win+H, the mic key of the phone keyboard</td><td>They work in any text field</td></tr>
+    </table></div>
+    <details class="fold">
+      <summary><h2>Records that mention voice</h2></summary>
+      <div class="body">
+        <ul>
+          <li><code>plan.md</code>, "B1 result": new session form and mic buttons.</li>
+          <li><code>plan.md</code>, M4: "Each card has a free-text field and voice input."</li>
+          <li><code>plan.md</code>, A4 design and result: "Opinion and question: Speak (mic on) / Type", "Answer sheet: suggestions, free text, mic".</li>
+          <li><code>plan.md</code>, finding D9: one answer was a raw voice transcript and was too long for a title.</li>
+          <li><code>AGENTS.md</code> and the skill <code>orch-ask</code>: the user answers by voice, so the questions use free text and no click boxes.</li>
+          <li>E1 and E2 (tray visuals) have nothing about voice.</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Problems</h2><span class="hint">found in the code, not tested yet</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>#</th><th>Problem</th><th>Effect</th><th>State</th></tr>
+      <tr><td>P1</td><td>The tray runs in WebView2. WebView2 has the browser speech object, but it is known to have no speech engine behind it</td><td>The mic button shows, and a click does nothing</td><td><span class="pill warn">to test</span></td></tr>
+      <tr><td>P2</td><td>On the phone, the page is plain HTTP on the local network. Browsers allow the mic only on HTTPS or <code>localhost</code></td><td>The mic button shows but cannot record</td><td><span class="pill warn">to test</span></td></tr>
+      <tr><td>P3</td><td><code>speech.js</code> has no error handler</td><td>A failure shows no message to the user</td><td><span class="pill bad">confirmed in code</span></td></tr>
+      <tr><td>P4</td><td>The recording stops at the first pause (<code>continuous = false</code>), and no text shows until the end</td><td>A long brief is not possible</td><td><span class="pill bad">confirmed in code</span></td></tr>
+      <tr><td>P5</td><td>The language is always English (<code>lang="en"</code>)</td><td>Portuguese speech gives a bad transcript</td><td><span class="pill bad">confirmed in code</span></td></tr>
+      <tr><td>P6</td><td>The tests check only the markup</td><td>No test shows that a transcript reaches the field</td><td><span class="pill bad">confirmed in code</span></td></tr>
+    </table></div>
+  </div>
+</details>
+
+</div>
+
+<!-- ============ ENGINE OPTIONS ============ -->
+<div class="panel off" id="engines">
+
+<p class="summary">Who changes the audio into text. Prices are from third-party price lists of 2026 and are approximate. The cost example uses 100 minutes of speech a day, about 3,000 minutes a month.</p>
+
+<details class="fold" open>
+  <summary><h2>Comparison</h2><span class="hint">tray on Windows, Android later, English and Portuguese, 30 s to 5 min</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>Option</th><th>Cost</th><th>Works in the tray</th><th>Portuguese</th><th>Live text</th><th>Audio leaves the PC</th></tr>
+      <tr><td><b>A.</b> Claude dictation (the one you use now)</td><td>In the subscription</td><td><span class="pill bad">no</span> No public API</td><td>yes</td><td>yes</td><td>yes, to Anthropic</td></tr>
+      <tr><td><b>B.</b> Browser engine (Web Speech API)</td><td>free</td><td><span class="pill bad">no</span> WebView2 and Edge give a "network" error</td><td>yes</td><td>yes</td><td>yes, to Google</td></tr>
+      <tr><td><b>C.</b> Windows voice typing (Win+H)</td><td>free</td><td><span class="pill ok">yes, today</span> No code</td><td>yes</td><td>yes</td><td>yes, to Microsoft</td></tr>
+      <tr><td><b>D.</b> Windows speech API in the tray host (C#)</td><td>free</td><td><span class="pill ok">yes</span></td><td>with a language pack</td><td>yes</td><td>optional</td></tr>
+      <tr><td><b>E.</b> Local model in the supervisor on the GPU: Parakeet TDT v3 or Whisper Large v3 Turbo (<code>sherpa-onnx</code> or Whisper.net in C#)</td><td>free</td><td><span class="pill ok">yes</span></td><td>yes, it detects the language</td><td>in steps of a few seconds</td><td><span class="pill ok">no</span></td></tr>
+      <tr><td><b>F.</b> Cloud service with your own key: OpenAI <code>gpt-4o-mini-transcribe</code></td><td>about 0.003 USD/min, about 9 USD/month</td><td><span class="pill ok">yes</span></td><td>yes</td><td>after stop</td><td>yes, to OpenAI</td></tr>
+      <tr><td><b>G.</b> Cloud service with your own key: Groq Whisper turbo</td><td>about 0.04 USD/hour, about 2 USD/month</td><td><span class="pill ok">yes</span></td><td>yes</td><td>after stop</td><td>yes, to Groq</td></tr>
+      <tr><td><b>H.</b> Cloud streaming service: Deepgram</td><td>free credit, then less than 0.01 USD/min</td><td><span class="pill ok">yes</span></td><td>yes</td><td><span class="pill ok">yes, word by word</span></td><td>yes, to Deepgram</td></tr>
+    </table></div>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Why the Claude dictation is not an option</h2></summary>
+  <div class="body">
+    <ul>
+      <li>Claude Code sends the audio to Anthropic servers. It needs a Claude.ai sign-in.</li>
+      <li>The documentation gives no public API or SDK for other apps.</li>
+      <li>A connection to the internal endpoint with your sign-in token is not supported. It can stop working on any update, and it can break the terms of use.</li>
+      <li>It also stops a recording after 2 minutes, or after 15 seconds of silence. Your dictations are up to 5 minutes.</li>
+      <li>The transcription does not use Claude messages or tokens. Thus no other paid plan of Claude gives this service.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Does Anthropic give a speech service?</h2><span class="hint">no</span></summary>
+  <div class="body">
+    <ul>
+      <li>The Claude API accepts text, images and documents. It has no audio input and no transcription endpoint.</li>
+      <li>The dictation of Claude Code, the Claude app and Remote Control uses an internal Anthropic service. Only Anthropic apps can use it.</li>
+      <li>Thus no option uses your Anthropic account. Orca does not use it either.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>How Orca does it</h2><span class="hint">stablyai/orca, open source, read on 2026-11-18</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>Part</th><th>Orca</th></tr>
+      <tr><td>Desktop engine</td><td>A local model in a child process, run by <code>transcribe-cpp</code> (GGUF models, GPU through Vulkan or Metal). The user downloads the model in the settings</td></tr>
+      <tr><td>Recommended model</td><td><b>Parakeet TDT v3</b> (NVIDIA, 0.6 B, int8): multilingual European languages, Portuguese included, offline</td></tr>
+      <tr><td>Other local models</td><td>Parakeet v2 and Unified (English), Whisper Tiny, Whisper Large v3 Turbo, SenseVoice, Nemotron 3.5 (streaming), Zipformer (streaming)</td></tr>
+      <tr><td>Cloud models</td><td>OpenAI GPT Transcribe with your own key, and any OpenAI-compatible service (for example Groq)</td></tr>
+      <tr><td>Live text</td><td>A voice detector (Silero VAD) cuts the audio at each pause. The model decodes each phrase, so text shows phrase by phrase. Streaming models show the words live</td></tr>
+      <tr><td>Controls</td><td>Toggle or hold a shortcut, a choice of microphone, a "Listening…" pill with Stop</td></tr>
+      <tr><td>Android engine</td><td>On the phone itself: ML Kit GenAI speech recognition (Gemini Nano where the phone has it), else the Android on-device recognizer (Android 13+)</td></tr>
+      <tr><td>Android setting</td><td><b>Automatic</b> (the phone, and the computer if the phone fails), <b>This phone</b> (no audio goes to the computer), <b>Computer</b></td></tr>
+    </table></div>
+    <p>Orca does not use an Anthropic account for dictation.</p>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Speech on Android</h2><span class="hint">for the Android app later</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>Engine</th><th>Cost</th><th>Note</th></tr>
+      <tr><td>Android on-device recognizer, ML Kit GenAI</td><td>free</td><td>The model is part of the phone, so the app ships no model. Live text. Orca uses it</td></tr>
+      <tr><td>Whisper with <code>whisper.cpp</code></td><td>free</td><td>It runs, but slowly on a phone. One benchmark: 106 s for Whisper Tiny</td></tr>
+      <tr><td>Whisper, Parakeet or Moonshine with <code>sherpa-onnx</code></td><td>free</td><td>The same benchmark: 2 s for Whisper Tiny, 51 times faster. The app must ship a model of 40 to 600 MB</td></tr>
+      <tr><td>A cloud service</td><td>see the comparison</td><td>The phone sends the audio to the provider, not to the PC</td></tr>
+    </table></div>
+    <p>Thus the phone does not need to send a voice note to the PC. The Android app uses the phone's own engine.</p>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>What people recommend in 2026</h2><span class="hint">web research, 2026-11-18</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>Where</th><th>Pick</th><th>Why</th><th>Cost</th></tr>
+      <tr><td>PC with an NVIDIA GPU</td><td><span class="pill rec">Parakeet TDT v3</span></td><td>The most cited pick for dictation. As accurate as Whisper Large v3 in English, and much faster. 25 European languages, Portuguese included</td><td>free, local</td></tr>
+      <tr><td>PC, more languages</td><td>Whisper Large v3 Turbo</td><td>The default for many languages and for weaker PCs. One test found it a little better than Parakeet on European languages</td><td>free, local</td></tr>
+      <tr><td>PC or phone, small</td><td>Whisper Tiny</td><td>Very small and fast, but the least accurate: about 9 % word errors, compared with about 5.5 % for Parakeet</td><td>free, local</td></tr>
+      <tr><td>Phone, built in</td><td>Gboard voice typing, Android on-device recognizer, ML Kit GenAI</td><td>Already on the phone, and the offline mode is good. The Gemini Nano mode of ML Kit is alpha and only on new Pixel phones. Other Android 12+ phones get the basic mode</td><td>free</td></tr>
+      <tr><td>Phone, own model</td><td>Moonshine (fastest), Parakeet with <code>sherpa-onnx</code> (most accurate, 478 MB)</td><td>The app ships the model. The runtime must be <code>sherpa-onnx</code>, not <code>whisper.cpp</code></td><td>free, local</td></tr>
+    </table></div>
+    <details class="fold">
+      <summary><h2>Apps that people use</h2><span class="hint">ideas for our design</span></summary>
+      <div class="body">
+        <ul>
+          <li><b>Handy</b>: Windows, free, open source, offline.</li>
+          <li><b>Chirp</b>: Windows, open source, Parakeet TDT v3 on the CPU.</li>
+          <li><b>OpenWhispr</b>: PC, local models or cloud models.</li>
+          <li><b>FUTO Voice Input</b>: Android keyboard, open source, Whisper, fully offline. The most cited offline Android pick.</li>
+          <li><b>Wispr Flow</b>: cloud, about 15 USD a month. Other apps cannot use it.</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>This PC</h2><span class="hint">important for option E</span></summary>
+  <div class="body">
+    <div class="scroll"><table>
+      <tr><th>Part</th><th>Value</th></tr>
+      <tr><td>CPU</td><td>Intel Core Ultra 9 275HX, 24 cores</td></tr>
+      <tr><td>GPU</td><td>NVIDIA GeForce RTX 5080 Laptop</td></tr>
+      <tr><td>RAM</td><td>63 GB</td></tr>
+    </table></div>
+    <p>This GPU runs the Whisper model <code>large-v3-turbo</code> many times faster than real time. Expected result: a 5-minute dictation becomes text in a few seconds after stop. A test must confirm this number.</p>
+  </div>
+</details>
+
+<details class="fold" open>
+  <summary><h2>Recommended design</h2><span class="hint">one engine for all apps</span></summary>
+  <div class="body">
+    <div class="scroll"><pre class="mermaid">
+flowchart LR
+  T["Tray widget<br/>(WebView2)"] -- "audio" --> S["Supervisor<br/>POST /api/transcribe"]
+  S --> E{"Engine setting"}
+  E --> L["Local model on the GPU<br/>(default)"]
+  E --> C["Cloud service<br/>(optional, own key)"]
+  A["Android app<br/>(later)"] --> P["Engine of the phone<br/>(on-device)"]
+  L --> X["Text into the field"]
+  C --> X
+  P --> X
+    </pre></div>
+    <ul>
+      <li>The tray records the audio with the browser recorder (<code>getUserMedia</code>). WebView2 allows the mic, and the tray host can allow it with no prompt.</li>
+      <li>The supervisor changes the audio into text with a local model on the GPU. A cloud service with your own key is a second choice in the settings.</li>
+      <li>The Android app uses the engine of the phone, as Orca does. The audio stays on the phone.</li>
+      <li>On a phone browser, the mic needs HTTPS. Until the tunnel, the mic key of the phone keyboard covers the phone browser.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="fold">
+  <summary><h2>Sources</h2></summary>
+  <div class="body">
+    <ul>
+      <li><a href="https://code.claude.com/docs/en/voice-dictation">Claude Code voice dictation documentation</a></li>
+      <li><a href="https://groups.google.com/a/chromium.org/g/chromium-dev/c/RBZXqc0Zvmc">Chromium thread: webkitSpeechRecognition "network" error in an embedded browser</a></li>
+      <li><a href="https://techcommunity.microsoft.com/discussions/edgeinsiderdiscussions/web-speech-api-not-working-in-edge-v-147/4514880">Edge forum: Web Speech API does not work in Edge</a></li>
+      <li><a href="https://diyai.io/ai-tools/speech-to-text/openai-whisper-api-pricing-2026/">OpenAI transcription prices 2026</a></li>
+      <li><a href="https://costbench.com/software/ai-transcription-apis/openai-whisper/">Transcription price list (Groq, OpenAI, Deepgram)</a></li>
+      <li><a href="https://github.com/stablyai/orca">Orca source code</a>: <code>src/main/speech/model-catalog.ts</code>, <code>src/main/speech/stt-transcribe-cpp-recognizer.ts</code>, <code>mobile/src/hooks/mobile-dictation-device-engine.ts</code>, <code>MlKitSpeechEngine.kt</code>, <code>docs/site/content/docs/settings.mdx</code></li>
+      <li><a href="https://voiceping-landingpage-prod.pages.dev/en/blog/research-offline-speech-transcription-benchmark/">Offline speech benchmark on Android (sherpa-onnx compared with whisper.cpp)</a></li>
+      <li><a href="https://amical.ai/blog/parakeet-vs-whisper">Parakeet v3 compared with Whisper Large v3 Turbo for dictation</a></li>
+      <li><a href="https://openvoxai.com/blog/best-local-stt-transcription-models-2026">Best local speech models 2026</a></li>
+      <li><a href="https://localaimaster.com/blog/best-local-speech-to-text-models">Whisper, Parakeet, Moonshine and Voxtral on the same audio</a></li>
+      <li><a href="https://github.com/whamp/chirp">Chirp</a>, <a href="https://betterstack.com/community/guides/ai/handy-offline.md">Handy</a></li>
+      <li><a href="https://picovoice.ai/blog/android-speech-recognition/">Android speech recognition in 2026</a>, <a href="https://www.yaps.ai/blog/private-voice-keyboard-android">offline voice keyboards for Android</a></li>
+      <li><a href="https://www.getvoibe.com/resources/wispr-flow-pricing/">Wispr Flow prices 2026</a></li>
+    </ul>
+  </div>
+</details>
+
+</div>
+
+<!-- ============ OPEN QUESTIONS ============ -->
+<div class="panel off" id="questions">
+
+<p class="summary">The user deferred Q8: no default applies. When a question has an answer, it moves to the end of this tab with the answer.</p>
+
+<details class="fold" open>
+  <summary><h2>Q8. Do you approve the plan?</h2><span class="pill warn">deferred</span></summary>
+  <div class="body q"><dl>
+    <dt>Question</dt><dd>Do you approve the plan in <code>docs/plan.md</code>, section "M plan: voice dictation"?</dd>
+    <dt>Context</dt><dd>Six steps. M-1 tests Parakeet TDT v3 and Whisper Large v3 Turbo on 5 of your recordings, and you pick the model. M-2 adds the transcription service to the supervisor. M-3 changes the mic in the UI to record audio. M-4 is a live test in the tray. M-5 puts the phone engine into the Android plan. M-6 (phrase by phrase, cloud engine) comes only if you ask.</dd>
+    <dt>Options</dt><dd>Approve · approve with changes · do not approve</dd>
+    <dt>Recommendation</dt><dd><span class="pill rec">approve</span> Then M-1 starts. M-1 needs 5 recordings from you: 30 s, 2 min and 5 min in English, and one in Portuguese.</dd>
+  </dl></div>
+</details>
+
+<h2>Answered</h2>
+
+<details class="fold closed">
+  <summary><h2>Q5. Which engine does the tray use first?</h2><span class="pill ok">answered</span></summary>
+  <div class="body q"><dl>
+    <dt>Answer</dt><dd>"Whatever we need to use." Decision by the recommendation: a local model on the GPU. Parakeet TDT v3 first, Whisper Large v3 Turbo second. Step M-1 picks one.</dd>
+  </dl></div>
+</details>
+
+<details class="fold closed">
+  <summary><h2>Q6. Do you need to see the text while you speak?</h2><span class="pill ok">answered</span></summary>
+  <div class="body q"><dl>
+    <dt>Answer</dt><dd>Good to have, not necessary. If text after stop gives better quality and less cost, use it.</dd>
+  </dl></div>
+</details>
+
+<details class="fold closed">
+  <summary><h2>Q7. Which engine does the Android app use?</h2><span class="pill ok">answered</span></summary>
+  <div class="body q"><dl>
+    <dt>Answer</dt><dd>Not defined yet. The Android app is the next step. Decision by the recommendation: the engine of the phone, and the audio stays on the phone. It goes into the Android plan.</dd>
+  </dl></div>
+</details>
+
+<details class="fold closed">
+  <summary><h2>Q1. Which app did "the Siri app" mean?</h2><span class="pill ok">answered</span></summary>
+  <div class="body q"><dl>
+    <dt>Answer</dt><dd>The tray widget on Windows now, and the Android app later. The user does not know the words "Siri app"; it was probably a voice error for "the app".</dd>
+  </dl></div>
+</details>
+
+<details class="fold closed">
+  <summary><h2>Q2. Which languages?</h2><span class="pill ok">answered</span></summary>
+  <div class="body q"><dl>
+    <dt>Answer</dt><dd>English only for now. Portuguese is good to have.</dd>
+  </dl></div>
+</details>
+
+<details class="fold closed">
+  <summary><h2>Q3. Which speech engine is acceptable?</h2><span class="pill ok">answered</span></summary>
+  <div class="body q"><dl>
+    <dt>Answer</dt><dd>The user asked for the options: free ones, and ones that use a subscription. The options are in the tab Engine options. The choice is now Q5.</dd>
+  </dl></div>
+</details>
+
+<details class="fold closed">
+  <summary><h2>Q4. How long is a typical dictation?</h2><span class="pill ok">answered</span></summary>
+  <div class="body q"><dl>
+    <dt>Answer</dt><dd>Like this chat: 30 seconds to 5 minutes, usually in the middle. Sometimes a short answer.</dd>
+  </dl></div>
+</details>
+
+</div>
+</div>
+
+<script>
+(function () {
+  var names = ["context", "engines", "questions"];
+  function show(name) {
+    if (names.indexOf(name) < 0) name = "context";
+    names.forEach(function (n) { document.getElementById(n).classList.toggle("off", n !== name); });
+    document.querySelectorAll("nav button").forEach(function (b) {
+      b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false");
+    });
+  }
+  document.querySelectorAll("nav button").forEach(function (b) {
+    b.addEventListener("click", function () { location.hash = b.dataset.tab; show(b.dataset.tab); window.scrollTo(0, 0); });
+  });
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  show(location.hash.slice(1));
+})();
+</script>

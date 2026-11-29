@@ -13,6 +13,8 @@ Read these files before you change this project:
 | `docs/session-management.html` | The options for session management, with a worked example each (https://claude.ai/artifact/SRBob5ix2xQ2ArpwDXTJaW) |
 | `docs/setup-options.html` | Install and start options, and the cloud plan (https://claude.ai/artifact/TJU9Foq3kBVJptSwMnCCeX) |
 | `docs/notion-store.html` | How it works on a Notion store: topology, parties, flows, many sessions, the databases (https://claude.ai/artifact/KhdASSSsP6qvtREeeo52Nw) |
+| `docs/voice-dictation.html` | Voice dictation discovery: scope, current state, problems, open questions (https://claude.ai/artifact/1SeKtR99MvW6c6fko6rL65) |
+| `docs/handover/M.md` | Handover of voice dictation: state, open question, run recipe, next steps |
 
 ## Rules
 

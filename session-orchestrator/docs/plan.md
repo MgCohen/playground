@@ -2744,3 +2744,82 @@ On a fast PC, `StreamFilterTests.The_http_api_takes_a_stream_parameter` failed e
 | Step | Result |
 |---|---|
 | `dotnet test --solution Orchestrator.slnx`, 3 runs | Pass each run: 827 passed, 0 failed, 13 skipped |
+
+
+## M plan: voice dictation (draft, 2026-11-18, waits for the user's approval)
+
+Discovery page: `docs/voice-dictation.html` (https://claude.ai/artifact/1SeKtR99MvW6c6fko6rL65).
+
+Goal: the user clicks the mic on any card of the tray widget, speaks for 30 s to 5 min, and the text goes into the field. The Android app gets the same function later. The user is the only user.
+
+### Decisions
+
+| Question | Decision | Source |
+|---|---|---|
+| Which apps | The tray widget on Windows now. The Android app next | User |
+| Languages | English first. Portuguese is good to have | User |
+| Length | 30 s to 5 min, sometimes a short answer | User |
+| Text while you speak | Not necessary. Text after stop, for better quality and less work | User |
+| Tray engine | A local model in the supervisor on the GPU. First candidate: Parakeet TDT v3. Second candidate: Whisper Large v3 Turbo. Step M-1 picks one | Recommendation, the user left the choice open |
+| Android engine | The engine of the phone (Android on-device recognizer or ML Kit GenAI). The audio stays on the phone | Recommendation, the user left the choice open |
+
+### Design
+
+```
+Tray widget (WebView2)
+└─ Mic button ─ MediaRecorder (audio) ─ POST /api/transcribe
+   └─ Supervisor
+      └─ ITranscriber
+         ├─ LocalTranscriber (sherpa-onnx, CUDA)   default
+         └─ CloudTranscriber (OpenAI-compatible)   later, optional
+Android app (later)
+└─ Mic button ─ engine of the phone ─ text into the field
+```
+
+### Steps
+
+| Step | Work | Done when |
+|---|---|---|
+| M-1 | Spike in `spikes/` (not in the solution): run Parakeet TDT v3 and Whisper Large v3 Turbo through the C# NuGet package of `sherpa-onnx` on the GPU. Use 5 of the user's recordings: 30 s, 2 min and 5 min in English, and one in Portuguese | A table in this file: time after stop, load time, GPU memory, and the user's grade of the text. The user picks the model |
+| M-2 | Transcription service in the supervisor: `ITranscriber`, `POST /api/transcribe`, model download to `%LOCALAPPDATA%\orch\models`, load at the first use, unload after 10 min idle. Settings: model and language (auto, en, pt) | Unit tests with a fake transcriber. One explicit test with the real model. `docs/store.md` has the new endpoint |
+| M-3 | Recorder in the UI: `speech.js` records with `MediaRecorder` and sends the audio. The mic shows recording (timer), transcribing and error states, and has Cancel. A limit of 10 min for each recording. The tray host allows the mic for its own page with no prompt | bUnit tests for the states. The text goes into the field of each card type |
+| M-4 | Live test in the tray on a store copy with a fake provider, ports 7830-7839 | The user dictates into a decision card, a session card and the new session form. Results in this file |
+| M-5 | Android: the plan of the Android app uses the engine of the phone. If a phone engine is too weak, Moonshine or Parakeet through `sherpa-onnx` on the phone is the fallback | Part of the Android app plan |
+| M-6 | Later and optional: text phrase by phrase (a voice detector cuts at pauses), and a cloud engine with the user's own key | Only if the user asks |
+
+### Non-goals
+
+- The Anthropic dictation service: it has no public API, and only Anthropic apps can use it.
+- The browser speech engine (Web Speech API): it fails in WebView2.
+- Voice commands such as "approve" or "skip".
+- Dictation in the phone browser before the HTTPS tunnel. Until then, the mic key of the phone keyboard covers it.
+
+### Risks
+
+- The model download is about 0.5 to 1.5 GB. The first use waits for it.
+- The GPU is also used by other work. M-1 measures the memory.
+- The CUDA build of `sherpa-onnx` for .NET can need extra runtime files. M-1 finds this. The CPU build is the fallback.
+
+### M-1 first result (2026-11-18): Parakeet TDT v3 on the CPU
+
+Spike: `spikes/m1-dictation` (not in the solution). Start it with `dotnet run --project spikes/m1-dictation`, then open http://127.0.0.1:7830. The model is in `%LOCALAPPDATA%\orch\models\sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` (int8, 670 MB on disk, 487 MB download).
+
+| Check | Result |
+|---|---|
+| Model load | 4.5 s, once at the start |
+| 12.9 s of audio (Windows text to speech) | 0.46 s model time, 0.65 s total |
+| 77.5 s of audio | 3.3 s model time, 3.5 s total |
+| Text quality | Correct, with two small errors: "work tree" for "worktree", "Pleve" for "Please approve" at one place |
+| Expected for 5 min | About 13 s on the CPU (8 threads) |
+
+Findings:
+
+- The NuGet package `org.k2fsa.sherpa.onnx` 2.0.1 has only a CPU build for Windows. The GPU needs a CUDA build of sherpa-onnx.
+- 13 s after stop is too slow for a 5-minute dictation. Two fixes: the GPU, or a decode of each part while the user still speaks (cut at pauses), so that only the last part waits after stop.
+- The test voice is synthetic. The user's own voice is the next test.
+
+### M status (2026-11-23): approval deferred, spike stopped
+
+- The user deferred the approval of the M plan (Q8). Q8 stays open. No default applies, and no step starts.
+- The Parakeet spike on port 7830 is stopped. Start it again only after the approval: `dotnet run --project spikes/m1-dictation`.
+- The tests with the user's own voice (PC and phone) did not run.
