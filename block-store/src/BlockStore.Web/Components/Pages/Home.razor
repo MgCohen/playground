@@ -1,0 +1,21 @@
+@page "/"
+@using BlockStore.Plugins.Storage
+@inject IRepository<Document> Documents
+
+<main class="page">
+    <h1>Block store</h1>
+    <p class="muted">Each page is a render of <code>GET /api/docs/{key}</code>.</p>
+    <ul class="list">
+        @foreach (var doc in docs)
+        {
+            <li><a href="docs/@doc.Key"><span class="key">@doc.Key</span> @doc.Title</a></li>
+        }
+    </ul>
+</main>
+
+@code {
+    private IReadOnlyList<Document> docs = [];
+
+    protected override async Task OnInitializedAsync() =>
+        docs = (await Documents.ListAsync()).OrderBy(d => d.Key.Split('-')[0]).ThenBy(d => int.Parse(d.Key.Split('-')[1])).ToList();
+}

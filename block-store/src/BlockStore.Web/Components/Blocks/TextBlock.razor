@@ -1,0 +1,33 @@
+<div class="block block-@Block.Type">
+    @if (Block.Type == "todo")
+    {
+        <input type="checkbox" disabled checked="@(Block.Data["checked"]?.GetValue<bool>() ?? false)" />
+    }
+    <DynamicElement Tag="@Tag()">
+        @foreach (var span in Block.Data["text"]!.AsArray())
+        {
+            @if (span?["mention"]?.GetValue<string>() is { } key)
+            {
+                var target = Block.Live?["mentions"]?[key];
+                <a class="mention" href="docs/@key">@(target?["title"]?.GetValue<string>() ?? key)</a>
+            }
+            else
+            {
+                <span class="@Marks(span)">@(span?["text"]?.GetValue<string>())</span>
+            }
+        }
+    </DynamicElement>
+    @foreach (var child in Block.Content)
+    {
+        <TextBlock Block="child" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BlockView Block { get; set; } = null!;
+
+    private static string Marks(JsonNode? span) =>
+        string.Join(" ", span?["marks"]?.AsArray().Select(m => m!.GetValue<string>()) ?? []);
+
+    private string Tag() => Block.Type switch { "heading_1" => "h1", "heading_2" => "h2", "quote" => "blockquote", "bullet" => "li", _ => "p" };
+}

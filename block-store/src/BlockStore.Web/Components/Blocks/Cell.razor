@@ -1,0 +1,26 @@
+@switch (Value)
+{
+    case JsonArray items:
+        @foreach (var item in items)
+        {
+            @if (item?["key"] is { } key)
+            {
+                <a class="chip" href="docs/@key" title="@item["title"]">@key</a>
+            }
+            else
+            {
+                <span class="chip">@item</span>
+            }
+        }
+        break;
+    case null:
+        <span class="muted">&ndash;</span>
+        break;
+    default:
+        <span>@Value.ToString()</span>
+        break;
+}
+
+@code {
+    [Parameter] public JsonNode? Value { get; set; }
+}
