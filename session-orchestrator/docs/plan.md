@@ -2290,6 +2290,128 @@ The page `/demo` of a fake demo supervisor writes dummy events into its store. T
 | L-F9 | The tray notices and counts only inbox cards (questions, reviews, reports, blocked). A new session, an update or a message makes no notice. This is the design | Proposal for V: a quiet peek bubble with no count for these events, if the user wants it |
 | L-F10 | The tray check of `demo.ps1` saw a tray of V (`--instance v`) as a block. That tray has its own lock | Fixed: the check ignores a tray with `--instance` |
 
+## P plan: advanced features and the Workflows sketches (2026-11-20)
+
+Task P plans the advanced features of the UI. It makes drafts only, no app code.
+
+| Page | Link | Content |
+|---|---|---|
+| `docs/review-pages-spec.html` | https://claude.ai/artifact/Kn888Us7Y4A7MnPTiQNmUj | Advanced Features: the list of features F1 to F14, the spec of F1 to F4, the backlog, the user workflows, the data gaps, the open questions |
+| `docs/workflows-sketches.html` | Advanced Features, tab F2, sub-tab Sketches (a supporting file of the same artifact) | Sketches of F2 Workflows: Workflows, Workflow definition, Step definition, Runs, Run, Step run, Run row, Wait card. 2 or 3 variants each |
+| `docs/workflow-graphs.html` | Advanced Features, tab F2, sub-tab Graph shapes | Five sample workflows (line to open graph), each in four graph shapes: boxes and nodes, in a line and in a free layout |
+| `docs/run-views.html` | Advanced Features, tab F2, sub-tabs Run views and Pages (`?set=r4`) | Run views: the run page on a phone in rounds 1 to 3 (round 3: the Git tree, a step back, a long run; files in `docs/run-views/r2/` and `r3/`). Pages: all F2 pages in the Git tree style and the P5 model (round 4, files in `docs/run-views/r4/`) |
+
+The F2 spec follows the workflow model P5 Forward and restart, from the workflow brainstorm (https://claude.ai/artifact/4hexcdNxAtjP4ZF1hoonC8). The F2 Spec tab has the terms, the moves, the wait kinds, the parts of the run page, the data gaps and the open questions Q-P1 to Q-P3 and Q-R6.
+
+On 2026-11-24 the F2 sketches are done for now. The intent pass (`docs/f2-page-intents.md`) set the goal of each page, and sketch round 5 (`docs/run-views/r5/`, the Pages sub-tab) draws them. W-3 Runs is removed: runs show on the sessions. Open: O-1 (conditions), Q-P1 to Q-P3, the step bar of W-C1, and the store design (issue #80). Next feature: F3 PR stack (`docs/f3-page-intents.md`). Its sketches (`docs/run-views/f3/`, 2026-11-25) wait for a review.
+
+The decisions are in `docs/decisions.md` (rows "P").
+
+### Data gaps
+
+Data that the pages need and the store does not have. Session D owns the store code.
+
+| Id | Gap | Feature | Proposal |
+|---|---|---|---|
+| P-G1 | A run has no `stream` field | F1, F2 | Read it from the owner entry, or copy it into the run at the start |
+| P-G2 | No run API for the UI: list, get, step, stop | F2 | `GET /api/runs?stream=`, `GET /api/runs/<id>`, `POST /api/runs/<id>/step` |
+| P-G3 | No envelope when a run changes | F2 | A `run.changed` envelope for the live update |
+| P-G4 | Task PRs from `gh pr create` are not in the store | F3, F4 | A `pr.open` record for each PR of a session |
+| P-G5 | No record of integration branches | F3 | An integration record: branch, base, the PRs that it holds |
+| P-G6 | No stack of a stream over HTTP | F3 | `GET /api/stack?stream=` |
+| P-G7 | No merge over HTTP | F3, F4 | `POST /api/prs/<n>/merge` with the `orch merge` rules |
+| P-G8 | No diff summary | F4 | Files and line counts in the `pr.open` body, or a live `git diff --stat` |
+| P-G9 | No test results | F4 | A `tests` field in the report template: pass, fail, skip, command |
+| P-G10 | No link from a PR to the run step that made it | F2, F4 | `refs.run` and `refs.step` on `pr.open` |
+| P-G11 | The review API needs a decision id | F4 | A review by PR number for a task PR |
+| P-G12 | The runner has no "force a next step" and no "go back to step X" | F2 | `orch run step --force S`, `orch run back S`, and the same in the run API |
+| P-G13 | No link from a step run to the child run that it started | F2 | `history[].run`: the id of the child run |
+| P-G14 | No list of the versions of a workflow definition | F2 | Keep each version, or read the `.removed/` folders as old versions |
+| P-G15 | No timer on a pick wait | F2, F7 | A pick wait that the owner session takes after a time limit |
+
+## K result: architecture definition (2026-11-23)
+
+The user deferred the approval. Handover and known weak points: `docs/handover/K.md`.
+
+Page: `docs/architecture.html` (https://claude.ai/artifact/1ah9eGXuB8rxFzRfwJqGwU). Branch `orch/k-architecture`. The nine choices are default decisions, each on a stacked branch with a draft PR (#85, #90, #92, #94, #95, #96, #98, #99, #100). The user reviews them.
+
+Style: a modular monolith of vertical slices around one event stream.
+
+```
+Hosts (Web = supervisor, API, UI; Cli; Tray)   composition roots only
+  -> Orchestrator.Features   one folder and namespace for each slice
+       -> Orchestrator.Kernel   event stream, projections, ports (IProvider, IRepository, ILogSink)
+  -> Orchestrator.Store      implementations of the kernel ports (Local, Remote)
+  -> Orchestrator.Providers  IProvider implementations (ClaudeCode, Fake); plugin/ is its live side
+```
+
+| Rule | Content | Check |
+|---|---|---|
+| A1 | Each state change is one event in the stream. Exceptions: lease and heartbeat, cursors, logs, definitions | Allow list of appends |
+| A2 | Read models are projections of the stream | Replay test for each projection |
+| A3 | One port for each external system | ArchUnitNET: interfaces in Features on an allow list |
+| A4 | A slice calls a port directly, with no wrapper | ArchUnitNET and review |
+| A5 | Slices meet only through events and `Contract.cs` queries | ArchUnitNET slice rule |
+| A6 | Projects obey the dependency graph | ArchUnitNET reference rule |
+| A7 | Hosts compose and map input only | ArchUnitNET: no appends, no event kinds in hosts |
+| A8 | Engine names only in `Providers/<name>` | `ProviderBoundaryTests` |
+| A9 | Store IO only in `Store/Local` | `ArchitectureTests` |
+
+Findings in the code (Current tab of the page):
+
+| Id | Finding | Task |
+|---|---|---|
+| C1 | `ITurnRunner`, `IDocsChecker`, `IStateChecker` wrap `IProvider` for each feature (`Supervisor/Runners.cs`) | K2 |
+| C2 | `Orchestrator.Store` holds feature logic (`Lifecycle.cs`, `Messages.cs`, `Inbox.cs`, `Renderer.cs`, `WorkflowHost.cs`) | K3, K5 |
+| C3 | `SupervisorOptions.Provider` defaults to `ProviderFactory.Default`; Store and Supervisor reference Providers | K2 |
+| C4 | One `Supervisor` class (about 800 lines) runs many features | K4 |
+| C5 | Event appends in 11 files, also in hosts (all through `store.Events`) | K5 (with the W audit) |
+| C6 | Registry, leases and claims are mutable files | K6 |
+| C7 | The rules were in three documents | Page and `AGENTS.md` |
+| C8 | The tests scan text, not references | K1 |
+
+## W result: stream audit (2026-11-23)
+
+Messages go through the stream. The session lifecycle does not: turn, lease, heartbeat, registry, state, stack and runs live in side files and in supervisor memory. So each page that shows a session reads files and polls. The page `docs/stream-audit.html` (https://claude.ai/artifact/DKqHidbSJD1JTPHeKCKf7t) has the rules, the audit, the details with file and line, and the fix plan. Code read at commit `c445988`. The audit and the fix plan are a proposal: the approval is deferred, and no fix task starts before it. Handover: `docs/handover/W.md`.
+
+Rules of the audit (default answers Q1 to Q6, each on its own decision branch, PRs #84, #86, #87, #89, #91, #93):
+
+| Rule | Content |
+|---|---|
+| R1 | Each domain fact is an envelope, lifecycle facts too. Plumbing (cursors, claims, nudges) stays in files |
+| R2 | A view reads only projections of the stream |
+| R3 | An action only posts |
+| R4 | A projection is a cache that a replay can rebuild |
+| R5 | A view updates on a push. A data poll is a bypass |
+| R6 | Plumbing serves only the stream. No page shows a plumbing file |
+| R7 | One owner and one fold for each projection |
+| R8 | A time sweep reads projections and writes envelopes |
+
+Scope: Web, Store, Supervisor, plugin hooks, CLI, tray, providers. Config (`policy.json`, `templates/`) is outside the audit.
+
+| Item | Bypass | Rules | Fix task |
+|---|---|---|---|
+| W-1 | Turn state in `status.json`, `turn.json` and supervisor memory | R1 R2 R5 | W1 |
+| W-2 | Lease in `lease.json`, two writers, no `lease.take` post | R1 R2 R7 | W2 |
+| W-3 | `heartbeat.txt` each 3 s | R1 R5 | W3 |
+| W-4 | Actions write `session.json` and `enabled` | R3 | W4 |
+| W-5 | Registry fields with no envelope (code, started, appId, role, settings) | R1 R4 R7 | W4 |
+| W-6 | `enabled` repeats the phase; the plugin polls it | R2 | W4 |
+| W-7 | `supervisor.Tick()` and `git worktree remove` inside a request | R3 R5 | W5 |
+| W-8 | `state.json` is the source of truth; `state-check.json`, `forgotten.json` | R4 | W6 |
+| W-9 | `stack/` and `runs/` only in files | R1 R2 R4 | W7 |
+| W-10 | `docs-checks/` loses a negative result; `mirror/`, `last-output.json` repeat envelopes | R1 R4 | W8 |
+| W-11 | Failure count and nudge state in memory; app facts polled | R4 R5 R8 | W9 |
+| W-12 | Three folds of session state (Board, API, CLI) | R7 | W10 |
+| W-13 | Poll timers: LiveView 10 s, tick 5 s, plugin 3 s, HTTP 2 s | R5 R8 | W11 |
+| W-14 | Dead code (`Board.DefaultsToReview`), `Cwd` from the lease | R2 | W12 |
+
+Through the stream (no bypass): all message kinds, the inbox cards, the timeline rows, the event document (the Cards page and the Stream page also call `Board.Tree`, which reads side files), the API stream views and SSE, the plugin tools and the delivery push, the providers.
+
+Q7, liveness (default answer (b)): `heartbeat.txt` stays as plumbing. Only the supervisor sweep reads it, and it posts `session.stale` or `session.fresh` on a change. No view reads the file.
+
+Notes for other sessions: K, projections need one home and one owner. N, W1 to W9 add lifecycle envelopes; the store needs fast folds by session and a push for each append.
+
 ## Next tasks
 
 These tasks start from the integration branch `orch/integration-stack` (I2). Task codes are `<stream><n>`.
@@ -2322,6 +2444,12 @@ flowchart LR
 | I4 | I | Final integration of C4, G2 and E2. Done: see "I4 result" | After C4, G2 and E2 |
 | C3 | C | One real stream with the planning workflow on a scratch supervisor. Done: see "C3 live run" | After I4 |
 | D2 | D | Named tunnel, service token for cloud workers | After G2, next month |
+| K1 | K | ArchUnitNET in `Orchestrator.Tests`; rules A3–A7 with an allow list of the known breaks (C1–C5). Each later K task removes its items and may not add one | After the review of the K decisions |
+| K2 | K | `Orchestrator.Kernel`: events, storage ports and `IProvider` with its records. Delete the wrappers in `Runners.cs`; slices call `IProvider` directly. Only hosts reference Store and Providers | After K1 |
+| K3 | K | `Orchestrator.Features` with the first slice, Decisions (question, answer, default, policy, docs check) | After K2 |
+| K4 | K | Supervisor dispatcher: slice registration, projections and reactors, `Tick` event for timers | After K3 |
+| K5 | K | One task for each other slice: Sessions, Lifecycle, Messages, Stack, Workflows, Templates, Runs. `Orchestrator.Store` keeps only Local and Remote | After K4, one slice at a time |
+| K6 | K | Registry and claims as projections of the stream | After K5 and the results of W (stream audit) and N (event store research) |
 
 Rules for these tasks:
 
@@ -2329,6 +2457,25 @@ Rules for these tasks:
 - One role model (C1): `role` (orchestrator, worker, free), `type` (optional custom agent), `workflow`.
 - Only `Providers/` names a provider: the `claude` CLI, its flags (also `--cloud`) and the app files.
 - Task codes are only for tasks. Steps and items use a dash: G-0, E-1.
+
+Stream audit fix tasks (W). Order: facts first, views last. Each task keeps the file as a cache until a later task moves its readers. Details: "W result: stream audit".
+
+| Task | Content | After |
+|---|---|---|
+| W1 | The plugin posts `turn.start` and `turn.end` (`by: live`); a turn projection; `Recovery.Interrupted` from it | None |
+| W2 | The plugin and the supervisor post `lease.take` and `lease.release`; a lease projection | None |
+| W3 | Liveness: the sweep reads `heartbeat.txt` and posts `session.stale` and `session.fresh` (Q7) | None |
+| W4 | Actions only post; a registry reactor folds `session.json`; `session.update` for supervisor fields; `enabled` as a projection | None |
+| W5 | Delete the `supervisor.Tick()` calls in Board and the API; a reactor removes the worktree after `session.archive` | W4 |
+| W6 | A state projection from `session.state`; the marks as envelopes; the `episode` field; delete `state-check.json` | W1 to W4 |
+| W7 | Stack and run envelopes; stack and run projections | None |
+| W8 | A `docs.check` trace; delete `mirror/` and `last-output.json` | None |
+| W9 | Fold the failure count; an `app.state` sweep | W1 |
+| W10 | One session projection in `Orchestrator.Store` for Board, API, CLI and tray | W6, W7 |
+| W11 | Delete the poll timers and the reload after an act; SSE in HTTP mode | W9, W10 |
+| W12 | Delete unused side files; change `docs/store.md`; delete dead code | W8, W11 |
+
+Guard tests for W: an action changes no file outside `events/` and `bodies/` (`ArchitectureTests`); a replay into an empty store gives equal projections; with a fake clock and no envelope, no view loads.
 
 Later (not in the graph):
 
@@ -2597,3 +2744,578 @@ On a fast PC, `StreamFilterTests.The_http_api_takes_a_stream_parameter` failed e
 | Step | Result |
 |---|---|
 | `dotnet test --solution Orchestrator.slnx`, 3 runs | Pass each run: 827 passed, 0 failed, 13 skipped |
+
+
+## M plan: voice dictation (draft, 2026-11-18, waits for the user's approval)
+
+Discovery page: `docs/voice-dictation.html` (https://claude.ai/artifact/1SeKtR99MvW6c6fko6rL65).
+
+Goal: the user clicks the mic on any card of the tray widget, speaks for 30 s to 5 min, and the text goes into the field. The Android app gets the same function later. The user is the only user.
+
+### Decisions
+
+| Question | Decision | Source |
+|---|---|---|
+| Which apps | The tray widget on Windows now. The Android app next | User |
+| Languages | English first. Portuguese is good to have | User |
+| Length | 30 s to 5 min, sometimes a short answer | User |
+| Text while you speak | Not necessary. Text after stop, for better quality and less work | User |
+| Tray engine | A local model in the supervisor on the GPU. First candidate: Parakeet TDT v3. Second candidate: Whisper Large v3 Turbo. Step M-1 picks one | Recommendation, the user left the choice open |
+| Android engine | The engine of the phone (Android on-device recognizer or ML Kit GenAI). The audio stays on the phone | Recommendation, the user left the choice open |
+
+### Design
+
+```
+Tray widget (WebView2)
+└─ Mic button ─ MediaRecorder (audio) ─ POST /api/transcribe
+   └─ Supervisor
+      └─ ITranscriber
+         ├─ LocalTranscriber (sherpa-onnx, CUDA)   default
+         └─ CloudTranscriber (OpenAI-compatible)   later, optional
+Android app (later)
+└─ Mic button ─ engine of the phone ─ text into the field
+```
+
+### Steps
+
+| Step | Work | Done when |
+|---|---|---|
+| M-1 | Spike in `spikes/` (not in the solution): run Parakeet TDT v3 and Whisper Large v3 Turbo through the C# NuGet package of `sherpa-onnx` on the GPU. Use 5 of the user's recordings: 30 s, 2 min and 5 min in English, and one in Portuguese | A table in this file: time after stop, load time, GPU memory, and the user's grade of the text. The user picks the model |
+| M-2 | Transcription service in the supervisor: `ITranscriber`, `POST /api/transcribe`, model download to `%LOCALAPPDATA%\orch\models`, load at the first use, unload after 10 min idle. Settings: model and language (auto, en, pt) | Unit tests with a fake transcriber. One explicit test with the real model. `docs/store.md` has the new endpoint |
+| M-3 | Recorder in the UI: `speech.js` records with `MediaRecorder` and sends the audio. The mic shows recording (timer), transcribing and error states, and has Cancel. A limit of 10 min for each recording. The tray host allows the mic for its own page with no prompt | bUnit tests for the states. The text goes into the field of each card type |
+| M-4 | Live test in the tray on a store copy with a fake provider, ports 7830-7839 | The user dictates into a decision card, a session card and the new session form. Results in this file |
+| M-5 | Android: the plan of the Android app uses the engine of the phone. If a phone engine is too weak, Moonshine or Parakeet through `sherpa-onnx` on the phone is the fallback | Part of the Android app plan |
+| M-6 | Later and optional: text phrase by phrase (a voice detector cuts at pauses), and a cloud engine with the user's own key | Only if the user asks |
+
+### Non-goals
+
+- The Anthropic dictation service: it has no public API, and only Anthropic apps can use it.
+- The browser speech engine (Web Speech API): it fails in WebView2.
+- Voice commands such as "approve" or "skip".
+- Dictation in the phone browser before the HTTPS tunnel. Until then, the mic key of the phone keyboard covers it.
+
+### Risks
+
+- The model download is about 0.5 to 1.5 GB. The first use waits for it.
+- The GPU is also used by other work. M-1 measures the memory.
+- The CUDA build of `sherpa-onnx` for .NET can need extra runtime files. M-1 finds this. The CPU build is the fallback.
+
+### M-1 first result (2026-11-18): Parakeet TDT v3 on the CPU
+
+Spike: `spikes/m1-dictation` (not in the solution). Start it with `dotnet run --project spikes/m1-dictation`, then open http://127.0.0.1:7830. The model is in `%LOCALAPPDATA%\orch\models\sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` (int8, 670 MB on disk, 487 MB download).
+
+| Check | Result |
+|---|---|
+| Model load | 4.5 s, once at the start |
+| 12.9 s of audio (Windows text to speech) | 0.46 s model time, 0.65 s total |
+| 77.5 s of audio | 3.3 s model time, 3.5 s total |
+| Text quality | Correct, with two small errors: "work tree" for "worktree", "Pleve" for "Please approve" at one place |
+| Expected for 5 min | About 13 s on the CPU (8 threads) |
+
+Findings:
+
+- The NuGet package `org.k2fsa.sherpa.onnx` 2.0.1 has only a CPU build for Windows. The GPU needs a CUDA build of sherpa-onnx.
+- 13 s after stop is too slow for a 5-minute dictation. Two fixes: the GPU, or a decode of each part while the user still speaks (cut at pauses), so that only the last part waits after stop.
+- The test voice is synthetic. The user's own voice is the next test.
+
+### M status (2026-11-23): approval deferred, spike stopped
+
+- The user deferred the approval of the M plan (Q8). Q8 stays open. No default applies, and no step starts.
+- The Parakeet spike on port 7830 is stopped. Start it again only after the approval: `dotnet run --project spikes/m1-dictation`.
+- The tests with the user's own voice (PC and phone) did not run.
+
+## Blazor navigation spikes (2026-11-22)
+
+Eight spikes build the same two-page app with one navigation option each. The spec is `spikes/blazor-nav/SPEC.md` (flows F1 to F7). Each folder has a `RESULT.md`. The analysis is on the Spikes and Microsoft tabs of `docs/motion-prior-art.html`.
+
+| Spike | Shape | Result |
+|---|---|---|
+| 01 native | Blazor `Router`, `NavigationManager` | F5 fails by design (no keep-alive) |
+| 02 Toolbelt ViewTransition | View transitions around the router | Works; the direction is a mark that we set by hand |
+| 03 Bit.Brouter | Its own router with hooks and keep-alive | F1 to F5 pass after a `StateHasChanged` fix; no typed result |
+| 04 ReactiveUI | View-model stack | URL stays `/`; back does nothing after a tab change |
+| 05 MASA PageStack | UI kit with tabs and a stack | Pushed pages are full-screen dialogs; `StackPop` fires two times |
+| 06 Ant ReuseTabs | UI kit with kept tabs | F4 is one visit late (no activation hook) |
+| 07 Router + PageHost (own) | Default `Router`, our `PageHost` in `<Found>`, one `Navigator` | F1 to F7 pass; F4 needs a state subscription |
+| 08 SiteRouter (own) | No `Router`, one `NavState` (Oqtane model) | F1 to F7 pass; needs `MapFallback`; not-found gives 200 |
+
+Findings:
+- The best fit is spike 07. Bit.Brouter is the best library.
+- No library waits for the end of a page transition. Toolbelt and Brouter resolve when the browser captures the old page. Brouter has a 500 ms fallback timer, which probably explains its 500 ms gap in a hidden pane. MASA listens for `transitionend`.
+- Blazor has no native `@onanimationend`. The official custom events (`[EventHandler]`, `registerCustomEventType`) were not checked when we made the motion waits. Our `getAnimations` + `finished` wait still fits the pipeline better: it gives a `Task`, and it ends at once when no animation runs (lesson I13).
+- .NET 11 throws when a custom event name is the same as its browser event name. MASA 1.11.9 registers `transitionend` with the same name.
+- Microsoft declines a page stack and keep-alive. Transitions (#10389) and nested routes (#11212) are in ".NET 12 Planning".
+
+### Official mechanisms, measured (spike 09, 2026-11-22)
+
+Spike `spikes/blazor-nav/09-official` measures the official parts that the first spikes did not test. The data is in its `RESULT.md`.
+
+| Mechanism | Measured | Fit for our pipeline |
+|---|---|---|
+| Custom event on `animationend`, `transitionend`, `animationcancel` | Same latency as the interop wait (344 ms against 344 ms). One event for each animation, child and property (3 for a stagger, 2 for two transitions). No event with no motion | Does not replace `MotionWait`. Possible for "tell this component" cases only |
+| Hybrid: our JS wait dispatches a DOM event, a custom event delivers it | Works, same time | No `Task`, no call id, no cancel. The interop wait stays |
+| `OnAfterRender` | 7 of 7 probes saw the class and all animations at the first call | The correct start point for a wait. Already used |
+| Several `RegisterLocationChangingHandler` and `NavigationLock` | They run at the same time. The motion handler ends 200 ms before the guard decides | Use one handler that runs our steps in order: guard, then motion |
+| Second move during a handler | The old token fires at once | Each step of a move takes the token |
+| `NavigationOptions.HistoryEntryState` | The handler gets the target state and the current state, also for the browser back and forward | Gives the push or back direction for moves from code. `NavLink` gives `null` |
+| Enhanced navigation events | 0 events in an interactive app | Not usable |
+| `@on...:preventDefault` and `:stopPropagation` | The flag of the last render applies, not the flag that the handler sets | Static rules only. A gesture that decides at event time stays in JS |
+| Custom event `tracedclick` on the layout root | Sees each click with its `data-test`, also when `stopPropagation` stops `onclick` | An official base for the input trace (Tracing T-G2) |
+| `IHandleEvent` on a page base | Sees each event and its argument type, not the element | A trace of page handlers |
+| `CircuitHandler.CreateInboundActivityHandler` | 4 activities for each click, with no kind | Timing only |
+
+### Event channel against IJSRuntime (spike 10, 2026-11-22)
+
+Spike `spikes/blazor-nav/10-events` runs the same navigation pipeline in two ways: an event channel with no `IJSRuntime` call (C# renders a command element, a script runs it and sends `orch-done` events, a custom event brings each phase back), and `IJSRuntime` calls. The data is in its `RESULT.md`.
+
+| Step (median of 20 navigations) | Event channel | IJSRuntime |
+|---|---|---|
+| Captured | 24 ms | 24 ms |
+| View transition finished | 349 ms | 349 ms |
+| Enter wait ended | 514 ms | 514 ms |
+| Inbound activities to "finished" | 14 | 11 |
+| A JS error | Timeout after the C# limit (2007 ms) | `JSException` after 14 ms |
+
+Findings:
+- The event channel can carry the pipeline. The times are the same: the motion is the cost, not the transport.
+- It gives a two-phase result from one command. It has no error path, and it is our own RPC (ids, phases, outlet, observer).
+- Keep `IJSRuntime` for the commands that C# starts. Use custom events for what the browser starts (input, gestures).
+
+## V2: Visual restart plan (2026-11-23)
+
+The view (web UI and tray) restarts from scratch on one data flow and one design system. The plan has three steps; app code starts only after the user approves step 3. Branch stack: `orch/session-4edcb14f`, then the decision branches of Q6 (PR #88) and Q5 (PR #97).
+
+| Step | Result | Page |
+|---|---|---|
+| 1 · Diagnosis | 13 root causes (P1 to P13) of 88 architecture gaps and 28 tracker issues | `docs/v2-restart.html` (https://claude.ai/artifact/BNwcBE7dsYXYmGhyiPk1b6) |
+| 2 · Target design | Each page and list is a view of one query; a composer joins the view template, the content template and the result; one navigator; state machines with one motion system; design system; thin tray host | `docs/v2-target-design.html` (https://claude.ai/artifact/FmECykMtYjwUtdgfTct32V) |
+| 3 · Rebuild plan | Not started | - |
+
+Decisions so far: each page and list is a view of one query, and one motion system and one navigation system (user, Q4); step 2 starts from the data (default, Q5); step 2 compares the tray hosts (default, Q6). D1 (user): `content.json`. D2 (user): own components, from a base that we copy and own; the base is not picked. D3 = B and D4 = A (user). Open in step 2: the base of D2, D5 and D6, at the end of the Overview tab of the target design page.
+
+Findings:
+
+- `orch decision pr` fails with "no template answer" when it runs from the repository root. It works from `session-orchestrator/`.
+- The drag-to-scroll script of the tab bar in the earlier artifacts loses a click: a drag that ends on another element leaves the `dragged` flag on the first button, so the next click on that tab does nothing. The V2 pages use only the native scroll of the bar.
+- The repository and the artifacts have no prior-art notes on a navigation controller. The Navigation tab of the target design uses the Page moves review and a summary of common stack navigators.
+- The counts of the 13 root causes are estimates. The tray host comparison (D3, 2026-11-24) comes from platform docs and spikes S1, S2 and S7; no host was built for it. The ring has three drawings, not four.
+- Base research of D2 (2026-11-24): licenses and sizes of Web Awesome, Blazor Blueprint, MudBlazor and Fluent UI Blazor are on the Design system tab. Nothing was built.
+- Correction: `LayeredForm` and `EdgeTab` (GDI+) are not in `orch/visual-review`. P8 and P12 named them as current. Host code there: 916 lines in four files.
+- D3 (user, 2026-11-24): no host preference; Blazor, ideally also on mobile; the tray is one view of the engine library; Android must reuse as much as possible. Proposals S1 to S3 are on the Hosts tab. They use the devices plan, spike A1 and the K draft. D4 changes: V2 replaces the result of P1a and P1b of the devices plan. Nothing was built.
+- S2 of the host proposals is ruled out by the decision of 2026-11-20 (MAUI `BlazorWebView`, APK, no PWA). The page missed it at first.
+- S3 limits (2026-11-24, docs and issues only): the open risk is a transparent Blazor view in WinUI 3 (microsoft-ui-xaml 6527). The Android bubble is equal for S1 and S3. Spike plan X1 to X6 is on the Hosts tab; nothing was started.
+- Widget and main app (user, 2026-11-24: possibly two processes). Research from docs and source code: no single standard. Proposal S4: a WinForms widget and a MAUI main app on one UI library. It drops spikes X1 to X3 and adds X7. Nothing was started.
+
+### V2 spike: ping pong (2026-11-24)
+
+D3 = B (user): the widget and the main app are two programs. Spike `spikes/pingpong/`, from scratch, ports 7931 and 7932, data in a temp folder. Details and pictures: the Spike tab of the target design page, `docs/screens/pingpong-heads.png`, `docs/screens/pingpong-links.png`.
+
+| Check | Result |
+|---|---|
+| Engine process, web, widget, notification, main window and Android emulator at the same time, same Razor components | Pass |
+| A hit shows in the other heads (widget, Android, main window: final run; web: first run) | Pass |
+| X7: a widget click opens the correct page, main window closed and open | Pass (`/hits/2`, `/hits/1`) |
+| Engine restart: all heads connect again | Pass after a fix: Android did not reconnect at first |
+| Android Back key | Fail: it closes the app |
+| Memory of the 3 Windows heads (private, MB) | 642 with separate browsers, 316 with a shared browser (one measure each) |
+| Lines | 250 shared by all heads; Windows library 329; web 29, main window 51, notification 71, widget 114, Android 87 |
+
+Not done: MAUI on Windows (no workload), a real phone, trim, X5, X6, the URI scheme, the tray icon click.
+
+D4 = A (user, 2026-11-24): `docs/decisions.md`. P1a and P1b of the devices plan are replaced. The design keeps remote requests over HTTP (P1b), so that the phone needs no local store. D2, D5 and D6 are open. Nothing was built for D4.
+
+D2 revised (2026-11-25): the user wants one owned design system for all apps. It is a whole system with behavior, guidelines and skills, and a layer for each app. Later, JSON makes a screen. The old option A (system only) does not fit. Research on tab 5 of the target design page, from the sources; nothing was built.
+
+| Option | Finding |
+|---|---|
+| A `vsa-design` (Web Awesome 3.14.0, MIT), recommended | 74 elements, 2 skills, checks; most fork steps are done. Open: names (its issue 10), Blazor wrappers, change skills, JSON screens |
+| B NVIDIA Elements (Apache-2.0) | Best agent tools; new fork, same Blazor wrapper work |
+| C Blazor Blueprint (Apache-2.0) | Native Razor; the guidelines and skills are ours to write |
+
+A and B conflict with the rule on TypeScript and JavaScript in `AGENTS.md`. They need an exception for vendored output, and a Blazor spike first. The D2 question is open.
+
+D2 criteria (user, 2026-11-25): must have a tiered system (tokens, styles, components) and a structured guide to customize anything; ideal are skills or an MCP server that we can copy. JSON screens are not a criterion. Result: A passes each must; B (NVIDIA Elements) is better on change skills and has a local MCP server in its source; Radzen MCP is a paid hosted service; the Blueprint MCP has no source link. Recommendation stays A with B as the model. Finding: one skill file of `vsa-design` (`customizing.md`) still tells a reader to sign up for a hosted project.
+
+D5 (user, 2026-11-25): the event type selects the card; one Razor renderer for each card, with shared parts; no rule language now; templates of components later. The 8 variants map to types on tab 2 (V5). Kinds with no template make no card. Open detail: one renderer for `question` (recommended) or separate types. Findings from the code: a `message` with `needs: ack` becomes a report card today, and the text of a plan card posts `refuse`.
+
+D5 closed (user, 2026-11-25): one type `question`, one card; `options` are buttons and one flag says if it has open text. No yes or no detection. `defaultOption` and `recommendation` stay. Work for step 3, not built: `templates/question/schema.json` (and its view, render, example), `plugin/hooks/tools.ts`, the `orch-ask` skill, `docs/store.md` (lines 405, 554, 665), the C# records and checks. Details: tab 2, V6. D2 and D6 are open.
+
+D6 = A (user, 2026-11-25): an overlay does not change the URL; the navigator owns Back on each host. In a browser, each open overlay needs a history entry with the same URL. Only D2 (the base of the design system) is open. Nothing was built.
+
+Handover of V2 (2026-11-25, move to another PC): `docs/handover/V2.md`.
+
+## Tray display spikes (session "Visual issues review", 2026-11-18)
+
+Goal: find a simpler display for the tray than the four native windows of session V. The visuals are Razor and CSS only; C# does only the window. Code: `spikes/tray-display/`. Results: `spikes/tray-display/results/`.
+
+| Spike | Host | Result |
+|---|---|---|
+| S1 plain window | WinForms + `BlazorWebView`, DWM round corners | Windows draws the round corners and the soft shadow. The drag with `app-region: drag` (`IsNonClientRegionSupportEnabled`) is exact (120, -80 for 120, -80). The CSS open has 0 late frames. `Form.Opacity` fades the web content correctly |
+| S2 transparent window | WebView2 composition controller on DirectComposition, our own `WebViewManager` (about 250 lines) | Blazor runs on the host. The page is see-through to the desktop with a soft CSS shadow. A ball grows into the panel with a CSS `clip-path`: 1 late frame of 160 (24 ms). The window region sets the click area: clicks on the empty parts reach the window below, closed and after a close. The drag with `app-region: drag` through `GetNonClientRegionAtPoint` is exact |
+| S4 corner form | The S2 host | The home ball is one element: closed, it sits at the corner with a CSS count ring; open, CSS moves it to the middle of the app bar (exact: 199, 502 for 199, 502). A hover extends a pill with the counts (56 to 250 px, back to 56). A new card spins the ring and shows a peek bubble, which hides after 5 s. The grow has 0 late frames. A click on the home ball closes the panel. Clicks on the empty parts reach the window below, before and after. No native drawing, no handover between two balls |
+| S5 full flow | The S2 host, a strip at the right edge as high as the work area | The full sequence with simple shapes: the ball pops in, the panel grows out of it, the ball is the home button (a click swaps its color), minimize or a focus loss folds the panel into the ball, the ball flies to a tab at the screen edge, the tab slides in; a hover extends the tab (100 to 250 px, back to 100); a click reverses all. Three states on one element; each state sets its own CSS transition delays, so CSS orders the steps. No C# timer moves a shape. Frames: start 0 late, dock 1 late (28 ms), open again 0 late. Clicks on the empty strip reach the window below |
+| S6 two places | The S2 host; the window moves between the panel place and the badge place while nothing shows | The panel place (header drag) and the badge place (right screen edge, drag up and down only) are separate and each keeps its own value. Dock: fold, ball pops out, window to the badge place, badge slides in. Open: badge slides out, window to the panel place, ball pops in, panel grows. The places chain on `transitionend`. Probe: panel drag exact, badge at the right edge, badge drag -200 for -200, open at the saved panel place, dock at the saved badge place, focus loss docks, 0 late frames. Fault: the badge hover did not show. Measure (no mouse): window, WebView and viewport sizes correct, but `.stage` was 100 × 76 in the badge phase. Cause: the phase class `badge` on the stage matched the component class `.badge`. Fix: phase classes with the prefix `is-`. After the fix the stage is 274 × 124 and the badge is flush right. User check: the flow works; only the first hover after a far drag of the panel was cut. Trace (`results/s6/trace-before-fix.log`): the click area stayed at rest (174 px) because no enter came: the hover flag `over` was still true. Its leave had come while the window was in the panel place, where the badge code does not see it; with the panel near the badge, the leave came after the move and reset the flag, so the drag changed only the timing. Fix: reset the badge input at each place change |
+
+Finding: the first S2 run failed all mouse checks, because a popup of another app was on top. Mouse probes need a free screen. A notification of another app lay over the S5 panel and took a probe click. The probe now clicks only on a point that is on its own window, and its pictures come from the page (`CapturePreviewAsync`), not from the screen. Method finding: a wrong guess (a false mouse leave) cost three runs. Measure first, with no mouse, and fix only the cause that the data shows.
+
+### Tray redesign, step 1: the motion layer
+
+Plan: `docs/tray-redesign-plan.md`. Code: `wwwroot/motion.css` (all motion tokens and rules), `Components/Motion/Presence.razor`, `Components/Motion/MotionHost.razor`, `PageDepth.cs`, `wwwroot/motion.js`.
+
+| Check | Result |
+|---|---|
+| `dotnet test --solution Orchestrator.slnx` | 822 tests, 0 failed (13 skipped as before) |
+| Live, web server on a test store (port 7805, `ASPNETCORE_ENVIRONMENT=Development`) | A tab change gets `vt vt-tab`, a push `vt`, a back `vt-back`; the classes go after the move. A code navigation (`Blazor.navigateTo`) and the back button move too |
+| Live, the close of the filter sheet | `is-leaving`, then the block goes when its motion ends (about 284 ms) |
+
+Findings:
+
+| Finding | Cause | Fix |
+|---|---|---|
+| A leave went back to `is-shown` when its motion ended | The parent rendered again during the wait and passed `Shown = true` (the default); the code read it as "show again" | `Presence` acts only on a change of `Shown`; a bUnit test holds the wait open and renders the parent (it failed before the fix) |
+| A leave never ended in a hidden page | A hidden page draws no frames: the CSS motion does not move and the frame callback never fires; the time limit started only in that callback | The limit starts at once; a page with the state `hidden` ends the wait at once. The hidden browser pane still reports `visible`: there the limit (1000 ms) ends the leave |
+| All static files of the web server came with 0 bytes | No `launchSettings.json`: `dotnet run` starts in Production, which serves only published files | Start a source run with `ASPNETCORE_ENVIRONMENT=Development` |
+| The store IO rule failed on `src/Orchestrator.Tray/Program.cs` | The build time read of the tray instance label (session V) | Allowed, with its reason: it is not store IO |
+
+### Tray redesign, steps 2 to 6: one composition window
+
+Code: `src/Orchestrator.Tray/ClearHost.cs` (composition, input, Blazor bridge), `TrayWindow.cs` (places, click area), `StaticFiles.cs`, `SelfTest.cs`; `src/Orchestrator.Web/Components/Tray/` (stage, badge); `src/Orchestrator.Tray/wwwroot/tray.css` and `tray.js`. Deleted: `EdgeTab`, `GrowShadow`, `BallWindow`, `LayeredForm`, `WidgetForm` and the old self-test groups. Pictures: `docs/screens/tray-redesign/`.
+
+| Check | Result |
+|---|---|
+| `dotnet test --solution Orchestrator.slnx` | 822 tests, 0 failed |
+| Tray self-test from the build (`--selftest`, no mouse) | 13 of 13: start, home ball on the clip center, sheet in the panel, sheet close, push in the panel, dock (0 late frames of 351), open from the badge, hide, notice with peek, saved place, pin, no exceptions |
+| Tray self-test from a one-file publish (the options of `install.ps1`) | 13 of 13 |
+| Mouse checks (`--mouse`) | Not run: the user was at the PC |
+
+Findings:
+
+| Finding | Cause | Fix |
+|---|---|---|
+| A push moved the panel frame into the margin | The tray rule that stops the root animation had a lower specificity than the push rule of `motion.css` | Same specificity, later in the cascade; a check reads the alpha of the margin in the middle of a push |
+| The app bar had no white bar and faint icons | The view-transition name of the view makes a stacking context; the backdrop outside it lay over all of the view | The backdrop is in the view, fixed to the panel |
+| The panel was a pale box in the fold | Its background faded during the shrink | It fades after the shrink, while the ball still shows |
+| The one-file publish failed (session V code) | `Assembly.Location` is empty in a one-file app (IL3000 is an error) | `Environment.ProcessPath` |
+
+Not checked: the screen reader in composition mode (the host gives no UI Automation provider yet), and a real look at the motion by the user.
+
+User check of the redesigned tray, round 1:
+
+| Finding of the user | Data | Cause | Fix |
+|---|---|---|---|
+| A bigger, darker shadow during a tab move | Shadow alpha 8 px outside the panel: 12 at rest, 23 in each tab move (two copies of 12 give 23) | The old and the new root picture both showed at full opacity, so the shadow showed two times | Only the new root picture shows; a self-test check of each tab move reads the shadow (now 12 in each move) |
+| An overlap at the move to Settings | A picture at 50 ms shows both pages, mixed | A tab move is a cross-fade: the new page fades in while the old page fades out (the old tray had the same timing); the page picture had no background | A fade through: the new page starts when the old page is out (`--t-tab-out` delay, in the tray and the browser); the view has the canvas, so a push covers the old page |
+
+User check of the redesigned tray, round 2 (video):
+
+| Finding of the user | Data | Cause | Fix |
+|---|---|---|---|
+| A blink at the end of the open | 30 fps screen recording with frame times and a window trace: empty frames 0.55 to 0.9 s after an open (20 in 10 opens); no window step at that time. An idle control run: no changed frame in 40 s | The `filter: drop-shadow` on the panel wrapper: the browser draws the filtered panel again at each change, and in the composition window it presented empty frames. Not the cause (tested): the click area change, delegated compositing, `will-change` | The shadow is its own element (`.tray-frame`, a box shadow) that follows the panel clip; the badge uses box shadows. Empty frames: open stress 20 to 0, full stress 16 in 85 s to 0 (one more was a "show desktop" of Windows) |
+| The tab change is not the design | `docs/motion-design.html`: T1, owner pick C | The tray did a fade through of the whole page | T1 C: no view transition for a tab change; each block of the new page rises 10 px in 0.3 s, 40 ms after the block above; the header and the app bar stay; one nav dot moves with a spring and hides on Home |
+| Page text in the ball circle at the start | Frames of the start | The first-load fade of the page (an animation) won over the start phase | No first-load fade in the tray |
+
+Faults found by the new self-test checks: without the filter, the fixed blocks lost their containing block (`contain: layout` on the panel); the content-fade rule of the tray hid the dot motion and showed the dot on Home (the dot keeps its own rules). Self-test: 24 of 24.
+
+Audit of the motion spec (`docs/motion-design.html`; G1 and M6, the grow, stay for a later review with the user):
+
+| Item | Difference in the build | Fix |
+|---|---|---|
+| M1 | A drag throw went to 1.2 x the card width and 30 px down | 360 px past the release point and 60 px down; a button throw keeps 120 % and 30 px |
+| M3 | No opacity for the cards behind; bottom inset 14 px | Opacity 1 - i x 0.22; inset 18 px |
+| M5 | The toast went at once | It lifts out in 200 ms `ease-in` (in a `Presence`); a new toast takes the place of the old one at once |
+| M7 | Chevron 260 ms; no count-up of the ring number | Chevron 200 ms; the Home number counts up, one step each 90 ms, on its first show |
+| N1 | Hover with no wait; flat ring with no gaps; 13 px text; flat shadow; middle place; 280 / 180 ms slide; other spin curve; 4 px drag start | Width after 350 ms in 280 ms, text after 430 ms in 180 ms; SVG arcs with 2.4 px gaps; 12 px text; raised shadow; tab top at 42 %; 260 / 200 ms; spin `(.4,0,.2,1)`; 5 px |
+| N2 | Peek 240 px, uniform scale with a spring | 230 px, `scaleX` from 0.2, in 260 ms `ease-out`, out 200 ms `ease-in` |
+| S1, S2 | Corner button curve, dial scrim, press, skip button width | `(.3,1.4,.5,1)` 250 ms, scrim `rgba(0,0,0,.18)`, press `scale(.96)`, 56 px |
+| T1 | Nav dot 7 px from the bottom | 4 px |
+| T2 | The old page dimmed with brightness; back 300 ms | Opacity 0.5; back 280 ms |
+| T3 | The header moved with the page; only the last parent showed | The header is its own still picture; the title slides 28 px and the links 14 px; the last two parents show |
+| T4 | Window buttons 32 px, 17 px icons, pin on as an orange fill | 30 px, 15 px icons, pin on as the accent color |
+
+Findings of the audit: the draw-once code of the rings marked a ring as drawn when it saw the same element two times, so the first draw never ran (it now remembers each element); in the tray the first show of a ring was in the hidden start, so the ring animations wait for the end of the grow (`is-ready`). Self-test: 26 of 26.
+
+
+### Test guide and issue tracker (2026-11-19)
+
+Two pages: `docs/tray-testing.html` (how the tests work, https://claude.ai/artifact/RLKUe4bnMJj4mDBVLFPcEK) and `docs/tray-issues.html` (one record for each known issue, https://claude.ai/artifact/KcP1KAskQiQqiWALAAF87s). The tracker is the source for the status of each tray issue.
+
+| Finding | Data | Result |
+|---|---|---|
+| The empty frames at the sheet open are not real | Run `base-now` (current code, 12 sheet cycles): 5 marks. The strips of the frames around marks 1 and 3 show the tray in the marked frame. Backdrop mean 204.09, marked frames 203.95 and 203.77 | The detector (frame mean = backdrop mean) gives a false alarm when the scrim fade moves the mean through 204. The scrim tests (fade off, about 1 mark) measured the detector, not the tray. Issue I1 "not real", I2 open |
+| A missed stress press does not fail the run | `base-now/stress.txt`: 2 of 48 presses "no element" in cycle 1 | Issue I3 open |
+| The badge hover cuts the ring at the left (I7) | Full demo recording: the ring is cut in half in each hover frame, not at the peek. New check `badge-hover-fits` fails: hover tab 333 CSS px, hover click area 280 + 14, window 332 | CSS sets the hover width with `width: auto` (the text sets it); C# fixes the click area, and the window region clips the drawing. Open: fix option for the user |
+| The demo moves the real pointer (I8) | `full/demo.txt`: header drag, badge hover, badge drag and badge click use `Drag` and `Glide` | Only `Press` reads `NoPointer`. Open |
+
+Working rule for tray issues (from the user, 2026-11-19): a found problem gets a record in `docs/tray-issues.html`, not a fix. Reproduce it one time at most; if that is not clear, record what was tried and stop. The user picks the issue to work on.
+
+View architecture review (2026-11-19): `docs/ui-architecture.html`. Findings, recorded in the tracker as I9 to I12, no fix: eight separate motion mechanisms (stage phases, Presence, tab change, view transition, nav dot, ring draw, deck script, C# timers); sizes kept equal by hand in C# and CSS (cause of I7); motion times outside the tokens (deck, hover fold, undo, wait limits); two wait rules (`orchTray.end` for one property, `orchMotion.settle` for all animations).
+
+Visual issue process (2026-11-19): the project skill `.claude/skills/visual-issue/SKILL.md` gives the rules, the steps, the template and the proof tools for a new tracker record. The proof tools moved from the scratchpad to `spikes/tray-display/tools/` (`at.ps1`, `strip.ps1`, `empty.py`, `sheets.sh`). Next: move the records to a database with a form (artifact `db` capability), when the user decides.
+
+Prior art research (2026-11-19, web): Web Awesome 3, Shoelace 2, Carbon, Fluent UI React v9, Radix, Headless UI, Material 3; short look at Vue, Angular, Framer Motion, Spectrum, MudBlazor. Closest to our setup: Web Awesome 3 (CSS keyframes and tokens, one helper that waits for getAnimations). Patterns that fit: one state attribute, one end helper, a presence part with states, tokens only in CSS, reduced motion as 1 ms durations, a small registry for the deck, sizes as CSS variables from C#. Prior art tab in docs/ui-architecture.html. New tracker record I13: the reduced motion rule (animation and transition none) makes each orchTray.end wait run to its limit.
+
+Proposal (2026-11-19, from the user): the panel and the badge as two windows. Facts: one window does both jobs (9 uses of BadgeMode, one Hits() with a branch for each place, 6 stage phases); faults from the share: the S6 hover flag, I7, I10. The old four-window design failed because its windows showed at the same time and had to look like one; the panel and the badge never show together. Options A (today), B (two windows, one process, shared WebView2 environment), C (two processes), D (native badge). Recommendation: spike S7 for option B first. Tab "Proposal: two windows" in docs/ui-architecture.html; question Q3.
+
+## Tray display spike S7: two windows (2026-11-19)
+
+The user answered Q3: yes, spike first. `spikes/tray-display/s7-two-windows`: the S6 shapes as two composition windows (panel, badge) in one process with one shared WebView2 environment and a C# coordinator; no window moves. Measure mode, no mouse, recorder on the screen. Results in `spikes/tray-display/results/s7`.
+
+| Measure | One window | Two windows |
+|---|---|---|
+| WebView2 processes with the host | 6 | 7 (one more renderer) |
+| Working set / private memory at rest | 415 / 166 MB | 479 / 197 MB |
+| Time to ready | 1.8 s | 1.0 s (both, in parallel) |
+| Badge Show() to first frame | - | 6 to 12 ms |
+| Dock / open | - | 815 to 833 / 866 to 899 ms |
+| GPU process private memory after 10 cycles | not measured | 72 to 202 MB |
+
+Frames: the dock and the open are correct after the first cycle, with no blank or stale frame. Finding, reproduced one time, cause not examined: after the start, the panel does not show on the screen until the first dock and open (two recorder runs); the first dock is also faster (340 ms). Not checked: one-window mode with the recorder. Open question Q4: move the tray to two windows after the two open points.
+
+## Tray: two windows (2026-11-19)
+
+The user answered Q4: move. The panel and the badge are now two windows in one process with one shared WebView2 environment. `ClearHost` takes the root component, has no badge mode, and lets a window keep input (`HostInput`). `TrayWindow` is the panel only; new `BadgeWindow` has the badge place, click areas and input; new `TrayFlow` (web) orders the windows and calls the page motion (`TrayStage`: Prepare, Grow, Fold; new `BadgeRoot`: In, Out, the notice).
+
+| Check | Result |
+|---|---|
+| Self-test | 27 of 28; the fail is `badge-hover-fits` (I7, known). New check `badge-input` (hover and click with window messages) |
+| Tests | 809 pass, 13 skipped. `ArchitectureTests` allows the badge height file in `BadgeWindow.cs` |
+| Start and dock on the screen | Correct in the recorded frames. The S7 start fault does not occur: the panel window shows only after its page is ready |
+| GPU memory | One window before: 269 to 297 MB private during 10 cycles; S7 two windows: 72 to 202 MB. No sign of more |
+
+Found: I14, the browser status bubble ("https://0.0.0.1/") at a link hover. The demo run moved the real pointer again (I8).
+
+## Visual review: answers to the 16 questions (2026-11-20)
+
+| ID | Answer |
+|---|---|
+| I8 | A: all 4 demo steps use window messages |
+| I14 | A: `IsStatusBarEnabled = false` in `ClearHost.Start` |
+| I7 | B: no hard-coded sizes; the page measures and reports, C# sets the click area. Part of the registry work |
+| I10 | A: the page owns all sizes (CSS tokens); C# keeps only the work area, the saved places and the gap |
+| Q1 | B: a motion registry in C# (data-driven) that makes the CSS rules and the checks |
+| I9 | A: the registry design first, for review |
+| I11 | B: all motion times to tokens in `motion.css` now |
+| I12 | One wait utility with modes (settle, property, time), one limit rule, a trace line at a limit |
+| I13 | A: reduced motion as 1 ms durations; self-test with reduced motion emulated |
+| I1, I2 | Later |
+| I3 | Each press waits at most 1 s, then retries up to 3 s; a retry or a miss fails the run |
+| I4 | Parked until proof. Hint: a quick modal open (the answer sheet) |
+| I5 | A: keyboard use is a must; two self-test checks (type, Tab focus); Narrator is manual |
+| I6 | Review the grow together right after the questions; the fix order is decided as we go |
+| Q2 | Keep the skill in this project; later move it to the machine or the orch plugin |
+
+Order: the grow review, then the small fixes (I8, I14, I11, I12, I13, I3, I5), then the registry design (I9, Q1, I7, I10).
+
+Open point: the last full test run had 1 failure in 822 tests. Not examined yet.
+
+### I6 result: the grow review (2026-11-20)
+
+Recording: 10 dock and open cycles with `--stress --opens`, window requests only.
+
+| Step | Measured |
+|---|---|
+| Open from the badge | Badge out 210 ms, gap about 100 ms, ball pop, grow 340 ms; content at about 900 ms |
+| Dock | Content out, shrink, ball out, gap about 100 ms, badge in at about 700 ms |
+
+Decision: keep the look. The gap between the windows is good. Each value (the window gap too) becomes a token, and the window steps go through the one motion pipeline. This goes into I11 (tokens) and the registry design (I9, Q1).
+
+### Rule: one motion pipeline (2026-11-20)
+
+- The windows use the motion pipeline. The pages use the same pipeline.
+- When a window controls its page, it uses that pipeline.
+- One entry point that controls a window and its page together is good, but not a hard need.
+- New issue I15: the gap of about 100 ms between the two windows is not managed. Later: start the next window on the event "the last window is hidden".
+
+### I14 and I8 results (2026-11-20)
+
+| Issue | Result |
+|---|---|
+| I14 | Replicated with `--stress --sheets` (bubble in 6 of 9 frames). Fixed: `IsStatusBarEnabled = false` in `ClearHost.Start`. After video: no bubble in 9 of 9 frames. Two runs before it caught 0 frames (probably a locked screen) |
+| I8 | Badge click and drag use window messages; `HostInput` reads the point and the button from the message. Demo log: "pointer: not moved". Platform limits, not fixed: the header drag (caption drag), and the badge hover (`TrackMouseEvent` follows the real pointer) |
+| Test gap | `badge-input` reads the hover click area at 200 ms, inside the 300 ms fold delay, so it passes although the hover ended |
+| Tests | Self-test 27 of 28 (I7). Unit tests 809 pass, 0 fail. The 1 failure of the run before did not come back: flaky, not examined |
+
+### Scenario runs for proofs (2026-11-20)
+
+- New run mode `--scenario <name>` (`SelfTest.Scenarios.cs`): a few focused actions, repeated, 5 to 15 s, window messages only. Tool: `spikes/tray-display/tools/scenario.sh <scenario> <name> [seconds]` records it and makes an MP4.
+- I14 proof with the scenario `status-bubble`: fix off, bubble in 6 of 6 frames; fix on, 0 of 6.
+- Finding: with window messages, a hover alone does not show the bubble (WM_MOUSELEAVE comes at once). A click does.
+- Finding (test tooling, not examined): the recorder caught 0 frames in 3 of 8 runs today. The screen was not locked. The next try worked each time.
+- I17 result: the cause is the self-test lock. All self-test trays share one lock for each user. If a self-test tray of another session runs, the scenario tray exits at once with code 1, and `scenario.sh` did not see it. Proof: with the lock held by another process, the old start exits with 1.
+- I17 fix: `scenario.sh` starts the tray with `--instance scenario-<pid>`, keeps the tray log in `<name>.tray.txt`, and stops with exit code 1 if the tray fails. The recorder exits with code 3 and writes no GIF if it has 0 frames. Test: recorder with no app, exit 3 at once; 3 scenario runs with the lock held, 230, 89 and 90 frames.
+- I17 decision (the user, 2026-11-20): independent test instances, not one shared lock (I16 option D). Each run has its own lock, WebView2 folder, store, logs, port and place on the screen.
+- I17 test slots: a slot is a strip of the screen, one slot width (460 DIP) wide, from the right edge. A self-test takes the first free slot (one lock for each slot; it waits up to `--slot-wait`, default 120 s, if all are busy). The slot gives the lock, the WebView2 folder (`WebView2.selftest.slot<N>`) and the work area of the panel and the badge. The tray writes `<folder>/instance.json` with the slot and the area to record. `--slot <n>` sets the slot of any tray. A named instance or a self-test with no port gets a free port.
+- I17 recorder: `recorder --area-file <instance.json> scale fps seconds out.gif` waits for the file, records that area and writes `instance.json.ready`. The tray with `--wait-recorder` shows its windows after that file. `scenario.sh` and `sheets.sh` use both, with no fixed area and no `--instance`.
+- I17 label (the user, 2026-11-21): each tray shows "<code> · <build>" in the corner at all times, for example `I17 · 3da7df8`. The code is `--label`, else `--instance`, else `RUN_CODE`, else `tray` (normal tray) or `test`. New self-test check `label` (also at the start of each scenario): the text, fully inside the panel, not covered.
+- I17 run records (the user, 2026-11-21): each test run writes one new file in `%LOCALAPPDATA%\Orchestrator.Tray
+uns` (`<start>-pid<pid>.json`: run, kind, name, code, slot, build, start, seconds, result). The recorder writes `<run>.rec-pid<pid>.json` with the frame count. No shared file, so no two runs write the same file. `tools/runs.sh [yyyymmdd]` counts the runs and the time by code and kind.
+- I17 backdrop (the user, 2026-11-21): no grey backdrop by default, because it is in the way of the user. `--backdrop` (recorder) or `BACKDROP=1` (`scenario.sh`) only for a check that needs it; `sheets.sh` keeps it for the empty frame count.
+- I17 visual test (2026-11-21, `f8532bb`): two `scenario.sh status-bubble` runs at the same time, codes I17a and I17b. Slots 1 and 0, 300 and 289 frames, no overlap, label check PASS in both (text, on top, 4 px below the app bar), `console.txt` has the tray output, 4 run records. The first try (before the label move) found the label under the page content, and an empty tray log.
+- Open (I17): window capture (I16 check) can later replace the area target of the recorder. `--pointer` runs use the one real pointer and cannot run in parallel. The normal self-test (`--selftest` with no scenario) has the `label` check but did not run yet.
+- Skill `visual-issue`: rules 7 and 8 (the smallest scenario; before and after with the same scenario).
+
+## Visual review: I5 keyboard checks (2026-11-20)
+
+- Spike, scenario `keys`: keys posted to the host window do not reach the page. Keys posted to the WebView2 child window (`Chrome_WidgetWin_0`, the focus window of the host thread) do. Tab moves the focus: dictate button, Cancel, Send answer. Not a platform limit.
+- Fault in the first spike run: each letter came 2 times. The message loop makes `WM_CHAR` from `WM_KEYDOWN`, so the test posts only key down and key up.
+- New checks `keys-type` and `keys-tab`. Normal run: both pass, self-test 29 of 30 (only I7 fails).
+- Proof that the checks can fail: with `MoveFocus` off, both still pass (a click into the page gives the focus to WebView2). With the focus on the host window, both fail.
+- Open: the Narrator test, a manual step for the user.
+- I3 answer changed: a retry is a warning with the cause and the wait time in the log. A miss after 3 s fails the run.
+
+## Visual review: I3 press rules (2026-11-20)
+
+- Scenario `late-press` (the sheet cycle, 3 times, page state after each press): 12 of 12 presses did their job, also with the sheet press 100 ms after the tab click. The Cards button comes in less than 100 ms. The stress-run miss occurs only under load.
+- Fix: `Press` waits up to 3 s for its element. After 1 s: a warning with the wait time and the page. After 3 s: a miss. The stress run, the demo and the scenarios end the log with a press summary and exit 1 on a miss.
+- Proof, scenario `press-rules`: a button 1.5 s late gives a warning (1504 ms) and a click; a button that never comes gives a miss (3002 ms) and exit 1. Before the fix: both "no element", exit 0.
+- Self-test 29 of 30 (only I7).
+- Finding: the self-test lock is the same for all worktrees. When another session runs a self-test tray, a second one stops with "The tray app already runs". Use `--instance <name>` for a separate lock. Both trays open at the same screen place, so a run during a recording of another session shows in that recording.
+- Finding: `dotnet run --no-build` waited more than 60 s when another session used the MSBuild nodes. The built exe starts at once.
+
+## Motion pipeline (R1): results (2026-11-20)
+
+All 13 steps of `docs/motion-pipeline-plan.html` are done, one commit for each (S0 b254064 to S9 8fffc86). Unit tests: 843 pass (809 before R1). Tray self-test: 34 of 35; only `badge-hover-fits` fails (I7, size work, not R1).
+
+| Step | Proof: before → after |
+|---|---|
+| S1 tokens (I11) | `Motion_times_are_tokens`: 19 literals → 0. deck, peek, dock, page frames equal to before |
+| S2 reduced motion (I13) | dock with reduced motion: 1030 ms → 61 ms; open 46 ms |
+| U1 to U3 Umpire | All projects on Umpire.Sdk 0.2.0-preview.11, output in `artifacts~/`. Existing findings stay warnings: UMP0101xx about 4700, UMP020202 95 |
+| S3 one wait (I12) | 7 old wait calls → 0; self-test 32 waits, 0 at the limit |
+| S4 registry | registry row = step name + state class; `data-motion` and `--motion-wait` in CSS; no component calls `IJSRuntime` |
+| S5 fold (H1) | fold on a page with no app bar: 928 ms (limit) → 342 ms |
+| S6 badge-in (H2) | tab translate at phase badge: 103 to 110 % → 0 |
+| S7 flow (H3, H4) | badge after a notice during a hide: 0 of 3 → 3 of 3; flow errors go to the fault log |
+| S8 deck | swipe.js timers 4 → 0; tuck 184 ms, throw 305 ms by end; frames equal to before |
+| S9 window steps | window steps in the trace with event and gap; gap 0 to 10 ms in a dock |
+
+Findings:
+
+- Umpire gap: the VSA rule UMP020301 asks for one handler in the slice of each command. It does not know the open handler `JsCommandHandler<TResult>` of preview.11. Each JS command record gives this finding. The test `R1_folders_have_no_findings` allows only this one.
+- Umpire gap: the analyzers ignore an `.editorconfig` severity, and there is no check mode for each folder. So the R1 folders cannot make their findings errors; a test builds the web project and reads them.
+- Umpire guide versus Umpire docs: the guide pins the SDK in `global.json`; the docs (`umpire init`) say to put the version in the project SDK line. The projects use the SDK line.
+- A JS wait can run before Blazor puts the state class in the page (two messages). The wait looks again for 2 frames when it finds no motion.
+- A settle of the whole panel reached the 1000 ms limit once (a long view animation). The fold waits for `clip-path scale` instead.
+- `dock-open-reduced-before` from S0 had no reduced motion: `scenario.sh` passes no `--reduced`. Now a scenario name that ends with `-reduced` turns it on; the before was recorded again from the S0 commit.
+- Recordings S4 to S8 had a dim screen: a Windows dialog was in front. The final recordings with no dialog: dock-open steps 1 to 4 differ at most 2.0 of 255, deck-throw-tuck 4.1, page-moves steps 1 to 9 1.9. The recordings of dock-open (12 s) and page-moves (14 s) end before the last steps, so compare only those steps.
+- `motion-times` (plan S4) is not done: with the registry of the name and the state class only, C# has no token to compare. `steps-traced` checks that each step ends by the end of its motion.
+
+### Badge notice: one notice for each new card (2026-11-20)
+
+Request of the user: a notice comes only for a card that arrives while the tray is closed (hidden or at the badge), one time; then the card is done. `TrayNotices` holds the rule; `TrayFlow.Closed` says if the tray is closed (a hide or a dock that runs counts as closed, an open that runs as open). Before: a notice came for each rise of the card count, and the peek showed the card with the highest id, which could be an old card. Proof: scenario `notice-once` (card A while the panel shows: no peek at the dock; card B at the badge: peek; after open and dock: no peek); 3 new unit tests, 846 pass; self-test 34 of 35.
+
+## Merge of R1 into the visual review (2026-11-20)
+
+- Merged PR #58 (R1, last commit 28ee630) into `orch/visual-review`. Conflicts in `plan.md` and `SelfTest.Scenarios.cs`: both sides kept.
+- Unit tests: 846, 833 pass, 13 skipped, 0 fail. Build output is now `artifacts~/bin`.
+- Self-test: 35 of 37. `badge-hover-fits` (I7, known). New: `no-wait-at-limit` fails in 2 of 2 runs: `orchMotion.wait(element, Step, null) #82: by limit after 1001 ms`. R1 alone had 34 of 35 with this check green, so the merge causes it. Possible cause, not proved: the I5 key checks run in the open sheet and move the focus into it. Not fixed: waits for the decision of the user.
+- Review of R1 by the user: the window gap of 0 to 10 ms is fine. The Umpire SDK work was approved; the full migration to Umpire comes after the visual issues. Ignore the UMP warnings until then.
+- `motion-times` is not done: GitHub issue #60. C# owns only the names, so the proposed check runs in the page (token value against `getAnimations()`).
+- Cause of the `no-wait-at-limit` fault: wait #82 is the `tab-in` wait of Home after the deck-throw check, not the sheet close. The test hid the panel a fixed 600 ms after the tab move. At the hide, the tab move had 12 to 16 ms left (`getAnimations()`: the last `m-rise` at 444 to 448 of 460 ms). If the render came late, the fold hid the window before the end, the blocks stopped, and the wait ran to its limit. The I5 key checks are not the cause: the race is in the test of R1 also.
+- Fix (test only): before the hide, the self-test waits until `.page.is-tab-in` goes. Result: 2 runs, 35 of 36 each, only `badge-hover-fits` (I7) fails; unit tests 846, 833 pass, 13 skipped, 0 fail.
+- Open finding, not changed: if the window hides before a tab move ends (a tab click, then a hide at once), the `tab-in` wait runs to its 1 s limit. The user sees no fault. A change of the settle rule in `motion.js` is an R1 product change and needs a decision.
+- Merge fix result (e29fefe): the cause was a race in the self-test (hide 600 ms after the tab move to Home), not the I5 key checks. Self-test 36 of 37. Product question open (to R1): a hide during a tab move holds the tab-in wait to its limit.
+- New issue I18 (user): the window cuts the shadow of the side badge. Proposed for R2.
+- Test time (from the result files): one recorded scenario 20 to 28 s, one self-test 35 to 45 s, one R1 step proof 1.5 to 3.5 min. R1: about 25 min of runs; this session: about 1 h. Repeats: `dock-open` recorded 9 times in R1, the full self-test after each step. Proposed: a test inventory and a run log.
+
+### R1 code review: fixes (2026-11-20)
+
+All findings of the review of 45bd266..28ee630 are fixed on `orch/motion-review-fixes` (from `orch/visual-review`). Unit tests 851 pass; self-test 37 of 38 (only I7), two runs.
+
+| # | Fix |
+|---|---|
+| 1 | The deck moves the card of the act (by `data-card`), and waits on that card |
+| 2 | No undo time from the page (or 0): the act runs at once, the toast has no Undo, the trace has a warning. No peek time: a fault |
+| 3 | The tray steps send with `Must`: a JS error throws, so the flow writes a fault (H3 in the real flow). JS errors are warnings in the log |
+| 4 | The badge page reads `--t-badge-fold` and gives it to the window (`UseBadgeFold`); no `ExecuteScriptAsync` |
+| 5 | `MotionStep(Name, States)`; the components set the class from the row; the throw has `out-r` and `out-l`; the rows `deck-back-in`, `deck-arrive` go |
+| 6 | `WindowStep.Event` is checked: another event is a warning; `window-steps` fails on a wrong show or hide and checks the order |
+| 7 | The window gap counts from the start of the run |
+| 8 | The hook, the tray and the self-test use `IJsTrace` (with `Warn`, `Written`); `TrayHome` is in `Features/Tray` |
+| 9 | `IWidgetWindow.Phase`, `LastEvent`, `Fault` have no default |
+| 10 | Dead code goes: the badge catch filter (now a fault), the second undo read, the JS modes time and DOM event (`Frames` stays), `Function` has a test |
+| 11 | `JsCalls` cancels after the lock |
+| P1 | A wait that names motions and finds none ends `none`; a defect on a named step |
+| P2 | `leave` waits for `m-fade-out m-down m-lift`, `tab-in` for `m-rise` |
+| P3 | The rule "all flow calls on the UI thread" is in the flow comment |
+| P4 | `JsonException` is in the catch list |
+| P5 | A drag during a C# motion goes back and keeps no stamp |
+| Hidden | A wait ends `hidden` when the page hides. The WebView2 controller now follows the window (`IsVisible`); before, a hidden window kept the page "visible", so a wait ran to its limit. New check `hide-during-motion` (530 ms, by hidden) |
+
+Umpire conflicts (report, no workaround): a helper class in a slice is denied (UMP020101), so `MotionTimes` stays in `Components/Motion`.
+
+## Visual review: I16 window capture check (2026-11-21)
+
+- Scope: I16 does only the window capture check. I17 owns the test instances, the lock and the start order in `scenario.sh`. The lock analysis (causes and option D) went to I17 as a note.
+- Tool: `spikes/window-capture/` (Windows.Graphics.Capture, `GraphicsCaptureItem` for one window).
+- Tray window (composition mode, WebView2): the capture shows the full panel with correct transparency. It works when another window covers the tray and when the tray is at x = -3000. A minimized tray gives 0 frames.
+- The yellow border can be turned off (`IsBorderRequired = false`). Border on: 10403 yellow pixels at the edge; border off: 4.
+- Stream: main screen 147 frames in 4 s; a layered test window at x = -3000, 114 frames in 4 s, no frame lost. A window that draws with paint messages gives 1 frame off the screen (no paint message).
+- Not tested: tray motion while covered or off the screen.
+- Decision of the user: keep the normal screen recorder. Window capture is not used now.
+
+- Merge of I17 into `orch/visual-review` (2026-11-21): 851 unit tests, 0 fail. Normal self-test 38 of 39: the new `label` check passes; only `badge-hover-fits` (I7) fails. I16 and I17 are on the tracker as fixed.
+- I5: the user removed the Narrator step (2026-11-21). Accessibility is not a requirement now. The keyboard checks stay.
+
+- Test inventory (`docs/test-inventory.md`): kept as a record. The user studies it later. No recommendation is applied now.
+
+## Size ownership (R2): results (2026-11-21)
+
+All 6 steps of `docs/size-ownership-plan.html` (https://claude.ai/artifact/UYCh2zPYAwXJijYz9opJCZ) are done, one commit for each (S0 6dbcdb1 to S4 35736ea, then cec1654). The user approved the plan; Q1 is option B (the plan text). Unit tests 853, 0 fail. Self-test 41 of 41; `--reduced` 42 of 42. I7, I10 and I18 are fixed.
+
+| Step | Proof: before → after |
+|---|---|
+| S0 proof base | `badge-box-fits` FAIL in 3 states: rest tab shadow 9 px below the window; hover ring cut 33 px, tab shadow 52 px; peek bubble 0.6 px. The values equal the calculation from `tray.css` |
+| S1 tokens and report | `Tray_sizes_are_tokens`: 7 literals → 0. The report equals the test measure (rest [251 11 345 105], hover [-14.2 11 345 105]) |
+| S2 badge window (I7, I18) | `badge-box-fits` PASS in 3 states. Scenario `badge-states` off and on: ring and shadow cut → no cut |
+| S3 hover fold | Timer 300 ms → step `badge-fold` (by end after 278 ms). `badge-fold-area`: 0 cut samples; fail-first with a 50 ms delay: 515 |
+| S4 panel window (I10) | `Tray_window_sizes_come_from_the_page`: 8 constants before R2 → 0. `panel-box-fits` PASS (fail-first with an 8 px margin). Panel picture: mean difference 0.2 of 255 |
+
+Findings:
+
+- The window region clips the drawing, so a click area smaller than a drawn part cuts it. The click area now includes the shadow: a click on the shadow of the tab opens the panel.
+- `badge-input` read the hover click area 200 ms after a posted move. With no 300 ms timer, the area was small again: a posted move cannot hold the hover (I8). The check reads the area when the hover starts.
+- A measure that sets styles on the real element stopped the slide of the tab (`badge-in` wait ended `none`). `orchTray.sizes` measures a hidden copy.
+- The size report must come before the spin starts. With reduced motion, a report between the spin render and its wait let the 1 ms spin end first (`none`).
+- The `--reduced` self-test of `orch/visual-review` never ended: a picture of the panel 180 ms after the dock threw `E_UNEXPECTED` (the panel was hidden after a 60 ms dock), and the process did not exit. Fixed in the self-test. Open: an exception in the self-test does not end the process.
+- Two of my script edits wrote a backspace character in place of `\b` (Python string escapes). A test pattern then matched nothing and passed. Check new test patterns with a fail-first run.
+- Test tools: `scenario.sh` has `INSTANCE` (the built exe with `--instance`) and `SCALE` (1 for a check of a few pixels).
+
+### #60 motion-times: spike result (not reliable, stopped)
+
+- Method: the page keeps each motion that a wait saw (`orchMotion.times`). C# compares each duration and delay with the token values of `motion.css` (±1 ms).
+- 1 self-test run: 36 motions, 10 fail. All 10 are false alarms:
+  - Stagger delays (120, 160 ms) and the grow delay (210 ms = `--t-ball-in` × .7) are `calc` of a token, not a token.
+  - The ring count (630 ms) is a step count × `--t-count-step`.
+  - 3000 ms is the test animation of the check `hide-during-motion`.
+- Many passes match a token by chance: 300 ms matches 6 tokens, 200 ms matches 8. Delay 80 ms (2 × `--t-tab-step`) matches `--t-press`.
+- Result: a match against "any token" cannot find a wrong time. A real check needs to know which token each motion uses.
+- The code is on branch `orch/spike-60-motion-times` (not merged), with the data in `docs/spike-60-motion-times.json`.
+- Decision of the user: option B. #60 is closed by the source test `Motion_times_are_tokens` (`MotionArchitectureTests`), with its 3 gaps fixed:
+  - It reads each whole CSS declaration, also on more lines, with comments removed.
+  - It reads inline styles (`style="…"`) in `.razor` and `.html` files.
+  - It reads style values that scripts set (`e.style.animation = '…'`, `setProperty('transition', '…')`).
+- Proof: 3 bad lines (a 2-line CSS declaration, a Razor inline style, a script style) each fail with file and line; without them, the test passes.
+
+### I2 and I1: key backdrop for the empty frame count
+
+- Decision of the user: a backdrop color that the tray never draws. Rule: key share above 98 %.
+- Recorder: `--backdrop-key` (#FF00FF), the key share of each frame (3rd column of the times file), and the backdrop stays directly under the lowest tray window (before, other windows could cover it, and the share was 0 in all frames).
+- `empty.py` key rule: a blink is a key share above 98 % after a tray frame, with the tray back later. `strip.ps1 -Key` shows it.
+- Results, same sheet run: base 0 blinks (tray frame 40.8 %, highest tray frame 94.3 %); blink on purpose (`body:has(.scrim) { opacity: 0 }`) 11 of 11.
+- I1 closed. New finding I19: each sheet stress run misses 2 presses at the start (4 of 4 runs).
+
+### I19: the first cycle of the sheet stress run fails (replicated, not fixed)
+
+- Replicated 1 of 1 with no recorder (`--instance I19 --selftest <folder> --demo --stress --sheets`, 50 s, exit 1).
+- History: all 24 sheet runs with window message clicks fail the first cycle (19 runs on 19 Nov, before I3, logged as "no element" and not counted). 0 of 8 runs with the real pointer fail; their first press comes 606 to 857 ms after the start, not 87 to 98 ms.
+- Time order: phase `open` at 58.571, first press at 58.702, the grow motion ends at 59.131. Probable cause: the press comes in the grow motion. Not proved.
+- Data gaps: no log that the page got a click or which element got it; no check that a navigation press changed the page; no motion state at a press.
+- Decision of the user: no fix now. I19 is one symptom of 3 missing contracts (the page lifecycle with a "ready" signal, an input pipeline that confirms each click, one trace). It waits for the architecture review, which sets the next focus. The Tracing part of `docs/ui-architecture.html` records the current traces and their gaps.
+
+### Architecture page: part template and code review (2026-11-21)
+
+- The part tabs of `docs/ui-architecture.html` use one template (Template tab, skill `architecture-part`). The Motion tab is the example. Non-part tabs (Overview, Prior art, proposals) keep a free format.
+- 9 part tabs were rebuilt from a code review, then checked again by independent agents that read the code first. Each claim was checked in the code; wrong claims were dropped (for example, the tray live mode with no tick is a design decision, not a gap).
+- Ratings: Page moves and Motion Good; Data, Structure, Places, Start and stop, Interactions, Components and Style Mixed; Tracing Weak.
+- Defects found in the code (records only, not fixed): `Cards.razor:66` gives `FilterSheet` no `OnChange`; `BadgeRoot` sets `reported` before the measure, so a failed size report is not tried again.

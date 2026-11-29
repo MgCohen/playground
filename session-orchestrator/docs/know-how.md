@@ -23,6 +23,7 @@ Facts about the engine, the mod, the tests and this computer. The test results t
 - A hook module can import a relative `.ts` file (`./state.ts`). The modules of one plugin share their module state.
 - Plugin skills and agents reach each session through the `mgcohen` marketplace, `CLAUDE_CODE_PLUGIN_DIRS` or `--plugin-dir`. Their names start with `orch:` (`orch:orch-ask`, `orch:worker`).
 - A plugin of the account marketplace (`mgcohen`) is on by default. Claude Code syncs the account plugins only when it starts, not during a session. A new plugin (`orch` 0.3.0) shows only in a session that starts after the sync. If that session shows "Plugins changed", run `/reload-plugins`. No documented setting turns on all plugins of a marketplace (docs check of the root, 2026-11-23).
+- After the merge of `orch` 0.3.0 into `MgCohen/claude-plugins`, claude.ai did not list `orch` at all, while `claude plugin validate` passed (2026-11-23). Two differences from `core`: `plugin.json` had no `author` (a validator warning), and `orch` has a hooks module. Version 0.3.1 adds `"author": { "name": "MgCohen" }` to test the first difference.
 - A hot reload gives the skills to a session that started before the plugin loaded, but not the `mcp__orch__*` tools. Such a session uses the CLI only (`docs/commands.md`).
 - `claude -p --agent orch:worker` starts a session with a plugin agent.
 - `$.process.run(argv, { cwd, env, stdin, timeoutMs })` runs a program with no shell. The child gets the environment of the session, so `orch` gets `ORCH_STORE`.
@@ -232,6 +233,28 @@ The rules for start, retry and archive are in `docs/commands.md` "Lifecycle rule
 - A published copy finds its `wwwroot/` through `ContentRootPath = AppContext.BaseDirectory`, so it runs from any folder.
 - Test the phone layout in the browser pane of the desktop app: `preview_start` with the URL, then `resize_window` with the preset `mobile`.
 - The browser pane resets the viewport size when the pane width changes. Set `mobile` again before each screenshot.
+
+## The tray display
+
+The tray has two transparent windows (`ClearHost`) that host the views with WebView2 in composition mode: the panel (`TrayWindow`, root `TrayRoot`) and the badge (`BadgeWindow`, root `BadgeRoot`). They share one WebView2 environment, so one browser process serves both. Only one shows at a time. `TrayFlow` (web) orders them. Design: `docs/tray-redesign-plan.md`; architecture: `docs/ui-architecture.html`.
+
+| Job | Command or rule |
+|---|---|
+| Run the tray from the source | `dotnet run --project src/Orchestrator.Tray -- --instance <name>` (mock data); a named instance has its own lock, WebView2 folder and place files |
+| Self-test, no mouse | `Orchestrator.Tray.exe --selftest <folder>`: 13 checks of the window state and the page, `selftest.json` and pictures from the pages (`CapturePreviewAsync`). The badge input is checked with window messages (`badge-input`) |
+| Self-test with the mouse | Add `--mouse`. It moves the real pointer: run it only on a free screen. The `--demo` run also moves it in 4 steps (issue I8). Each press first makes sure that the point is on the tray window |
+| Run the web server from the source | Set `ASPNETCORE_ENVIRONMENT=Development`. With no `launchSettings.json`, a source run is Production and sends each static file with 0 bytes |
+
+Rules of the display:
+
+- All visuals and all motion are Razor and CSS. Times and curves are tokens in `motion.css`. C# controls only the place of the window, its click area and its input.
+- The phases are classes with the prefix `is-` on the stage. A phase name must not match a component class (spike S6: the phase `badge` matched `.badge`).
+- Split windows by what shows at the same time. Parts that show together must be one window (the old four-window tray failed on this); the panel and the badge never show together, so each has its own window.
+- A window keeps its input state only while it shows: the badge window resets its press and hover state at each show.
+- A view-transition name makes a stacking context. A fixed block outside the view (the app bar backdrop) lay over all of the view, so the backdrop is in the view.
+- A tray rule that overrides a rule of `motion.css` needs the same or a higher specificity (the root rules of a push are `.vt:not(.vt-tab)`).
+- A hidden page draws no frames: a wait for a motion has a time limit that starts at once.
+- A one-file publish has no `Assembly.Location`: use `Environment.ProcessPath`.
 
 ## The demo
 
