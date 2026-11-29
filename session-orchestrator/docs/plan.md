@@ -3319,3 +3319,11 @@ Findings:
 - 9 part tabs were rebuilt from a code review, then checked again by independent agents that read the code first. Each claim was checked in the code; wrong claims were dropped (for example, the tray live mode with no tick is a design decision, not a gap).
 - Ratings: Page moves and Motion Good; Data, Structure, Places, Start and stop, Interactions, Components and Style Mixed; Tracing Weak.
 - Defects found in the code (records only, not fixed): `Cards.razor:66` gives `FilterSheet` no `OnChange`; `BadgeRoot` sets `reported` before the measure, so a failed size report is not tried again.
+
+### O1-2: the brief of an app-started child went to a second writer (2026-11-29)
+
+- Result: fixed in the branch `orch/o1-join-lease`. Not tested live yet.
+- Proof (child O1, `be93fe96`): `orch join` posted the brief at 22:44:20. The plugin activated at 22:44:21, after the tool result. In that window the lease was `none`, so `CanRun` of the supervisor was true. The supervisor started a `claude -p` turn on the same engine session (`log-supervisor.txt`: `activate plugin holder=supervisor`). The live plugin logged `lease conflict` until 22:45:30.
+- Transcript: the supervisor turn wrote a second tool result for the `orch join` call, then "No response requested.", then the brief. The app turn went on in its own branch. The next user prompt has the end of the app turn as its parent, so the live session never saw the brief turn. This is the split of problem 2 (R1, R3).
+- Fix 1 (CLI): `orch join` writes the lease `live` before it posts the brief. Test `Join_takes_the_live_lease_so_the_supervisor_runs_no_turn_of_its_own_on_the_brief`.
+- Fix 2 (plugin 0.3.2): an activation from a tool result or from `turn.start` sets `idle` false. The brief waits for `turn.complete`, so no prompt arrives in a running turn.

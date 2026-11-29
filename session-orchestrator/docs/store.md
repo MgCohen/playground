@@ -413,7 +413,7 @@ The plugin and the supervisor share one folder for each session: `store/sessions
 | Path | Writer | Content |
 |---|---|---|
 | `enabled` | Supervisor, `orch enable`, `/orch-enable` | Empty file. The plugin does nothing in a session without it |
-| `lease.json` | Plugin, supervisor | `{ holder, since, reason, pid, started }`. `holder` is `live`, `supervisor` (from `ORCH_HOLDER`) or `none`. `pid` and `started` are the id and the start time of the claude process of the session: the plugin gets them from `orch process` (the parent of the `orch` process). The supervisor writes only `none`, when it releases a stale lease |
+| `lease.json` | Plugin, supervisor | `{ holder, since, reason, pid, started }`. `holder` is `live`, `supervisor` (from `ORCH_HOLDER`) or `none`. `pid` and `started` are the id and the start time of the claude process of the session: the plugin gets them from `orch process` (the parent of the `orch` process). `orch join` writes `live` (no `pid`, reason `orch join`) before it posts the brief, so the supervisor runs no turn of its own while the join turn runs; the plugin writes its own lease when it activates. The supervisor writes only `none`, when it releases a stale lease |
 | `heartbeat.txt` | Plugin | ISO time, at activation and every 3 s while the process is alive |
 | `status.json` | Plugin | `{ state: running \| idle, turnId, at }` for the main loop |
 | `mirror/<ms>-<uuid>.json` | Plugin | `{ door, origin, uuid, message }` for the doors `prompt`, `response` and `tool-result`. `message` is JSON, cut to 4000 characters |
