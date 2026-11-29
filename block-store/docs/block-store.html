@@ -1,0 +1,409 @@
+<title>Block Store Spike</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one column of reading width, a tab bar like the property rows of a page, code panes in mono. */
+:root {
+  --bg: #fbfbfc; --surface: #ffffff; --fg: #1d2129; --muted: #5d6675; --line: #e3e6ec; --soft: #f2f4f8;
+  --accent: #3b5bdb; --accent-soft: #e8edff; --live: #0b7a55; --live-soft: #e3f5ee; --warn: #b45309;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151b; --surface: #181c24; --fg: #e6e9ef; --muted: #9aa3b2; --line: #2a303b; --soft: #1f242e;
+  --accent: #8ea4ff; --accent-soft: #262f52; --live: #4fd1a1; --live-soft: #173a2f; --warn: #f0a24a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151b; --surface: #181c24; --fg: #e6e9ef; --muted: #9aa3b2; --line: #2a303b; --soft: #1f242e;
+  --accent: #8ea4ff; --accent-soft: #262f52; --live: #4fd1a1; --live-soft: #173a2f; --warn: #f0a24a; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2rem; margin: 0 0 8px; }
+h2 { font-size: 1.3rem; margin: 28px 0 10px; }
+h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+p { margin: 6px 0; max-width: 68ch; }
+.lede { color: var(--muted); max-width: 70ch; }
+code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+pre { font: 13px/1.5 var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 16px; }
+pre code { background: none; padding: 0; }
+.k { color: var(--accent); } .c { color: var(--muted); } .l { color: var(--live); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 20px; font-size: 0.9em; color: var(--muted); }
+.meta b { color: var(--fg); font-weight: 500; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin: 8px 0 20px; }
+.tabs button { font: 500 0.95em var(--body); color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92em; margin: 8px 0 16px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td code { white-space: nowrap; }
+.verb { font: 600 0.78em var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.grid2 > * { min-width: 0; }
+.note { border-left: 3px solid var(--live); background: var(--live-soft); padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+.shot { border: 1px solid var(--line); border-radius: 8px; display: block; margin: 8px 0; }
+details { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin: 8px 0; }
+summary { cursor: pointer; padding: 10px 14px; font-weight: 500; }
+summary code { font-weight: 400; }
+details > div { padding: 0 14px 6px; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 16px; font: 13px var(--mono); }
+.flow span { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+.flow i { color: var(--muted); font-style: normal; }
+.flow .hot { border-color: var(--live); color: var(--live); }
+[role="tabpanel"] h2:first-child { margin-top: 4px; }
+@media (prefers-reduced-motion: no-preference) { .tabs button { transition: color .15s, border-color .15s; } }
+</style>
+
+<div class="wrap">
+  <h1>Block store spike</h1>
+  <p class="lede">A Notion-like store with no editor: block documents, typed collections, templates and an HTTP API, in C# with VSA slices and a Blazor render. A document keeps references and queries, never copies. Each read computes the rows of views and the titles of mentions again, so no page can show stale data.</p>
+  <div class="meta">
+    <span>Folder <b><code>block-store/</code></b></span>
+    <span>Stack <b>.NET 10 · minimal API · Blazor static render · NUnit</b></span>
+    <span>Tests <b>6 of 6 pass</b></span>
+    <span>Backend <b>in memory, behind <code>IRepository&lt;T&gt;</code></b></span>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="t-overview" aria-controls="overview" aria-selected="true">Overview</button>
+    <button role="tab" id="t-model" aria-controls="model" aria-selected="false">Model</button>
+    <button role="tab" id="t-api" aria-controls="api" aria-selected="false">API</button>
+    <button role="tab" id="t-slices" aria-controls="slices" aria-selected="false">Slices</button>
+    <button role="tab" id="t-extensions" aria-controls="extensions" aria-selected="false">Extensions</button>
+    <button role="tab" id="t-demo" aria-controls="demo" aria-selected="false">Demo</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <section role="tabpanel" id="overview" aria-labelledby="t-overview">
+    <h2>One read: the store keeps data, the resolver adds the live part</h2>
+    <div class="flow">
+      <span>GET /api/docs/SPEC-1</span><i>→</i><span>GetDocumentHandler</span><i>→</i><span>DocumentResolver</span><i>→</i><span>IBlockType.ResolveAsync</span><i>→</i><span class="hot">QueryRows ($this)</span><i>→</i><span>DocumentView</span><i>→</i><span>Blazor page</span>
+    </div>
+    <img class="shot" src="spec-1.jpg" alt="The page SPEC-1 in the Blazor render: properties, heading, a callout with a live mention, and two live views of the tasks collection" width="800" height="600">
+    <p>The two tables are <code>view</code> blocks. They keep the query <code>Spec contains $this</code>. The demo sets TASK-3 to Done, and TASK-3 moves to the second table. The page itself stays at version 2.</p>
+
+    <h2>Folder layout follows VSA</h2>
+    <pre><code>block-store/
+  src/BlockStore/
+    Plugins/Messages/        <span class="c">ICommand, IHandler, ISender, Result</span>
+    Plugins/Storage/         <span class="c">IEntity, IRepository&lt;T&gt;, InMemoryRepository&lt;T&gt;</span>
+    Features/Documents/
+      Domain/                <span class="c">Document, Block, IBlockType, DocumentResolver, BlockTree, ChangeFeed</span>
+      BlockTypes/            <span class="c">TextBlockType, ViewBlockType</span>
+      Slices/                <span class="c">CreateDocument, GetDocument, WriteBlocks, SetProperties</span>
+    Features/Collections/
+      Domain/                <span class="c">Collection, PropertyDef, IPropertyType, FilterSpec</span>
+      PropertyTypes/         <span class="c">text, number, checkbox, select, relation</span>
+      Slices/                <span class="c">DefineCollection, QueryRows</span>
+    Features/Templates/
+      Domain/                <span class="c">Template, ITemplateFunction, Placeholders</span>
+      Slices/                <span class="c">DefineTemplate, Instantiate</span>
+    App/                     <span class="c">AddBlockStore(), DemoSeed</span>
+  src/BlockStore.Web/        <span class="c">Api/StoreApi.cs, Components/Blocks, Components/Pages</span>
+  tests/BlockStore.Tests/    <span class="c">StoreTests (6)</span></code></pre>
+
+    <h2>The rules that keep data fresh</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Item</th><th>Stored as</th><th>Read as</th></tr></thead>
+      <tbody>
+        <tr><td>View block</td><td>A query with <code>$this</code></td><td>Current rows</td></tr>
+        <tr><td>Mention</td><td>A key (<code>TASK-2</code>)</td><td>Current title</td></tr>
+        <tr><td>Relation value</td><td>Document ids</td><td>Current key and title</td></tr>
+        <tr><td>Row value</td><td>By property id</td><td>By property name</td></tr>
+        <tr><td>Template</td><td>Block tree with placeholders</td><td>A copy; views stay queries</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- MODEL -->
+  <section role="tabpanel" id="model" aria-labelledby="t-model" hidden>
+    <h2>A page is a document; a row is a document in a collection</h2>
+    <pre><code><span class="k">public sealed record</span> Document(
+    <span class="k">string</span> Id, <span class="k">string</span> Key, <span class="k">string</span> Title,
+    <span class="k">string</span>? CollectionId,                               <span class="c">// set → the page is a row</span>
+    IReadOnlyDictionary&lt;<span class="k">string</span>, JsonNode?&gt; Properties,   <span class="c">// by property id</span>
+    IReadOnlyList&lt;<span class="k">string</span>&gt; Content,                     <span class="c">// ids of the top blocks</span>
+    <span class="k">long</span> Version) : IEntity;
+
+<span class="k">public sealed record</span> Block(
+    <span class="k">string</span> Id, <span class="k">string</span> DocumentId, <span class="k">string</span>? ParentId,
+    <span class="k">string</span> Type,                                        <span class="c">// selects the IBlockType</span>
+    JsonObject Data,                                    <span class="c">// free JSON, the block type validates it</span>
+    IReadOnlyList&lt;<span class="k">string</span>&gt; Content,                   <span class="c">// ids of the child blocks</span>
+    <span class="k">long</span> Version) : IEntity;</code></pre>
+
+    <h2>A collection is a schema; property ids keep rows safe from renames</h2>
+    <pre><code><span class="k">public sealed record</span> Collection(<span class="k">string</span> Id, <span class="k">string</span> Key, <span class="k">string</span> Name, <span class="k">string</span> KeyPrefix,
+    IReadOnlyList&lt;PropertyDef&gt; Schema, <span class="k">long</span> Version) : IEntity;
+
+<span class="k">public sealed record</span> PropertyDef(<span class="k">string</span> Id, <span class="k">string</span> Name, <span class="k">string</span> Type, JsonObject? Config);
+<span class="c">// Config: { "options": [...] } for select, { "collection": "specs" } for relation</span>
+
+<span class="k">public sealed record</span> FilterSpec(<span class="k">string</span> Prop, <span class="k">string</span> Op, JsonNode? Value);  <span class="c">// Value may be "$this"</span>
+<span class="k">public sealed record</span> SortSpec(<span class="k">string</span> Prop, <span class="k">bool</span> Descending);</code></pre>
+
+    <h2>A template copies structure, not data</h2>
+    <pre><code><span class="k">public sealed record</span> Template(<span class="k">string</span> Id, <span class="k">string</span> Key, <span class="k">string</span> Name,
+    <span class="k">string</span>? Collection, <span class="k">string</span> TitleFormat,              <span class="c">// "{{title}}"</span>
+    IReadOnlyDictionary&lt;<span class="k">string</span>, JsonNode?&gt; Defaults,      <span class="c">// { "Owner": "{{input:owner}}" }</span>
+    IReadOnlyList&lt;BlockInput&gt; Content, <span class="k">long</span> Version) : IEntity;
+
+<span class="k">public sealed record</span> BlockInput(<span class="k">string</span> Type, JsonObject Data, IReadOnlyList&lt;BlockInput&gt;? Content);</code></pre>
+
+    <h2>The read shape splits stored data from live data</h2>
+    <pre><code><span class="k">public sealed record</span> DocumentView(<span class="k">string</span> Id, <span class="k">string</span> Key, <span class="k">string</span> Title, <span class="k">string</span>? Collection,
+    IReadOnlyDictionary&lt;<span class="k">string</span>, JsonNode?&gt; Properties,     <span class="c">// by name, relations resolved</span>
+    IReadOnlyList&lt;BlockView&gt; Content, <span class="k">long</span> Version);
+
+<span class="k">public sealed record</span> BlockView(<span class="k">string</span> Id, <span class="k">string</span> Type,
+    JsonObject Data,                                     <span class="c">// what the store keeps</span>
+    JsonNode? <span class="l">Live</span>,                                      <span class="c">// what the block type computed at this read</span>
+    IReadOnlyList&lt;BlockView&gt; Content);</code></pre>
+  </section>
+
+  <!-- API -->
+  <section role="tabpanel" id="api" aria-labelledby="t-api" hidden>
+    <h2>Each route maps a body to one command</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Route</th><th>Command</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td><span class="verb">GET</span> <code>/api/docs/{key}</code></td><td><code>GetDocumentCommand</code></td><td><code>DocumentView</code></td></tr>
+        <tr><td><span class="verb">POST</span> <code>/api/docs</code></td><td><code>CreateDocumentCommand</code></td><td><code>DocumentRef</code></td></tr>
+        <tr><td><span class="verb">PATCH</span> <code>/api/docs/{key}/blocks</code></td><td><code>WriteBlocksCommand</code></td><td><code>DocumentRef</code></td></tr>
+        <tr><td><span class="verb">PATCH</span> <code>/api/docs/{key}/properties</code></td><td><code>SetPropertiesCommand</code></td><td><code>DocumentRef</code></td></tr>
+        <tr><td><span class="verb">POST</span> <code>/api/collections</code></td><td><code>DefineCollectionCommand</code></td><td><code>Collection</code></td></tr>
+        <tr><td><span class="verb">POST</span> <code>/api/collections/{key}/query</code></td><td><code>QueryRowsCommand</code></td><td><code>RowsResult</code></td></tr>
+        <tr><td><span class="verb">POST</span> <code>/api/templates</code></td><td><code>DefineTemplateCommand</code></td><td><code>Template</code></td></tr>
+        <tr><td><span class="verb">POST</span> <code>/api/templates/{key}/instantiate</code></td><td><code>InstantiateCommand</code></td><td><code>DocumentRef</code></td></tr>
+        <tr><td><span class="verb">GET</span> <code>/api/changes</code>, <code>/api/types</code></td><td>None</td><td>Change log, registered types</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Errors map to three status codes</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Error code</th><th>Status</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>not_found</code></td><td>404</td><td>No document <code>SPEC-9</code></td></tr>
+        <tr><td><code>conflict</code></td><td>409</td><td>Version is 2, not 1</td></tr>
+        <tr><td><code>invalid</code></td><td>400</td><td>Status must be one of Todo, Doing, Done</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>A block write is a list of operations with the read version</h2>
+    <pre><code><span class="verb">PATCH</span> /api/docs/SPEC-1/blocks
+{
+  <span class="k">"expectedVersion"</span>: 1,
+  <span class="k">"ops"</span>: [
+    { <span class="k">"op"</span>: "insert", <span class="k">"after"</span>: "blk_2b99…", <span class="k">"blocks"</span>: [
+      { <span class="k">"type"</span>: "callout", <span class="k">"data"</span>: { <span class="k">"text"</span>: [
+        { <span class="k">"text"</span>: "The current focus is " },
+        { <span class="k">"mention"</span>: "TASK-2" } ] } } ] },
+    { <span class="k">"op"</span>: "update", <span class="k">"block"</span>: "blk_…", <span class="k">"data"</span>: { … } },
+    { <span class="k">"op"</span>: "move",   <span class="k">"block"</span>: "blk_…", <span class="k">"parent"</span>: null, <span class="k">"after"</span>: "blk_…" },
+    { <span class="k">"op"</span>: "delete", <span class="k">"block"</span>: "blk_…" }
+  ]
+}</code></pre>
+    <p>The handler validates all operations first. If one operation is invalid, it applies none.</p>
+
+    <h2>A view block is a stored query</h2>
+    <pre><code>{ <span class="k">"type"</span>: "view", <span class="k">"data"</span>: {
+    <span class="k">"collection"</span>: "tasks",
+    <span class="k">"filter"</span>: [ { <span class="k">"prop"</span>: "Spec", <span class="k">"op"</span>: "contains", <span class="k">"value"</span>: <span class="l">"$this"</span> },
+                { <span class="k">"prop"</span>: "Status", <span class="k">"op"</span>: "neq", <span class="k">"value"</span>: "Done" } ],
+    <span class="k">"sort"</span>: [ { <span class="k">"prop"</span>: "Points", <span class="k">"descending"</span>: true } ],
+    <span class="k">"columns"</span>: [ "Status", "Points", "Blocked" ] } }</code></pre>
+  </section>
+
+  <!-- SLICES -->
+  <section role="tabpanel" id="slices" aria-labelledby="t-slices" hidden>
+    <h2>Eight slices use five shared services</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Feature</th><th>Slice</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Documents</td><td><code>CreateDocument</code></td><td>BlockTree, PropertyTypeRegistry, KeyAllocator, ChangeFeed</td></tr>
+        <tr><td>Documents</td><td><code>GetDocument</code></td><td>DocumentResolver</td></tr>
+        <tr><td>Documents</td><td><code>WriteBlocks</code></td><td>BlockTree, BlockTypeRegistry, ChangeFeed</td></tr>
+        <tr><td>Documents</td><td><code>SetProperties</code></td><td>PropertyTypeRegistry, ChangeFeed</td></tr>
+        <tr><td>Collections</td><td><code>DefineCollection</code></td><td>PropertyTypeRegistry</td></tr>
+        <tr><td>Collections</td><td><code>QueryRows</code></td><td>PropertyTypeRegistry</td></tr>
+        <tr><td>Templates</td><td><code>DefineTemplate</code></td><td>BlockTree</td></tr>
+        <tr><td>Templates</td><td><code>Instantiate</code></td><td>Placeholders, ISender → CreateDocument</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>A slice is one file: command, handler, result</h2>
+    <pre><code><span class="k">public sealed record</span> GetDocumentCommand(<span class="k">string</span> KeyOrId) : ICommand&lt;DocumentView&gt;;
+
+<span class="k">public sealed class</span> GetDocumentHandler(DocumentResolver resolver)
+    : IHandler&lt;GetDocumentCommand, DocumentView&gt;
+{
+    <span class="k">public async</span> Task&lt;Result&lt;DocumentView&gt;&gt; HandleAsync(GetDocumentCommand command, CancellationToken ct)
+    {
+        <span class="k">var</span> document = <span class="k">await</span> resolver.FindAsync(command.KeyOrId, ct);
+        <span class="k">if</span> (document <span class="k">is null</span>) <span class="k">return new</span> Error(<span class="l">"not_found"</span>, $<span class="l">"no document '{command.KeyOrId}'"</span>);
+        <span class="k">return await</span> resolver.ResolveAsync(document, ct);
+    }
+}</code></pre>
+
+    <h2>Services</h2>
+    <details><summary><code>DocumentResolver</code> · makes the read shape</summary><div>
+      <p>Loads the blocks of a document, calls <code>IBlockType.ResolveAsync</code> for each block, and resolves property values through <code>IPropertyType.DisplayAsync</code>. It stores nothing.</p></div></details>
+    <details><summary><code>BlockTree</code> · validates and saves block trees</summary><div>
+      <p>Used by the create, write and template slices. It validates each <code>BlockInput</code> through the block type registry, then saves each block with its child ids.</p></div></details>
+    <details><summary><code>ChangeFeed</code> · sends each write to the observers</summary><div>
+      <p>The write slices call it after a save. The built-in <code>ChangeLog</code> keeps the last 100 changes for <code>GET /api/changes</code>.</p></div></details>
+    <details><summary><code>KeyAllocator</code> · makes human keys</summary><div>
+      <p>One counter for each prefix: <code>SPEC-1</code>, <code>TASK-12</code>, <code>DOC-3</code>. A real backend keeps the counter in the collection.</p></div></details>
+    <details><summary><code>Placeholders</code> · fills templates</summary><div>
+      <p>Replaces <code>{{name}}</code> and <code>{{name:arg}}</code> in each string of a JSON tree through the registered <code>ITemplateFunction</code> classes. It does not touch <code>$this</code>.</p></div></details>
+  </section>
+
+  <!-- EXTENSIONS -->
+  <section role="tabpanel" id="extensions" aria-labelledby="t-extensions" hidden>
+    <h2>Six extension points; each is one interface and one DI line</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Interface</th><th>Adds</th><th>Built-in</th></tr></thead>
+      <tbody>
+        <tr><td><code>IBlockType</code></td><td>A kind of block</td><td>7 text types, <code>view</code></td></tr>
+        <tr><td><code>IPropertyType</code></td><td>A kind of column</td><td>text, number, checkbox, select, relation</td></tr>
+        <tr><td><code>ITemplateFunction</code></td><td>A placeholder</td><td>title, today, input</td></tr>
+        <tr><td><code>IChangeObserver</code></td><td>A reaction to each write</td><td><code>ChangeLog</code></td></tr>
+        <tr><td><code>IRepository&lt;T&gt;</code></td><td>A storage backend</td><td><code>InMemoryRepository&lt;T&gt;</code></td></tr>
+        <tr><td><code>BlockViews</code> (web)</td><td>A render for a block type</td><td><code>TextBlock</code>, <code>ViewBlock</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="grid2">
+      <div>
+        <h3>IBlockType</h3>
+        <pre><code><span class="k">public interface</span> IBlockType
+{
+    <span class="k">string</span> Type { <span class="k">get</span>; }
+    IReadOnlyList&lt;<span class="k">string</span>&gt; Validate(JsonObject data);
+    ValueTask&lt;JsonNode?&gt; ResolveAsync(
+        Block block, ResolveContext context,
+        CancellationToken ct);
+}</code></pre>
+      </div>
+      <div>
+        <h3>IPropertyType</h3>
+        <pre><code><span class="k">public interface</span> IPropertyType
+{
+    <span class="k">string</span> Type { <span class="k">get</span>; }
+    <span class="k">string</span>? Validate(JsonNode? value, PropertyDef def);
+    <span class="k">bool</span> Matches(JsonNode? value, <span class="k">string</span> op, JsonNode? operand);
+    <span class="k">int</span> Compare(JsonNode? a, JsonNode? b);
+    ValueTask&lt;JsonNode?&gt; NormalizeAsync(…);  <span class="c">// keys → ids</span>
+    ValueTask&lt;JsonNode?&gt; DisplayAsync(…);    <span class="c">// ids → titles</span>
+}</code></pre>
+      </div>
+      <div>
+        <h3>ITemplateFunction</h3>
+        <pre><code><span class="k">public interface</span> ITemplateFunction
+{
+    <span class="k">string</span> Name { <span class="k">get</span>; }
+    <span class="k">string</span> Evaluate(<span class="k">string</span>? arg, TemplateContext context);
+}</code></pre>
+      </div>
+      <div>
+        <h3>IChangeObserver</h3>
+        <pre><code><span class="k">public interface</span> IChangeObserver
+{
+    ValueTask OnChangedAsync(Change change, CancellationToken ct);
+}
+<span class="c">// search index, backlinks, webhook, Notion mirror</span></code></pre>
+      </div>
+    </div>
+
+    <h2>Registration</h2>
+    <pre><code>builder.Services.AddBlockStore();                                  <span class="c">// all built-ins, in-memory backend</span>
+builder.Services.AddSingleton&lt;IBlockType, CodeBlockType&gt;();         <span class="c">// a new block</span>
+builder.Services.AddSingleton&lt;IPropertyType, RollupPropertyType&gt;();  <span class="c">// a new column type</span>
+builder.Services.AddSingleton(<span class="k">typeof</span>(IRepository&lt;&gt;), <span class="k">typeof</span>(SqliteRepository&lt;&gt;)); <span class="c">// a new backend</span></code></pre>
+    <p class="c">The last three lines are examples. <code>CodeBlockType</code>, <code>RollupPropertyType</code> and <code>SqliteRepository</code> are not in the spike.</p>
+  </section>
+
+  <!-- DEMO -->
+  <section role="tabpanel" id="demo" aria-labelledby="t-demo" hidden>
+    <h2>Seven of the twelve demo calls show the main rules</h2>
+    <p><code>tools/demo.sh</code> runs the calls and writes each response to <code>docs/demo/</code>. The host seeds two collections, one template and SPEC-1 at start.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Step</th><th>Call</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><span class="verb">PATCH</span> TASK-3 properties, version 1</td><td>Status Done, version 2</td></tr>
+        <tr><td>2</td><td><span class="verb">PATCH</span> TASK-3 again, version 1</td><td>409 conflict</td></tr>
+        <tr><td>3</td><td><span class="verb">GET</span> SPEC-1</td><td>TASK-3 in the Done view; page still v2</td></tr>
+        <tr><td>4</td><td><span class="verb">POST</span> instantiate <code>spec</code>, owner Ana</td><td>SPEC-2, Owner Ana, Status Draft</td></tr>
+        <tr><td>5</td><td><span class="verb">POST</span> task with Spec SPEC-2</td><td>TASK-5</td></tr>
+        <tr><td>6</td><td><span class="verb">GET</span> SPEC-2</td><td>Its view shows only TASK-5</td></tr>
+        <tr><td>7</td><td><span class="verb">POST</span> task with Status Maybe</td><td>400 invalid</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>The same view block gives other rows on another page</h2>
+    <pre><code><span class="verb">GET</span> /api/docs/SPEC-2   <span class="c">→ the first view block</span>
+{
+  <span class="k">"type"</span>: "view",
+  <span class="k">"data"</span>: { <span class="k">"collection"</span>: "tasks", <span class="k">"filter"</span>: [ { <span class="k">"prop"</span>: "Spec", <span class="k">"op"</span>: "contains", <span class="k">"value"</span>: "$this" }, … ] },
+  <span class="l">"live"</span>: {
+    <span class="k">"rows"</span>: [
+      { <span class="k">"key"</span>: "TASK-5", <span class="k">"title"</span>: "Only for the second spec",
+        <span class="k">"cells"</span>: { <span class="k">"Status"</span>: "Todo", <span class="k">"Points"</span>: 8, <span class="k">"Blocked"</span>: null } }
+    ]
+  }
+}</code></pre>
+
+    <h2>Relations come back with current titles</h2>
+    <pre><code><span class="verb">POST</span> /api/collections/tasks/query
+{ <span class="k">"filter"</span>: [ { <span class="k">"prop"</span>: "Points", <span class="k">"op"</span>: "gt", <span class="k">"value"</span>: 1 } ],
+  <span class="k">"sort"</span>: [ { <span class="k">"prop"</span>: "Points", <span class="k">"descending"</span>: true } ], <span class="k">"columns"</span>: [ "Status", "Points", "Spec" ] }
+
+<span class="c">→</span> { <span class="k">"key"</span>: "TASK-2", <span class="k">"title"</span>: "Query rows with filters",
+    <span class="k">"cells"</span>: { <span class="k">"Status"</span>: "Doing", <span class="k">"Points"</span>: 5,
+               <span class="k">"Spec"</span>: [ { <span class="k">"key"</span>: "SPEC-1", <span class="k">"title"</span>: "Block store spike" } ] } }</code></pre>
+
+    <h2>Errors</h2>
+    <pre><code>{ <span class="k">"code"</span>: "conflict", <span class="k">"message"</span>: "version is 2, not 1: read the document again" }
+{ <span class="k">"code"</span>: "invalid",  <span class="k">"message"</span>: "Status: must be one of Todo, Doing, Done" }</code></pre>
+
+    <h2>Tests</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Test</th><th>Shows</th></tr></thead>
+      <tbody>
+        <tr><td><code>View_shows_only_the_rows_of_this_document</code></td><td><code>$this</code> filter and sort</td></tr>
+        <tr><td><code>Row_change_shows_at_the_next_read…</code></td><td>No stale rows, no page write</td></tr>
+        <tr><td><code>Mention_shows_the_current_title</code></td><td>No stale titles</td></tr>
+        <tr><td><code>Second_page_from_the_template…</code></td><td>Template inputs, own views</td></tr>
+        <tr><td><code>Write_with_an_old_version_is_a_conflict</code></td><td>Version check</td></tr>
+        <tr><td><code>Invalid_values_are_refused</code></td><td>Property validation</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <h2>Open questions</h2>
+  <ul>
+    <li>Backend: SQLite (one file, SQL queries) or files in the store folder, as the orchestrator does?</li>
+    <li>Formulas and rollups: a small expression language, or only count, sum, min and max?</li>
+    <li>Edit by people: a markdown round-trip, or keep Notion as the editor and sync through <code>IChangeObserver</code>?</li>
+  </ul>
+</div>
+
+<script>
+(() => {
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const show = id => {
+    if (!tabs.some(t => t.getAttribute('aria-controls') === id)) id = 'overview';
+    for (const t of tabs) {
+      const on = t.getAttribute('aria-controls') === id;
+      t.setAttribute('aria-selected', String(on));
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    }
+  };
+  tabs.forEach(t => t.addEventListener('click', () => { const id = t.getAttribute('aria-controls'); history.replaceState(null, '', '#' + id); show(id); }));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+})();
+</script>

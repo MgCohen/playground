@@ -1,0 +1,51 @@
+@page "/docs/{Key}"
+@using BlockStore.Features.Documents.Slices.GetDocument
+@inject ISender Sender
+@inject BlockViews Views
+
+<main class="page">
+    <a class="muted" href="/">&larr; all pages</a>
+    @if (doc is null)
+    {
+        <p>@error</p>
+    }
+    else
+    {
+        <header class="doc-head">
+            <span class="key">@doc.Key</span>
+            <span class="muted">v@(doc.Version) &middot; @(doc.Collection ?? "page")</span>
+        </header>
+        @if (doc.Properties.Count > 0)
+        {
+            <dl class="props">
+                @foreach (var (name, value) in doc.Properties)
+                {
+                    <dt>@name</dt>
+                    <dd><Cell Value="value" /></dd>
+                }
+            </dl>
+        }
+        @foreach (var block in doc.Content)
+        {
+            <DynamicComponent Type="Views.For(block.Type)" Parameters="@(new Dictionary<string, object> { ["Block"] = block })" />
+        }
+        @if (doc.Content.Count == 0)
+        {
+            <h1>@doc.Title</h1>
+        }
+    }
+</main>
+
+@code {
+    [Parameter] public string Key { get; set; } = "";
+
+    private DocumentView? doc;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var result = await Sender.SendAsync(new GetDocumentCommand(Key));
+        doc = result.IsSuccess ? result.Value : null;
+        error = result.Error?.ToString();
+    }
+}

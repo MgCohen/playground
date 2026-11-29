@@ -1,0 +1,50 @@
+<figure class="block block-view">
+    <figcaption>
+        <span class="tag">view</span> @Block.Data["collection"]
+        <code>@Filter()</code>
+    </figcaption>
+    @if (Block.Live?["error"] is { } err)
+    {
+        <p class="error">@err</p>
+    }
+    else
+    {
+        var columns = Block.Live!["columns"]!.AsArray();
+        var rows = Block.Live!["rows"]!.AsArray();
+        <table>
+            <thead>
+                <tr>
+                    <th>Key</th>
+                    <th>Title</th>
+                    @foreach (var c in columns)
+                    {
+                        <th>@c!["name"]</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr>
+                        <td><a class="key" href="docs/@row!["key"]">@row!["key"]</a></td>
+                        <td>@row!["title"]</td>
+                        @foreach (var c in columns)
+                        {
+                            <td><Cell Value="@row!["cells"]![c!["name"]!.GetValue<string>()]" /></td>
+                        }
+                    </tr>
+                }
+                @if (rows.Count == 0)
+                {
+                    <tr><td colspan="@(columns.Count + 2)" class="muted">No rows</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public BlockView Block { get; set; } = null!;
+
+    private string Filter() => string.Join(" and ", (Block.Data["filter"]?.AsArray() ?? []).Select(f => $"{f!["prop"]} {f["op"]} {f["value"]}"));
+}
