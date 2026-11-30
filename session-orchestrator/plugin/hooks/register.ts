@@ -46,6 +46,8 @@ async function postMetaUpdate($: any, session: string, field: string, value: unk
 }
 
 const MIRROR_DOORS = ['prompt', 'response', 'tool-result']
+// The activation events that come inside an open turn of the session (see activate).
+const INSIDE_TURN = ['orch enable', 'turn.start']
 const ASK_IN_TEXT =
   'The user does not use this tool, because it allows only a click on fixed options. Write each question in your reply text: the question, the context, the options and your recommendation. Then end your turn. The user answers in free text.'
 const MERGE_IN_ORCH =
@@ -96,7 +98,9 @@ async function activate($: any, dir: string, reason: unknown): Promise<void> {
   S.holder = (await $.env.get('ORCH_HOLDER')) ?? 'live'
   S.wanted = true
   const status = await readSession($, 'status.json', dir)
-  S.idle = status?.state !== 'running'
+  // O1-2: an activation from a tool result (orch join, orch enable) is inside a turn whose turn.start came before the
+  // plugin was active. That turn is open: the brief waits for its turn.complete, so no prompt arrives in a running turn.
+  S.idle = INSIDE_TURN.includes((reason as any)?.event) ? false : status?.state !== 'running'
   await writeHeartbeat($, dir)
   await findProcess($)
   const open = await turnOpen($)

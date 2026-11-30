@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Orchestrator.Core.Contract;
 using Orchestrator.Core.Events;
+using Orchestrator.Core.Leases;
 using Orchestrator.Store;
 
 namespace Orchestrator.Cli;
@@ -77,6 +79,10 @@ public static class SessionCommands
         var brief = start.Brief with { Cwd = cwd, Worktree = null };
         // R-18: a session that the app made has its own app id, not the app id of its engine session id.
         var appId = c.Args.Option("app-id") ?? c.Provider.CallerAppId() ?? c.Provider.AppId(id);
+        // O1-2: the live lease comes before the brief. Else the supervisor sees a brief and no live holder, and runs its
+        // own turn on this engine session while the join turn still runs: two writers split the transcript (S0).
+        // The plugin writes its own lease (with the process id) when it activates after this tool result.
+        store.SaveLease(id, new Lease(Holders.Live, Times.Format(store.Clock.GetUtcNow()), JsonSerializer.SerializeToElement(new { @event = "orch join" })));
         new Messages(store).NewSession(brief, start.CreatedBy, start.From, join: new SessionJoin(id, appId, cwd));
         var meta = store.Session(id);
         store.Events.Append(EventKinds.SessionStart, start.From, Parties.Session(id), Messages.Fields(("text", $"{meta.Title} started in the app"), ("title", meta.Title)),

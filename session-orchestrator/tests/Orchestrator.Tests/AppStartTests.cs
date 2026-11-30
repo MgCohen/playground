@@ -93,6 +93,18 @@ public sealed class AppStartTests
     }
 
     [Test]
+    public void Join_takes_the_live_lease_so_the_supervisor_runs_no_turn_of_its_own_on_the_brief()
+    {
+        using var rig = new Rig();
+        var parent = Parent(rig);
+        var (_, output) = Run(rig, true, "new", "--title", "Child L", "--goal", "Do L.", "--parent", parent, "--app-start");
+        var (exit, joined) = Run(rig, true, "join", StartFile(output), "--id", Child);
+        Assert.That(exit, Is.EqualTo(0), joined);
+        Assert.That(rig.Store.Lease(Child).Holder, Is.EqualTo(Holders.Live), "the join turn holds the session: the plugin delivers the brief after it (O1-2)");
+        Assert.That(rig.Store.IsLive(Child, rig.Store.Clock.GetUtcNow()), Is.True, "CanRun of the supervisor is false for a live session");
+    }
+
+    [Test]
     public void Join_in_the_app_records_the_app_id_of_the_app_not_the_one_of_the_engine_id()
     {
         using var rig = new Rig();
