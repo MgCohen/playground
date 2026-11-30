@@ -104,7 +104,7 @@ public sealed class ConsoleStartTests
     {
         var request = new TurnRequest("id-1", "C:/x", "Reply READY.", true) { Title = "Child A", Agent = "worker", RemoteControl = true };
         Assert.That(ClaudeCodeProvider.ConsoleArguments(request, null),
-            Is.EqualTo(new[] { "--setting-sources", "user", "--remote-control", "Child A", "--session-id", "id-1", "-n", "Child A", "--agent", "orch:worker", "Reply READY." }));
+            Is.EqualTo(new[] { "--setting-sources", "user", "--permission-mode", "auto", "--remote-control", "Child A", "--session-id", "id-1", "-n", "Child A", "--agent", "orch:worker", "Reply READY." }));
         Assert.That(ClaudeCodeProvider.ConsoleEnvironment(new()) ["ORCH_HOLDER"], Is.EqualTo(Holders.Live), "the plugin of a live process holds the lease live");
     }
 

@@ -76,7 +76,11 @@ public sealed class StateReader(FileStore store, IProvider? provider = null)
             ProcessAlive = lease.Holder == Holders.Live && lease.Pid is { } pid ? Processes.IsAlive(pid, lease.Started) : null,
             FailedTurns = failedTurns,
             StopLatch = blocked is { Reason: { } reason, By: null } ? reason : null,
-            InputAge = undelivered.Count > 0 && Times.Parse(undelivered[0].At) is { } first ? now - first : null,
+            // O1-3: the input of a live holder counts from the take of its lease. An envelope that waited while another
+            // writer held the lease does not count as one that the live process left.
+            InputAge = undelivered.Count > 0 && Times.Parse(undelivered[0].At) is { } first
+                ? now - (lease.Holder == Holders.Live && leaseSince is { } taken && taken > first ? taken : first)
+                : null,
             SinceEvent = lastOwn is { } own ? now - own : null,
             IdleFor = !running && idleSince is { } idle ? now - idle : null,
             Report = report?.State,

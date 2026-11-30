@@ -1,12 +1,11 @@
 // The session deliverer: a reactor of the live session on the stream.
 // A child `orch watch --to session:<id>` pushes one JSON line for each new envelope. When the session is idle,
-// the deliverer lists the envelopes with no ack (with their texts), submits them as one turn, and posts an ack for each.
+// the deliverer lists the envelopes with no ack (with their texts), submits one prompt for each, and posts an ack for each.
 import { S, orch } from './state.ts'
 import { controlState, log } from './backend.ts'
 import { ack, post, type Envelope } from './stream.ts'
 import { mayDeliver, turnOpen } from './lease.ts'
 
-export const SEPARATOR = '\n\n---\n\n'
 
 function parseLines(text: string): Envelope[] {
   return text
@@ -84,12 +83,18 @@ export async function deliver($: any): Promise<void> {
     }
     if (!S.idle) return
     S.inputFrom = [...new Set(items.map(item => item.from))].join(',')
-    if (!(await submit($, items.map(item => item.text ?? item.subject ?? '').join(SEPARATOR)))) return
-    for (const item of items) await ack($, item, 'live')
-    // A question that reached the session as an envelope is shown: the recurring check does not show it again.
-    for (const item of items) if (item.kind === 'question') S.shown.add(item.thread ?? item.id)
-    S.wanted = false
-    await log($, `delivered ${items.map(item => `${item.kind} ${item.id}`).join(', ')}`)
+    // O1-4: one prompt for each envelope, as the inbox did before the Stream API. A joined batch reached the root as one
+    // message with many blocks, after the root had already handled some of them. The engine queues the later prompts.
+    const delivered: Envelope[] = []
+    for (const item of items) {
+      if (!(await submit($, item.text ?? item.subject ?? ''))) break
+      await ack($, item, 'live')
+      // A question that reached the session as an envelope is shown: the recurring check does not show it again.
+      if (item.kind === 'question') S.shown.add(item.thread ?? item.id)
+      delivered.push(item)
+    }
+    if (delivered.length === items.length) S.wanted = false
+    if (delivered.length > 0) await log($, `delivered ${delivered.map(item => `${item.kind} ${item.id}`).join(', ')}`)
   } catch (error) {
     await log($, `deliver failed: ${String(error)}`)
   } finally {

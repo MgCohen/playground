@@ -5,6 +5,7 @@ import { enable, isEnabled, log, readSession, readSessionVersioned, sessionDir, 
 import { emitRow } from './events.ts'
 import { beat, findProcess, mayTakeLease, releaseLease, turnOpen, writeLease } from './lease.ts'
 import { deliver, tick, watchLoop } from './deliver.ts'
+import { reportRefusal } from './refusal.ts'
 import { NUDGE, post } from './stream.ts'
 import {
   ANSWER_TOOL,
@@ -243,6 +244,7 @@ export const register: Register = on => {
   on('session.append', async ($, e, next) => {
     if (!S.dir && e.agentId === undefined && e.door === 'tool-result') await activateIfEnabled($, 'orch enable')
     if (S.dir && e.agentId === undefined && MIRROR_DOORS.includes(e.door)) await mirror($, e)
+    if (S.dir && e.agentId === undefined && e.door === 'tool-result') reportRefusal($, e.message).catch((error: unknown) => log($, `refusal post failed: ${String(error)}`))
     if (S.dir && e.agentId === undefined && e.door === 'prompt') answerFromChat($, e).catch((error: unknown) => log($, `chat answer failed: ${String(error)}`))
     return next(e)
   })

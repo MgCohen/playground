@@ -33,3 +33,4 @@ description: When and how a session under the orchestrator sends a report (mcp__
 - If your turn ends with no final report, the supervisor sends you a "no final report" notice after some time. Then report `done` or `blocked`, or continue the work.
 - Send one report for each state change. Do not repeat a report with no change.
 - After `done` or `blocked`, end your turn.
+- A refused tool call is not a reason to report `blocked`. First ask with `mcp__orch__ask_user`: give the exact call and the refusal text. The plugin also posts a `blocked` trace to the user for each refused call, so nobody waits for a silent child.
