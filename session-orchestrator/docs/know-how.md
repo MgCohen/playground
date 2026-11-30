@@ -120,7 +120,7 @@ No CLI command starts or imports a session into the desktop app with Remote Cont
 | File | State |
 |---|---|
 | `~/.claude/settings.json` (old computer) | Plugin env lines (`plugin/`), `defaultMode: auto`, `deny: ["AskUserQuestion"]`, `allow` for `mcp__ccd_session_mgmt__set_remote_control` and `mcp__ccd_session_mgmt__archive_session` (added 2026-11-16: in auto mode these calls run with no prompt, tested. The app still shows its own card to archive a session that is open on screen) |
-| `~/.claude/settings.json` (this computer, 2026-11-29, O1) | The blocks did not migrate. Added: `permissions.allow` (`mcp__orch`, `orch`, read-only `git` and `gh` commands for Bash and PowerShell, `Edit(//c/Dev/cleanup-review/**)`, the sidebar tools, `set_remote_control`, `archive_session`), `autoMode.environment` and `autoMode.allow` (orch archive and sidebar calls are routine), `crossSessionInbound: accept`. Not added: `defaultMode` and the `AskUserQuestion` deny |
+| `~/.claude/settings.json` (this computer, 2026-11-29, O1) | The blocks did not migrate. Added: `permissions.allow` (`mcp__orch`, `orch`, read-only `git` and `gh` commands for Bash and PowerShell, `Edit(//c/Dev/cleanup-review/**)`, the sidebar tools, `set_remote_control`, `archive_session`), `autoMode.environment` and `autoMode.allow` (orch archive and sidebar calls are routine), `crossSessionInbound: accept`, and from the old computer `defaultMode: auto` and `deny: ["AskUserQuestion"]` |
 | `settings.json.bak-m2-plugin` | Before M2: the env line pointed to `mod/orch` |
 | `settings.json.bak-askuser` | Before the deny rule (mod path of `claude-orchestrator`) |
 | `settings.json.bak-bypass` | Older state, with no mod lines and no `defaultMode` |
