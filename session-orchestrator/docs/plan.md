@@ -3327,3 +3327,11 @@ Findings:
 - Transcript: the supervisor turn wrote a second tool result for the `orch join` call, then "No response requested.", then the brief. The app turn went on in its own branch. The next user prompt has the end of the app turn as its parent, so the live session never saw the brief turn. This is the split of problem 2 (R1, R3).
 - Fix 1 (CLI): `orch join` writes the lease `live` before it posts the brief. Test `Join_takes_the_live_lease_so_the_supervisor_runs_no_turn_of_its_own_on_the_brief`.
 - Fix 2 (plugin 0.3.2): an activation from a tool result or from `turn.start` sets `idle` false. The brief waits for `turn.complete`, so no prompt arrives in a running turn.
+
+### O1-1, O1-3, O1-4, O1-5: permissions, faults, batches, doctor (2026-11-29)
+
+- Result: fixed in the branch `orch/o1-fixes` (stacked on `orch/o1-join-lease`). Not tested live yet. The full diagnosis is in `C:\Dev\cleanup-review\O1-orch.md`.
+- O1-1: each `gh`, `git`, `curl` and write refusal of R1, R2 and R3 came from a supervisor `claude -p` turn (version 2.1.332, mode `default`). The live children (mode `auto`) got refusals only for `archive_session`, `set_remote_control` and `move_sessions`. No child archived itself; `orch archive` of the root archived each one. Fixes: supervisor turns use `--permission-mode auto`; the worker agent and `orch-report` ask with `mcp__orch__ask_user` for a refused call; the plugin posts a `blocked` trace (reason `tool-refused`) for each refused call; the user settings got allow rules and an `autoMode` block.
+- O1-3: the input age of a live holder counts from `lease.since`. Test `The_input_age_of_a_live_holder_counts_from_the_take_of_its_lease`.
+- O1-4: the batches came from the deliverer (one joined prompt since `9bc4d6b`), not from the mode mismatch. The mismatch held only the peer nudge. The deliverer now submits one prompt for each envelope. Plugin 0.3.3.
+- O1-5: `orch doctor` checks `ORCH_CLAUDE` or `claude` and says that the npm `claude.cmd` shim does not work.

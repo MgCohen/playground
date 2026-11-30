@@ -63,6 +63,20 @@ public sealed class LifecycleStateTests
     }
 
     [Test]
+    public void The_input_age_of_a_live_holder_counts_from_the_take_of_its_lease()
+    {
+        using var t = new Rig();
+        var id = t.Create("work");
+        t.Clock.Advance(TimeSpan.FromMinutes(5));
+        t.MakeLive(id, leaseAge: TimeSpan.FromSeconds(10), heartbeatAge: TimeSpan.Zero);
+        var snapshot = new StateReader(t.Store).Read(id, t.Clock.Now, supervisorTurn: false, failedTurns: false);
+        Assert.That(snapshot.InputAge, Is.EqualTo(TimeSpan.FromSeconds(10)).Within(TimeSpan.FromMilliseconds(5)), "the envelope waited under another writer: no input-not-taken at once (O1-3)");
+        t.MakeLive(id, leaseAge: TimeSpan.FromMinutes(10), heartbeatAge: TimeSpan.Zero);
+        snapshot = new StateReader(t.Store).Read(id, t.Clock.Now, supervisorTurn: false, failedTurns: false);
+        Assert.That(snapshot.InputAge, Is.EqualTo(TimeSpan.FromMinutes(5)).Within(TimeSpan.FromMilliseconds(5)), "an older lease: the age of the envelope");
+    }
+
+    [Test]
     public async Task Two_reports_in_one_turn_give_one_forward_to_the_parent_at_the_end_of_the_turn()
     {
         using var t = new Rig();

@@ -35,7 +35,9 @@ public sealed partial class ClaudeCodeProvider(ProviderOptions options) : IProvi
         + $"If the group does not exist, call mcp__ccd_sidebar__create_group with the name \"{WorkerGroup}\" first. If the tools are missing or refuse, continue: the user can drag the session.";
 
     public static IReadOnlyList<string> SettingArguments(string? pluginDir) =>
-        pluginDir is null ? ["--setting-sources", "user"] : ["--setting-sources", "project,local", "--permission-mode", "auto", "--plugin-dir", pluginDir];
+        // O1-1: a claude -p turn has no window for a prompt. In the default mode each call that needs approval fails at
+        // once. The turns use the auto mode, the same mode as the live children that the app starts.
+        pluginDir is null ? ["--setting-sources", "user", "--permission-mode", "auto"] : ["--setting-sources", "project,local", "--permission-mode", "auto", "--plugin-dir", pluginDir];
 
     static string Agent(string agent) => agent.Contains(':') ? agent : $"{PluginNamespace}:{agent}";
 
@@ -228,9 +230,17 @@ public sealed partial class ClaudeCodeProvider(ProviderOptions options) : IProvi
 
     public IReadOnlyList<DoctorCheck> Doctor(CommandRun run) =>
     [
-        new("claude", () => run("claude", "--version") is var r && r.Ok ? (true, r.Text) : (false, "not on the PATH")),
-        new("plugin", () => PluginCheck(run("claude", "plugin", "list") is var r && r.Ok ? r.Text : null)),
+        new("claude", () => run(Claude.Executable, "--version") is var r && r.Ok ? (true, $"{Claude.Executable}: {r.Text}") : (false, ClaudeMissing)),
+        new("plugin", () => PluginCheck(run(Claude.Executable, "plugin", "list") is var r && r.Ok ? r.Text : null)),
     ];
+
+    /// <summary>
+    /// O1-5: orch starts claude with no shell. On Windows that finds only claude.exe, so the npm claude.cmd shim on the PATH
+    /// does not count.
+    /// </summary>
+    public const string ClaudeMissing =
+        "claude.exe is not on the PATH. orch starts it with no shell, so the npm claude.cmd shim does not work. "
+        + "Install the native claude.exe (for example in %USERPROFILE%\\.local\\bin) or set ORCH_CLAUDE to its full path.";
 
     /// <summary>
     /// The orch plugin of <c>claude plugin list</c>: exactly one copy must load. The marketplace copy is <c>orch@synced</c> or

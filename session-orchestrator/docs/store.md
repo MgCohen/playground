@@ -359,7 +359,7 @@ An agent step names its session: `owner`, `new` (a child of the owner with role 
 
 | Path | Who delivers | How |
 |---|---|---|
-| Live session (lease `live`) | The plugin | A child `orch watch --to session:<id>` prints one JSON line for each new envelope. When the session is idle, the plugin runs `orch watch --list`, submits the texts as one turn, and posts an ack (`by: live`) for each |
+| Live session (lease `live`) | The plugin | A child `orch watch --to session:<id>` prints one JSON line for each new envelope. When the session is idle, the plugin runs `orch watch --list`, submits one prompt for each envelope, and posts an ack (`by: live`) after each submit. A refused tool call gives a `blocked` trace to the user (reason `tool-refused`) |
 | `ask_user` with `waitSeconds` | The plugin | `orch watch --kind answer --thread <id> --once --timeout <s> --render tool`. The tool result is the answer, and the ack has `by: tool-result` |
 | Chat line | `orch chat-answer` | Only with one open decision: an answer with `via: chat` and an ack with `by: chat` |
 | Session that is not live | The supervisor | One `claude -p` turn with the texts joined by `---`. `turn.start` keeps the envelope ids in `refs.envelopes`, not the prompt. After a good turn, an ack (`by: supervisor`) for each |
