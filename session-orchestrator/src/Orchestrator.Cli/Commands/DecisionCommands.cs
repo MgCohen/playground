@@ -33,22 +33,30 @@ public static class DecisionCommands
         return 0;
     }
 
-    /// <summary>A line that the user typed in the chat of a session answers its open decision, only when exactly one is open.</summary>
+    /// <summary>
+    /// A line that the user typed in the chat of a session answers an open decision of that session.
+    /// With --question, it answers that decision. Without it, it answers only when exactly one is open.
+    /// </summary>
     public static int ChatAnswer(CommandContext c)
     {
         var session = c.Session(1);
-        var text = c.Args.Rest(2);
+        // --text=<text> keeps a user text that starts with "--" from being read as an option.
+        var text = c.Args.Option("text") ?? c.Args.Rest(2);
         if (text.Length == 0) throw new UsageException("missing <text>");
         var open = c.Store.OpenDecisions(session);
-        if (open.Count != 1)
+        var wanted = c.Args.Option("question");
+        var target = wanted is null ? (open.Count == 1 ? open[0] : null) : open.FirstOrDefault(d => d.Id == wanted);
+        if (target is null)
         {
-            c.Output.WriteLine(open.Count == 0 ? "No open question: the chat line is not an answer." : $"{open.Count} open questions: the chat line answers none of them.");
+            c.Output.WriteLine(wanted is not null ? $"Question {wanted} is not open in this session: the chat line is not an answer."
+                : open.Count == 0 ? "No open question: the chat line is not an answer."
+                : $"{open.Count} open questions: the chat line answers none of them. Give the question id.");
             return 0;
         }
         // The session already has the words in its chat, so the answer is delivered at once: its ack stops a second delivery.
-        var answer = c.Messages.Answer(session, open[0].Id, text, via: "chat");
+        var answer = c.Messages.Answer(session, target.Id, text, via: "chat");
         c.Store.Events.Ack(answer, Core.Events.Parties.Session(session), "chat");
-        c.Output.WriteLine($"Answered {open[0].Id} from the chat.");
+        c.Output.WriteLine($"Answered {target.Id} from the chat.");
         return 0;
     }
 

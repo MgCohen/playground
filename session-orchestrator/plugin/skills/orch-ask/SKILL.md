@@ -33,9 +33,10 @@ The user answers in free text or by voice, often from the phone. A good question
 
 ## After the call
 
-1. If the result is PENDING, write the question in your reply. End the reply with "In the chat, start the answer with `answer:`." Then end your turn. Do not continue with a guess.
-2. If the user writes a chat message that starts with `answer:`, that message is the answer. The plugin records it, and no other message comes.
-3. If the user writes a chat message without `answer:`, it is not an answer. The question stays open. Reply to the message, and remind the user of the prefix.
-4. An answer from the parent session or from the policy arrives as a new message: "Answer to question <id> (<question>): <text>".
-5. If the answer has more instructions (a default decision), do each step in order. The skill `orch:orch-stack` explains the steps.
-6. If the answer is not one of the options, follow the answer and say so in your next report.
+1. If the result is PENDING, write the question in your reply. End the reply with "Answer here in the chat, or in the parent session." Then end your turn. Do not continue with a guess.
+2. If a chat message of the user answers your open question, call `mcp__orch__answer_own` with the words of the user. Then continue the work. If more than one of your questions is open, also give the question id.
+3. If a chat message of the user does not answer the question (for example, it asks something or gives a new task), reply normally. The question stays open. Do not ask the user for a prefix.
+4. A chat message that starts with `answer:` is a fast path. If exactly one question is open, the plugin records it, and no other message comes. If more than one is open, the plugin records nothing: call `mcp__orch__answer_own` with the question id and the words after the prefix.
+5. An answer from the parent session or from the policy arrives as a new message: "Answer to question <id> (<question>): <text>".
+6. If the answer has more instructions (a default decision), do each step in order. The skill `orch:orch-stack` explains the steps.
+7. If the answer is not one of the options, follow the answer and say so in your next report.

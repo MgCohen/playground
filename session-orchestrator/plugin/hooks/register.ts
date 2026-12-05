@@ -9,6 +9,7 @@ import { reportRefusal } from './refusal.ts'
 import { NUDGE, post } from './stream.ts'
 import {
   ANSWER_TOOL,
+  ANSWER_OWN_TOOL,
   ASK_TOOL,
   PLAN_TOOL,
   QUESTIONS_TOOL,
@@ -17,6 +18,7 @@ import {
   SPAWN_TOOL,
   UPDATE_TOOL,
   answerChild,
+  answerOwn,
   answerFromChat,
   askUser,
   listQuestions,
@@ -281,6 +283,8 @@ export const register: Register = on => {
   on('tool.call', { tool: SPAWN_TOOL }, async ($, e: any) => spawnChild($, e)).catch((_$: any, _e: any) => ({ result: 'orch: spawn_child failed. Do the work yourself or report blocked.' }))
 
   on('tool.call', { tool: ANSWER_TOOL }, async ($, e: any) => answerChild($, e)).catch((_$: any, _e: any) => ({ result: 'orch: answer failed. Tell the user to answer with orch answer.' }))
+
+  on('tool.call', { tool: ANSWER_OWN_TOOL }, async ($, e: any) => answerOwn($, e)).catch((_$: any, _e: any) => ({ result: 'orch: answer_own failed. Tell the user to answer in the parent session.' }))
 
   on('tool.call', { tool: SEND_TOOL }, async ($, e: any) => send($, e)).catch((_$: any, _e: any) => ({ result: 'orch: send failed. Tell the user.' }))
 

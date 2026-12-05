@@ -16,6 +16,7 @@ Each message has a type. Each type has one tool. Free text in your reply is not 
 | message | None of the other types fits | `mcp__orch__send` | nothing | "Message from" |
 | brief | You start a child session | `mcp__orch__spawn_child` | nothing | "Report from child" |
 | answer | You relay the words of the user to a child question | `mcp__orch__answer` | nothing | Nothing |
+| own answer | A chat message of the user answers your own open question | `mcp__orch__answer_own` | nothing | Nothing |
 
 ## Rules
 
