@@ -33,10 +33,10 @@ The user answers in free text or by voice, often from the phone. A good question
 
 ## After the call
 
-1. If the result is PENDING, write the question in your reply. End the reply with "Answer here in the chat, or in the root session." Then end your turn. Do not continue with a guess.
+1. If the result is PENDING, write the question in your reply. End the reply with "Answer here in the chat, or in the parent session." Then end your turn. Do not continue with a guess.
 2. If a chat message of the user answers your open question, call `mcp__orch__answer_own` with the words of the user. Then continue the work. If more than one of your questions is open, also give the question id.
 3. If a chat message of the user does not answer the question (for example, it asks something or gives a new task), reply normally. The question stays open. Do not ask the user for a prefix.
-4. A chat message that starts with `answer:` is a fast path: the plugin records it, and no other message comes. Do not call `mcp__orch__answer_own` for it.
+4. A chat message that starts with `answer:` is a fast path. If exactly one question is open, the plugin records it, and no other message comes. If more than one is open, the plugin records nothing: call `mcp__orch__answer_own` with the question id and the words after the prefix.
 5. An answer from the parent session or from the policy arrives as a new message: "Answer to question <id> (<question>): <text>".
 6. If the answer has more instructions (a default decision), do each step in order. The skill `orch:orch-stack` explains the steps.
 7. If the answer is not one of the options, follow the answer and say so in your next report.

@@ -413,6 +413,8 @@ public sealed class StreamTests
             var answer = t.Store.Events.FirstAnswer("d2")!;
             Assert.That((t.Store.Events.Fields(answer)["text"], answer.Via), Is.EqualTo(("yes, looks good", "chat")));
             Assert.That(t.Store.Events.IsAcked(answer.Id), Is.True);
+            Assert.That(Cli.Cli.Run(["chat-answer", id, "--question", "d1", "--text=--force is fine"], output, output, t.Folder), Is.EqualTo(0));
+            Assert.That(t.Store.Events.Fields(t.Store.Events.FirstAnswer("d1")!)["text"], Is.EqualTo("--force is fine"));
         }
         finally
         {

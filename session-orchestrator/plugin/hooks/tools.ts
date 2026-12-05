@@ -262,7 +262,7 @@ export async function answerFromChat($: any, e: any): Promise<void> {
   if (!S.dir || !S.id || e.origin?.kind !== 'composer') return
   const text = chatAnswer(promptText(e.message))
   if (text === undefined) return
-  const run = await orch($, ['chat-answer', S.id, text])
+  const run = await orch($, ['chat-answer', S.id, `--text=${text}`])
   await log($, `chat answer: ${run.text.slice(0, 200)}`)
 }
 
@@ -275,11 +275,14 @@ export async function answerOwn($: any, e: any): Promise<any> {
   const text = String(e.text ?? '').trim()
   if (text === '') return { result: 'orch: give the words of the user in the field text.' }
   const question = e.question ? ['--question', String(e.question)] : []
-  const run = await orch($, ['chat-answer', S.id, ...question, text])
+  const run = await orch($, ['chat-answer', S.id, ...question, `--text=${text}`])
   await log($, `answer_own: ${run.text.slice(0, 200)}`)
   if (!run.ok) return { result: `orch: the answer was not recorded: ${run.text.slice(0, 400)}` }
-  if (ANSWERED.test(run.text.trim())) return { result: `${run.text.trim()} The question is closed. Continue the work.` }
-  return { result: `orch: the answer was not recorded: ${run.text.trim()} If one of your questions is open, give its id in the field question and call answer_own again.` }
+  const out = run.text.trim()
+  if (ANSWERED.test(out)) return { result: `${out} The question is closed. Continue the work.` }
+  if (/^No open question|is not open in this session/.test(out))
+    return { result: `orch: ${out} It can already have an answer (for example from the answer: fast path or the parent). Do not call answer_own again for it. Continue the work.` }
+  return { result: `orch: the answer was not recorded: ${out} Give the id of the question in the field question and call answer_own again.` }
 }
 
 export async function askUser($: any, e: any): Promise<any> {

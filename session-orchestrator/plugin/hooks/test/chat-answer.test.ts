@@ -44,14 +44,14 @@ test('a plain chat message is left to the model: the hook does not close the que
 
 test('a chat message with answer: goes to orch chat-answer without the prefix', async () => {
   await answerFromChat(f.$, chat('Answer: use the blue option'))
-  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', 'use the blue option']])
+  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', '--text=use the blue option']])
 })
 
 test('a system-reminder block is not text of the user', async () => {
   await answerFromChat(f.$, chat('<system-reminder>\nThis conversation is now continuing in the app.\nanswer: no\n</system-reminder>\n\nCan you add those details?'))
   assert.deepEqual(f.orchCalls, [])
   await answerFromChat(f.$, chat('<system-reminder>\nApp guidance.\n</system-reminder>\nanswer: yes'))
-  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', 'yes']])
+  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', '--text=yes']])
 })
 
 test('a message that is not from the composer is not an answer', async () => {
@@ -73,14 +73,14 @@ test('a plain chat reply closes the question through answer_own', async () => {
   await answerFromChat(f.$, chat('yes, looks good'))
   assert.deepEqual(f.orchCalls, [])
   const out = await answerOwn(f.$, { text: 'yes, looks good' })
-  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', 'yes, looks good']])
+  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', '--text=yes, looks good']])
   assert.match(out.result, /^Answered d1 from the chat\. The question is closed/)
 })
 
 test('answer_own gives the question id to orch chat-answer', async () => {
   f.reply.stdout = 'Answered d2 from the chat.'
   const out = await answerOwn(f.$, { text: 'use B', question: 'd2' })
-  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', '--question', 'd2', 'use B']])
+  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', '--question', 'd2', '--text=use B']])
   assert.match(out.result, /Answered d2/)
 })
 
@@ -95,4 +95,10 @@ test('answer_own needs a text and an enabled session', async () => {
   Object.assign(S, { dir: undefined })
   assert.ok((await answerOwn(f.$, { text: 'yes' })).deny)
   assert.deepEqual(f.orchCalls, [])
+})
+
+test('answer_own does not ask for a retry when the question is already closed', async () => {
+  f.reply.stdout = 'No open question: the chat line is not an answer.'
+  const out = await answerOwn(f.$, { text: 'yes' })
+  assert.match(out.result, /Do not call answer_own again/)
 })

@@ -40,7 +40,8 @@ public static class DecisionCommands
     public static int ChatAnswer(CommandContext c)
     {
         var session = c.Session(1);
-        var text = c.Args.Rest(2);
+        // --text=<text> keeps a user text that starts with "--" from being read as an option.
+        var text = c.Args.Option("text") ?? c.Args.Rest(2);
         if (text.Length == 0) throw new UsageException("missing <text>");
         var open = c.Store.OpenDecisions(session);
         var wanted = c.Args.Option("question");
