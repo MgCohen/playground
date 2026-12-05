@@ -34,7 +34,7 @@ namespace Orchestrator.Cli
             Questions (old name: decisions; the command names stay)
               orch questions [--session ID] [--stream S]           (old name, kept: orch decisions)
               orch answer <question> <text> [--via P]
-              orch chat-answer <session> <text>
+              orch chat-answer <session> <text> [--question ID]
               orch inbox [accept|refuse <id> [text]]
               orch review <decision> approve|change|refuse [text]
               orch decision start <decision>

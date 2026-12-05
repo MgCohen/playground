@@ -4,12 +4,13 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { S } from '../state.ts'
-import { answerFromChat, chatAnswer } from '../tools.ts'
+import { answerFromChat, answerOwn, chatAnswer } from '../tools.ts'
 
-type Fake = { $: any; orchCalls: string[][] }
+type Fake = { $: any; orchCalls: string[][]; reply: { stdout: string } }
 
 function fakeEngine(): Fake {
   const orchCalls: string[][] = []
+  const reply = { stdout: 'Answered d1 from the chat.' }
   const files: Record<string, string> = {}
   const $ = {
     fs: { exists: async (p: string) => p in files, read: async (p: string) => files[p], write: async (p: string, t: unknown) => void (files[p] = String(t)) },
@@ -18,11 +19,11 @@ function fakeEngine(): Fake {
     process: {
       run: async (argv: string[]) => {
         orchCalls.push(argv)
-        return { exitCode: 0, stdout: 'Answered d1 from the chat.' }
+        return { exitCode: 0, stdout: reply.stdout }
       },
     },
   }
-  return { $, orchCalls }
+  return { $, orchCalls, reply }
 }
 
 function chat(text: string): any {
@@ -36,7 +37,7 @@ beforeEach(() => {
   f = fakeEngine()
 })
 
-test('a chat message without answer: leaves the question open', async () => {
+test('a plain chat message is left to the model: the hook does not close the question', async () => {
   await answerFromChat(f.$, chat('Why is the plugin sending my message back to this chat?'))
   assert.deepEqual(f.orchCalls, [])
 })
@@ -64,4 +65,34 @@ test('chatAnswer needs the prefix at the start and a text after it', () => {
   assert.equal(chatAnswer('My answer: yes'), undefined)
   assert.equal(chatAnswer('answer:'), undefined)
   assert.equal(chatAnswer('Can you explain?'), undefined)
+})
+
+// orchestrator#4: the user writes "yes, looks good" with no prefix. The hook leaves it to the model,
+// and the model closes the question with answer_own and the words of the user.
+test('a plain chat reply closes the question through answer_own', async () => {
+  await answerFromChat(f.$, chat('yes, looks good'))
+  assert.deepEqual(f.orchCalls, [])
+  const out = await answerOwn(f.$, { text: 'yes, looks good' })
+  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', 'yes, looks good']])
+  assert.match(out.result, /^Answered d1 from the chat\. The question is closed/)
+})
+
+test('answer_own gives the question id to orch chat-answer', async () => {
+  f.reply.stdout = 'Answered d2 from the chat.'
+  const out = await answerOwn(f.$, { text: 'use B', question: 'd2' })
+  assert.deepEqual(f.orchCalls, [['orch', 'chat-answer', 's1', '--question', 'd2', 'use B']])
+  assert.match(out.result, /Answered d2/)
+})
+
+test('answer_own says so when no question was closed', async () => {
+  f.reply.stdout = '2 open questions: the chat line answers none of them. Give the question id.'
+  const out = await answerOwn(f.$, { text: 'yes' })
+  assert.match(out.result, /^orch: the answer was not recorded: 2 open questions/)
+})
+
+test('answer_own needs a text and an enabled session', async () => {
+  assert.match((await answerOwn(f.$, { text: '  ' })).result, /give the words of the user/)
+  Object.assign(S, { dir: undefined })
+  assert.ok((await answerOwn(f.$, { text: 'yes' })).deny)
+  assert.deepEqual(f.orchCalls, [])
 })

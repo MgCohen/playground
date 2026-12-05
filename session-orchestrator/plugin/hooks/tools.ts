@@ -8,6 +8,7 @@ export const REPORT_TOOL = 'mcp__orch__report'
 export const UPDATE_TOOL = 'mcp__orch__update'
 export const SPAWN_TOOL = 'mcp__orch__spawn_child'
 export const ANSWER_TOOL = 'mcp__orch__answer'
+export const ANSWER_OWN_TOOL = 'mcp__orch__answer_own'
 export const QUESTIONS_TOOL = 'mcp__orch__questions'
 export const SEND_TOOL = 'mcp__orch__send'
 export const PLAN_TOOL = 'mcp__orch__plan'
@@ -77,6 +78,20 @@ export async function registerTools($: any): Promise<void> {
         question: { type: 'string', description: 'The id of the question.' },
         decision: { type: 'string', description: 'Old name of question. It stays valid.' },
         text: { type: 'string', description: 'The answer of the user, in the words of the user.' },
+      },
+      required: ['text'],
+    },
+    isDeferred: false,
+  })
+  await $.tool.register({
+    name: 'answer_own',
+    description:
+      'Close your own open question with a chat reply of the user. Use it when a user message in your chat answers your open question, with or without a prefix. Give the words of the user, never your own choice. Then continue the work. If the message does not answer the question, do not call it: reply normally.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'The answer of the user, in the words of the user.' },
+        question: { type: 'string', description: 'The id of the question. Required only when more than one of your questions is open.' },
       },
       required: ['text'],
     },
@@ -231,8 +246,9 @@ function promptText(message: any): string {
 const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/gi
 const ANSWER_PREFIX = /^answer:/i
 
-// A chat message is an answer only when it starts with "answer:". Questions and requests in the chat
-// must not close a question. App reminder blocks are not text of the user, so they go first.
+// The fast path: a chat message that starts with "answer:" is an answer, with no step of the model.
+// Other chat messages go to the model, which closes the question with answer_own when the message answers it.
+// App reminder blocks are not text of the user, so they go first.
 export function chatAnswer(text: string): string | undefined {
   const clean = text.replace(REMINDER, '').trim()
   if (!ANSWER_PREFIX.test(clean)) return undefined
@@ -240,7 +256,7 @@ export function chatAnswer(text: string): string | undefined {
   return answer === '' ? undefined : answer
 }
 
-// A chat message that starts with "answer:" answers the open question of this session, only when exactly one is open.
+// The fast path: a chat message that starts with "answer:" answers the open question of this session, only when exactly one is open.
 // orch chat-answer posts the answer with via chat and its ack, so the deliverer does not send it again.
 export async function answerFromChat($: any, e: any): Promise<void> {
   if (!S.dir || !S.id || e.origin?.kind !== 'composer') return
@@ -248,6 +264,22 @@ export async function answerFromChat($: any, e: any): Promise<void> {
   if (text === undefined) return
   const run = await orch($, ['chat-answer', S.id, text])
   await log($, `chat answer: ${run.text.slice(0, 200)}`)
+}
+
+const ANSWERED = /^Answered \S+ from the chat\./
+
+// The model of this session decides that a chat message of the user answers its own open question (orchestrator#4).
+// orch chat-answer records the answer with via chat and its ack, as on the fast path.
+export async function answerOwn($: any, e: any): Promise<any> {
+  if (!S.dir || !S.id) return { deny: 'orch: this session is not enabled' }
+  const text = String(e.text ?? '').trim()
+  if (text === '') return { result: 'orch: give the words of the user in the field text.' }
+  const question = e.question ? ['--question', String(e.question)] : []
+  const run = await orch($, ['chat-answer', S.id, ...question, text])
+  await log($, `answer_own: ${run.text.slice(0, 200)}`)
+  if (!run.ok) return { result: `orch: the answer was not recorded: ${run.text.slice(0, 400)}` }
+  if (ANSWERED.test(run.text.trim())) return { result: `${run.text.trim()} The question is closed. Continue the work.` }
+  return { result: `orch: the answer was not recorded: ${run.text.trim()} If one of your questions is open, give its id in the field question and call answer_own again.` }
 }
 
 export async function askUser($: any, e: any): Promise<any> {
@@ -260,7 +292,7 @@ export async function askUser($: any, e: any): Promise<any> {
   } catch (error) {
     return { result: `orch: the question was not recorded: ${error instanceof Error ? error.message : String(error)}. Fix the fields and call the tool again.` }
   }
-  const later = `Question ${id} is in the user queue. If you have a parent session, it sees the question too. Write the question in your reply text with the "Question" template of the skill orch:orch-reply, so that the user can read it here. Tell the user: "In the chat, start the answer with \`answer:\`." A chat message without \`answer:\` does not close the question. The user can also answer in the parent session. End your turn now. A chat message that starts with \`answer:\` is your answer. An answer from elsewhere arrives as a new message that starts with "Answer to question ${id}".`
+  const later = `Question ${id} is in the user queue. If you have a parent session, it sees the question too. Write the question in your reply text with the "Question" template of the skill orch:orch-reply, so that the user can read it here. The user can answer in this chat in free text, or in the parent session. End your turn now. If a chat message of the user answers the question, call mcp__orch__answer_own with the words of the user, then continue. If it does not answer the question, reply normally: the question stays open. An answer from elsewhere arrives as a new message that starts with "Answer to question ${id}".`
   if (wait === 0) {
     await log($, `ask_user ${id} pending`)
     return { result: `PENDING: ${later}` }

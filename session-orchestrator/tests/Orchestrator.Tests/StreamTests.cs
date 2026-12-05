@@ -391,4 +391,32 @@ public sealed class StreamTests
             Environment.SetEnvironmentVariable("ORCH_STORE", null);
         }
     }
+
+    [Test]
+    public void A_chat_line_with_a_question_id_answers_that_question_when_more_are_open()
+    {
+        using var t = new Rig();
+        var id = t.Create("first");
+        var other = t.Create("second");
+        t.Decide(id, "d1", "high", null);
+        t.Decide(id, "d2", "high", null);
+        t.Decide(other, "d3", "high", null);
+        Environment.SetEnvironmentVariable("ORCH_STORE", t.Folder);
+        try
+        {
+            var output = new StringWriter();
+            Assert.That(Cli.Cli.Run(["chat-answer", id, "yes,", "looks", "good", "--question", "d3"], output, output, t.Folder), Is.EqualTo(0));
+            Assert.That(output.ToString(), Does.Contain("not open in this session"));
+            Assert.That(t.Store.OpenDecisions(other), Has.Count.EqualTo(1));
+            Assert.That(Cli.Cli.Run(["chat-answer", id, "yes,", "looks", "good", "--question", "d2"], output, output, t.Folder), Is.EqualTo(0));
+            Assert.That(t.Store.OpenDecisions(id).Select(d => d.Id), Is.EqualTo(new[] { "d1" }));
+            var answer = t.Store.Events.FirstAnswer("d2")!;
+            Assert.That((t.Store.Events.Fields(answer)["text"], answer.Via), Is.EqualTo(("yes, looks good", "chat")));
+            Assert.That(t.Store.Events.IsAcked(answer.Id), Is.True);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ORCH_STORE", null);
+        }
+    }
 }

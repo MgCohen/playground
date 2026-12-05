@@ -3335,3 +3335,11 @@ Findings:
 - O1-3: the input age of a live holder counts from `lease.since`. Test `The_input_age_of_a_live_holder_counts_from_the_take_of_its_lease`.
 - O1-4: the batches came from the deliverer (one joined prompt since `9bc4d6b`), not from the mode mismatch. The mismatch held only the peer nudge. The deliverer now submits one prompt for each envelope. Plugin 0.3.3.
 - O1-5: `orch doctor` checks `ORCH_CLAUDE` or `claude` and says that the npm `claude.cmd` shim does not work.
+
+### O4: a plain chat reply closes the open question (orchestrator#4, 2026-12-05)
+
+- Problem: a user reply in a child chat closed the open question only with the prefix `answer:`. "Yes, looks good for now" left the question open, and the root got reminders.
+- Fix (branch `orch/o4-chat-answer`, plugin 0.3.4): the child decides if a chat message answers its open question. If yes, it calls the new tool `mcp__orch__answer_own` with the words of the user. The tool runs `orch chat-answer <session> [--question ID] <text>`. The prefix `answer:` stays as an optional fast path in the hook.
+- `orch chat-answer --question ID` closes that question of the session, also when more than one is open. A question of another session is not closed.
+- The PENDING text of `ask_user` and the skills `orch-ask`, `orch-reply` and `orch-messages` do not ask for the prefix.
+- Tests: `plugin/hooks/test/chat-answer.test.ts` ("yes, looks good" goes to the model, then `answer_own` closes the question) and `StreamTests.A_chat_line_with_a_question_id_answers_that_question_when_more_are_open`. Node 35 of 35 pass. `dotnet test` 879 pass, 0 fail, 153 skipped (with `ORCH_HOME` and `ORCH_STORE` not set). Not tested live yet.
