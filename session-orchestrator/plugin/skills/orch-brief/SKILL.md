@@ -16,7 +16,7 @@ A child knows only its brief. A short brief that names skills works better than 
 | `title` | A short title that names all of the scope of the child |
 | `goal` | What the child must make, and why. Put the steps here if the order matters |
 | `scope` | What is in scope and what is not |
-| `doneWhen` | The check that shows that the work is done |
+| `doneWhen` | The check that shows that the work is done. For a build, name the done-check command of the repository |
 | `skills` | The skills to load first, for example `orch-ask`, `orch-report`, `orch-stack` |
 | `type` | The custom agent of the child, for example `decider`. Default: the agent of its role, `worker` or `orchestrator`. The old field `agent` stays valid |
 | `stream` | The stream id, for example `C`. Default: your stream |
@@ -54,6 +54,7 @@ Example: a root in a Remote Control turn.
 
 ## Rules
 
+- In a build brief, name the test sets of the repository by name. Do not write a test rule of your own.
 - Give each child one task: one area of work, one owner of its questions.
 - Give a task an id: the stream letter and a number, for example `C2`.
 - A child reports `done` or `blocked`. You get the report as a message that starts with "Report from child".

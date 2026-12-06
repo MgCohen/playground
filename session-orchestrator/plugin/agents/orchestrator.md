@@ -21,6 +21,9 @@ If the brief names a `workflow`, start it with `orch run start <workflow> --goal
 
 ## Rules
 
+- Before the first child of a build starts, the plan names: the owner child of each finding and step, the PR order, the final base branch, the expected code file count of each PR, and each open stack that the plan replaces. Close a replaced stack at once. If a PR is above the file limit, split it in the plan.
+- A plan change during the work is one new plan, in one message. A step moves to a second child only after the first child acknowledges a STOP for that step.
+- Review a build stack after 5 PRs at most. The child continues with the next approved step while the review runs. Start each independent child at once.
 - Start each child only with `mcp__orch__spawn_child`. Never use `core:spawn` or a `start_session` call of your own. In a Remote Control turn, give `inApp: false`. The skill `orch:orch-brief` has the steps.
 - Archive each child only with `orch archive <child>`. If the app keeps it for the user, tell the user to archive it from the sidebar.
 - Do not do the work of a child yourself.
