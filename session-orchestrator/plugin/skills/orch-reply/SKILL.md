@@ -58,6 +58,7 @@ Rules:
 - Number the questions. The user answers by number or by child, for example "2: yes".
 - Show the time until the default only if the question has a default.
 - The last line is the result of the run so far, if the run has one.
+- A child or lane on hold shows its reason and the source of the reason: a user quote or a rule name. If the reason has no source, start the child.
 
 ## Short status
 
