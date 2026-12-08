@@ -63,9 +63,15 @@ public static class EventCommands
         return 0;
     }
 
+    /// <summary>The default time window of <c>orch events --newest --limit N</c> with no --since, --after or --all.</summary>
+    public static readonly TimeSpan NewestWindow = TimeSpan.FromDays(2);
+
     public static int Events(CommandContext c)
     {
         var filter = Filter(c);
+        // A page of the newest envelopes reads only the recent days: a read of the full history opens each envelope file.
+        if (filter is { Newest: true, Limit: not null, Since: null, After: null } && !c.Args.Flag("all"))
+            filter = filter with { Since = c.Store.Clock.GetUtcNow() - NewestWindow };
         var titles = new Dictionary<string, string>();
         var found = c.Store.Query(filter);
         foreach (var e in found) Print(c, e, titles);

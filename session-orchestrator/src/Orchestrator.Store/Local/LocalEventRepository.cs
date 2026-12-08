@@ -15,7 +15,7 @@ namespace Orchestrator.Store.Local;
 /// (a file system can give two creates in one clock tick the same write time). A create, a rename or a delete of a
 /// file in a folder changes the write time of the folder.
 /// </remarks>
-public sealed class LocalEventRepository(string root) : IRepository<Doc<Event>, string>, IAppendFeed<Doc<Event>>
+public sealed class LocalEventRepository(string root) : IRepository<Doc<Event>, string>, IAppendFeed<Doc<Event>>, INewestFeed<Doc<Event>>
 {
     /// <summary>A folder write time newer than this can still hide a create in the same clock tick.</summary>
     public static readonly TimeSpan Settle = TimeSpan.FromSeconds(2);
@@ -59,6 +59,40 @@ public sealed class LocalEventRepository(string root) : IRepository<Doc<Event>, 
             return position >= feed.Count ? [] : feed.GetRange(position, feed.Count - position);
         }
     }
+
+    /// <summary>
+    /// The envelopes from the newest file back. The file names start with the id time, so the name order is the time
+    /// order: the read lists the names (no open) and opens a file only when the caller asks for the next envelope.
+    /// An envelope that the repository has in memory is not read again.
+    /// </summary>
+    public IEnumerable<Doc<Event>> Newest(long? sinceMs)
+    {
+        if (!Directory.Exists(Folder)) yield break;
+        var firstDay = sinceMs is { } ms ? Day(ms) : null;
+        foreach (var day in Files.Names(Folder).Reverse())
+        {
+            if (firstDay is not null && string.CompareOrdinal(day, firstDay) < 0) yield break;
+            foreach (var name in Files.Names(Path.Combine(Folder, day)).Reverse())
+            {
+                var id = Path.GetFileNameWithoutExtension(name);
+                if (sinceMs is { } since && StreamQuery.IdTime(id) is { } time && time < since) yield break;
+                if (Open(day, name, id) is { } doc) yield return doc;
+            }
+        }
+    }
+
+    Doc<Event>? Open(string day, string name, string id)
+    {
+        lock (gate)
+        {
+            if (byId.TryGetValue(id, out var known)) return known;
+            Opens++;
+            return Files.ReadText(Path.Combine(Folder, day, name)) is { } text && StoreJson.Read<Event>(text) is { } e ? Keep(e, text) : null;
+        }
+    }
+
+    /// <summary>The number of envelope files that <see cref="Newest"/> opened: for the tests of the lazy read.</summary>
+    public int Opens { get; private set; }
 
     /// <summary>The number of day folder listings since the start: for the tests of the day cache.</summary>
     public int Listings { get; private set; }

@@ -144,7 +144,7 @@ Rules of the `stream` field (C4):
 | 0 | Setup | `Open()` | `orch init` | None | Folders on the first write |
 | 1 | Post | `Post`, `Forward`, `Ack` | `orch post <kind> --to P`, `orch send`, `orch answer`, `orch review` | `POST /api/stream` | `post`, `ack` |
 | 2 | Subscribe | `Subscribe(party, name, filter)`, `StreamWatcher` | `orch watch --to P`, `orch events --follow` | `GET /api/stream/live` (SSE) | A child `orch watch` |
-| 3 | Query | `store.Query(StreamQuery)`; indexes `After`, `Thread`, `OfKind`, `FromParty`, `RepliesTo`, `AcksOf`, `ForwardsOf` | `orch events` | `GET /api/stream`, `GET /api/stream/<view>` | `orch watch --list` |
+| 3 | Query | `store.Query(StreamQuery)`; indexes `After`, `Thread`, `OfKind`, `OfSession`, `FromParty`, `RepliesTo`, `AcksOf`, `ForwardsOf`; `Newest` reads from the newest file back | `orch events` | `GET /api/stream`, `GET /api/stream/<view>` | `orch watch --list` |
 | 4 | Read | `Body`, `Fields`; `Renderer.Text(e, name)` for the receiver | `orch read <id> [--for P] [--render N]` | `GET /api/events/<id>?for=P` | The `text` of each `orch watch` line |
 | 5 | Nudge | `Nudge(to, id)` | `orch nudge <party> [id]` | `POST /api/nudge` | `session.send` peer nudge, `session.receive` |
 
