@@ -8,6 +8,7 @@ public static class EventQuery
 {
     public static IReadOnlyList<Event> Query(this FileStore store, StreamQuery query)
     {
+        if (IsNewestPage(query)) return NewestPage(store.Events, query);
         var since = query.Since?.ToUnixTimeMilliseconds();
         var matches = Candidates(store.Events, query)
             .Where(e => since is null || StreamQuery.IdTime(e.Id) is not { } ms || ms >= since)
@@ -18,9 +19,21 @@ public static class EventQuery
         return matches.ToList();
     }
 
+    /// <summary>
+    /// A query for the newest envelopes up to a limit, with only filters of the envelope itself: it reads from the
+    /// newest envelope back and stops at the limit (finding ST1: a full read of the stream took 68 s on a large store).
+    /// </summary>
+    static bool IsNewestPage(StreamQuery query) =>
+        query is { Newest: true, Limit: not null, Open: false, ThreadHeads: false, After: null } && query.Thread is not { Length: > 0 };
+
+    static IReadOnlyList<Event> NewestPage(EventStream events, StreamQuery query) =>
+        events.Newest(query.Since).Where(query.Matches).Take(Math.Max(0, query.Limit!.Value)).ToList();
+
     static IEnumerable<Event> Candidates(EventStream events, StreamQuery query)
     {
         if (query.Thread is { Length: > 0 } thread) return events.Thread(thread).Where(e => query.After is null || Names.Order.Compare(e.Id, query.After) > 0);
+        if (query.Session is { Length: > 0 } session)
+            return events.OfSessionPrefix(session).Where(e => query.After is null || Names.Order.Compare(e.Id, query.After) > 0);
         if (query.After is { } after) return events.After(after);
         if (query.Kinds is { Count: > 0 and <= 4 } kinds) return kinds.SelectMany(events.OfKind).OrderBy(e => e.Id, Names.Order);
         if (query.Since is { } since) return events.Since(since);

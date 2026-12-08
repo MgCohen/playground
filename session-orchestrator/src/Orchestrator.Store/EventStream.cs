@@ -287,6 +287,38 @@ public sealed class EventStream
         }
     }
 
+    /// <summary>
+    /// The envelopes of all sessions with an id that starts with <paramref name="prefix"/>, in id order: the same
+    /// envelopes as the session filter of <see cref="StreamQuery"/>, from the index and with no scan of the stream.
+    /// </summary>
+    public IReadOnlyList<Event> OfSessionPrefix(string prefix)
+    {
+        lock (gate)
+        {
+            Refresh();
+            if (bySession.TryGetValue(prefix, out var exact) && !bySession.Keys.Any(k => k.Length > prefix.Length && k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                return exact.ToList();
+            return bySession.Where(p => p.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(p => p.Value).DistinctBy(e => e.Id).OrderBy(e => e.Id, Names.Order).ToList();
+        }
+    }
+
+    /// <summary>
+    /// The envelopes, newest first, with an id time at or after <paramref name="since"/>. When this stream has not read
+    /// the store yet and the repository has <see cref="INewestFeed{T}"/>, the read is lazy: a caller that stops after a
+    /// few envelopes opens only a few files. Else the stream reads all new envelopes and gives them from memory.
+    /// </summary>
+    public IEnumerable<Event> Newest(DateTimeOffset? since = null)
+    {
+        var sinceMs = since?.ToUnixTimeMilliseconds();
+        bool loaded;
+        lock (gate) loaded = feedPosition > 0 || events.Count > 0;
+        if (!loaded && repos.Events is INewestFeed<Doc<Event>> lazy)
+            return lazy.Newest(sinceMs).Select(doc => EventKinds.Current(doc.Value));
+        var all = sinceMs is { } ms ? After(ms.ToString(System.Globalization.CultureInfo.InvariantCulture)) : All();
+        return all.Reverse();
+    }
+
     /// <summary>The acks and the forwards of one envelope.</summary>
     public IReadOnlyList<Event> OfEnvelope(string id) => Index(byOf, id);
 
