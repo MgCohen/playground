@@ -85,20 +85,51 @@ $startupLink = Join-Path $startup 'Orchestrator (login).lnk'
 if ($NoStartup) { if (Test-Path $startupLink) { Remove-Item $startupLink } }
 else { New-Shortcut $startupLink "$trayArgs --hidden".Trim() "Orchestrator tray at login: $label" }
 
-# 5. The orch tool, from the same commit.
+# 5. The orch tool, from the same commit. A failure here does not stop step 6: the tray and the supervisor start.
+$toolError = $null
 if (-not $NoTool) {
     $pkg = Join-Path ([IO.Path]::GetTempPath()) "orch-pkg-$PID"
-    dotnet pack (Join-Path $PSScriptRoot 'src\Orchestrator.Cli') -c Release -o $pkg --nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw 'dotnet pack of orch failed. The tray and the supervisor are installed.' }
-    dotnet tool update -g Orchestrator.Cli --add-source $pkg
-    if ($LASTEXITCODE -ne 0) { throw 'dotnet tool update of orch failed. The tray and the supervisor are installed.' }
-    Remove-Item $pkg -Recurse -Force
+    try {
+        dotnet pack (Join-Path $PSScriptRoot 'src\Orchestrator.Cli') -c Release -o $pkg --nologo -v q
+        if ($LASTEXITCODE -ne 0) { throw 'dotnet pack of orch failed.' }
+        # A NuGet config of its own: --add-source fails when the user NuGet config has package source mapping.
+        $config = Join-Path $pkg 'nuget.config'
+        @"
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="orch-local" value="$pkg" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <clear />
+    <packageSource key="orch-local"><package pattern="Orchestrator.Cli" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+"@ | Set-Content -Encoding utf8 $config
+        # Each running orch.exe of the tool (the orch watch of a session) locks the tool folder. The plugin beat starts it again.
+        $toolDir = Join-Path $env:USERPROFILE '.dotnet\tools'
+        Get-CimInstance Win32_Process -Filter "Name='orch.exe'" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$toolDir\", 'OrdinalIgnoreCase') } | ForEach-Object {
+            Write-Host "Stop orch (pid $($_.ProcessId)): $($_.CommandLine)"
+            & cmd.exe /d /c "taskkill /F /PID $($_.ProcessId) >nul 2>&1"
+        }
+        dotnet tool update -g Orchestrator.Cli --configfile $config
+        if ($LASTEXITCODE -ne 0) { throw 'dotnet tool update of orch failed.' }
+    }
+    catch { $toolError = "$_ The tray and the supervisor are installed; orch did not change." }
+    finally { if (Test-Path $pkg) { Remove-Item $pkg -Recurse -Force } }
 }
 
 # 6. Start the tray. In live mode it starts the supervisor if no supervisor answers on the port.
 if (-not $NoStart) {
     if ($Mock) { Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) }
     else { Start-Process -FilePath $exe -ArgumentList $trayArgs -WorkingDirectory (Split-Path $exe) }
+}
+if ($toolError) {
+    Write-Error $toolError -ErrorAction Continue
+    exit 1
 }
 Write-Host "Installed commit $($commit.Substring(0, 8)) in $Root ($label)."
 exit 0

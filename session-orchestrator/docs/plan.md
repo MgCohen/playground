@@ -3379,3 +3379,9 @@ Finding: why the briefs of two children did not arrive.
 - Fix: `FileStore.IsStale`: a question or plan is stale when its thread has an answer or the asking session is archived. The relay does not forward a stale question and logs `not forwarded`. `Undelivered` (and so `orch watch --list` and the plugin delivery) treats a stale envelope like an acked one. An old forward that is already in the store is no longer delivered.
 - The `orch` version is 0.2.0. Main had 0.1.0, lower than the installed 0.1.1, so `dotnet tool update` refused it.
 - Tests: `StaleQuestionTests` (2).
+
+### FX2 follow-up: install tool step and a false stop latch (2026-12-09)
+
+- `install.ps1` step 5 failed with "--add-source cannot be combined with package source mapping" (the user NuGet config has source mapping), and the tray then did not start. Fix: the step writes a `nuget.config` next to the package (`<clear />`, the local folder, nuget.org, and a source mapping) and uses `--configfile`. It stops each `orch.exe` of the tool folder first (an `orch watch` locks the tool folder; the plugin beat starts it again). A failure of the tool step no longer stops the tray start; the script then exits 1. Tested: the same config installs `orch` 0.2.0 into a scratch tool path.
+- False alarm: the supervisor reported this child as not responding (fault `stop-latch`) at 02:06 UTC. The cause was not a wait for a background task: the newest `blocked` envelope of the session was a `tool-refused` envelope of the plugin (an auto-mode refusal at 00:48 UTC). Fix: `FileStore.StopLatch` skips the reasons `tool-refused` and `delivery failed`. Tests: `StopLatchTests` (2).
+

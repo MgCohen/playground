@@ -296,6 +296,23 @@ public sealed class FileStore
     public Blocked? Blocked(string id) =>
         Events.OfKind(EventKinds.Blocked).LastOrDefault(e => e.Session == id) is { } e ? new Blocked(Events.Fields(e).GetValueOrDefault("reason") as string, e.At) { Event = e.Id, By = e.From == Parties.Supervisor ? Parties.Supervisor : null } : null;
 
+    /// <summary>
+    /// The reasons of a <c>blocked</c> envelope of the plugin that are not a stop latch (FX2): a tool call that the
+    /// engine refused, and a delivery that failed (the plugin shows that fault in the chat). The session still takes
+    /// a delivery, so the supervisor must not report it as not responding.
+    /// </summary>
+    public static readonly IReadOnlySet<string> NotLatchReasons = new HashSet<string> { "tool-refused", "delivery failed" };
+
+    /// <summary>
+    /// The stop latch of a session: the newest <c>blocked</c> envelope that the session posted about a refused
+    /// delivery. Null, or a null reason: no latch. A refused tool call or a failed delivery is skipped.
+    /// </summary>
+    public Blocked? StopLatch(string id) =>
+        Events.OfKind(EventKinds.Blocked).LastOrDefault(e => e.Session == id && e.From != Parties.Supervisor
+            && !(Events.Fields(e).GetValueOrDefault("reason") is string reason && NotLatchReasons.Contains(reason))) is { } e
+            ? new Blocked(Events.Fields(e).GetValueOrDefault("reason") as string, e.At) { Event = e.Id }
+            : null;
+
     /// <summary>Posts a <c>blocked</c> envelope from the supervisor to the user when the reason changes.</summary>
     public void SaveBlocked(string id, string? reason)
     {
