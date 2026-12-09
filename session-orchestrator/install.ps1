@@ -2,28 +2,38 @@
 # Run it again after a merge to update. Do not run it on the real profile without the approval of the user.
 #
 # Usage: .\install.ps1                      Live tray on the default store root, port 7777, desktop and Startup shortcuts.
-#                                           The default store root: ORCH_STORE, else %LOCALAPPDATA%\orch\store (the same default as orch and the plugin).
+#                                           The default store root: ORCH_STORE, else %USERPROFILE%\.orch\store (the same default as orch and the plugin).
+#                                           It sets the user variable ORCH_STORE to -Store, so an older plugin or orch uses the same store.
 #        .\install.ps1 -Mock                The tray shows mock data. No supervisor.
-#        .\install.ps1 -Root <dir> -Store <dir> -Port <port> -Shortcuts <dir> -NoTool    A test install (scratchpad).
-#        -NoStartup: no Startup shortcut. -NoStart: do not start the tray at the end.
+#        .\install.ps1 -Root <dir> -Store <dir> -Port <port> -Shortcuts <dir> -NoTool -NoEnv    A test install (scratchpad).
+#        -NoStartup: no Startup shortcut. -NoStart: do not start the tray at the end. -NoEnv: do not set the user variable ORCH_STORE.
 param(
     [string] $Root = (Join-Path $env:USERPROFILE 'Apps\Orchestrator'),
-    [string] $Store = $(if ($env:ORCH_STORE) { $env:ORCH_STORE } else { Join-Path $env:LOCALAPPDATA 'orch\store' }),
+    [string] $Store = $(if ($env:ORCH_STORE) { $env:ORCH_STORE } else { Join-Path $env:USERPROFILE '.orch\store' }),
     [int] $Port = 7777,
     [string] $Shortcuts,
     [switch] $Mock,
     [switch] $NoStartup,
     [switch] $NoTool,
-    [switch] $NoStart
+    [switch] $NoStart,
+    [switch] $NoEnv
 )
 $ErrorActionPreference = 'Stop'
 # The Umpire packages come from GitHub Packages (nuget.config): the restore reads the token from GITHUB_TOKEN.
 if (-not $env:GITHUB_TOKEN) { $env:GITHUB_TOKEN = (gh auth token) }
 $Root = [IO.Path]::GetFullPath($Root)
 $Store = [IO.Path]::GetFullPath($Store)
-$oldStore = Join-Path $PSScriptRoot 'store'
-if (-not $Mock -and -not (Test-Path $Store) -and (Test-Path (Join-Path $oldStore 'version.json'))) {
-    Write-Warning "The store $Store does not exist, but the old store $oldStore does. Stop the supervisor and the tray, then run: orch store migrate"
+foreach ($oldStore in @((Join-Path $env:LOCALAPPDATA 'orch\store'), (Join-Path $PSScriptRoot 'store'))) {
+    if (-not $Mock -and -not (Test-Path $Store) -and (Test-Path (Join-Path $oldStore 'version.json'))) {
+        Write-Warning "The store $Store does not exist, but the old store $oldStore does. Stop the supervisor and the tray, then run: orch store migrate --from `"$oldStore`" --to `"$Store`""
+        break
+    }
+}
+# One store for all processes (FX2): the user variable ORCH_STORE names it for each new process, also an older plugin.
+if (-not $Mock -and -not $NoEnv) {
+    [Environment]::SetEnvironmentVariable('ORCH_STORE', $Store, 'User')
+    $env:ORCH_STORE = $Store
+    Write-Host "User variable ORCH_STORE = $Store. Restart the desktop app, so that its sessions get it."
 }
 $staging = "$Root.new"
 $commit = (git -C $PSScriptRoot rev-parse HEAD).Trim()

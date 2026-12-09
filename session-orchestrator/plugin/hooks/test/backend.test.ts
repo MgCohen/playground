@@ -104,14 +104,15 @@ test('a template reads from the store templates root first, else from the core t
   assert.equal((await readTemplate($, 'note', 'meta')).from, 'core')
 })
 
-test('storeRoot: ORCH_STORE, else %LOCALAPPDATA%/orch/store, the same default as C# and install.ps1', async () => {
+test('storeRoot: ORCH_STORE, else %USERPROFILE%/.orch/store, the same default as C# and install.ps1', async () => {
   reset()
   const env = (vars: Record<string, string>) => ({ env: { get: async (k: string) => vars[k] } })
+  const profile = String.raw`C:\Users\u`
   const local = String.raw`C:\Users\u\AppData\Local`
-  assert.equal(await storeRoot(env({ ORCH_STORE: 'C:/test/store', LOCALAPPDATA: local })), 'C:/test/store')
-  assert.equal(await storeRoot(env({ LOCALAPPDATA: local })), 'C:/Users/u/AppData/Local/orch/store')
-  assert.equal(await storeRoot(env({ ORCH_STORE: '', LOCALAPPDATA: local })), 'C:/Users/u/AppData/Local/orch/store', 'an empty ORCH_STORE is not set, as in C#')
-  assert.equal(await storeRoot(env({ HOME: '/home/u' })), '/home/u/.local/share/orch/store')
+  assert.equal(await storeRoot(env({ ORCH_STORE: 'C:/test/store', USERPROFILE: profile })), 'C:/test/store')
+  assert.equal(await storeRoot(env({ USERPROFILE: profile, LOCALAPPDATA: local })), 'C:/Users/u/.orch/store', 'not in AppData (FX2)')
+  assert.equal(await storeRoot(env({ ORCH_STORE: '', USERPROFILE: profile })), 'C:/Users/u/.orch/store', 'an empty ORCH_STORE is not set, as in C#')
+  assert.equal(await storeRoot(env({ HOME: '/home/u' })), '/home/u/.orch/store')
 })
 
 test('a mode and a workflow read from the same two roots, with the marker file of their catalog', async () => {

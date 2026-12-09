@@ -19,12 +19,34 @@ public static class SupervisorHost
         Environment.GetEnvironmentVariable("ORCH_APP") is { Length: > 0 } app ? Path.GetFullPath(app)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Apps", "Orchestrator");
 
-    /// <summary>The folder of the records and the logs, out of the store and the install root.</summary>
+    /// <summary>
+    /// The folder of the records and the logs, out of the store and the install root: <c>%USERPROFILE%\.orch\supervisor</c>.
+    /// Not in AppData (FX2): the desktop app redirects the AppData writes of its processes, so a record of the tray
+    /// was not visible to <c>orch</c> in a session.
+    /// </summary>
     public static string DataRoot() =>
         Environment.GetEnvironmentVariable("ORCH_DATA") is { Length: > 0 } data ? Path.GetFullPath(data)
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Orchestrator");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".orch", "supervisor");
 
     public static string RecordPath(int port) => Path.Combine(DataRoot(), $"supervisor-{port}.json");
+
+    /// <summary>The ids of the sessions that the supervisor on the port lists (<c>/api/sessions</c>). Null: no answer.</summary>
+    public static IReadOnlyList<string>? SessionIds(int port, TimeSpan? timeout = null)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = timeout ?? TimeSpan.FromSeconds(10) };
+            var response = http.GetAsync($"http://127.0.0.1:{port}/api/sessions").GetAwaiter().GetResult();
+            if (!response.IsSuccessStatusCode) return null;
+            using var json = System.Text.Json.JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            return json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array ? []
+                : [.. json.RootElement.EnumerateArray().Select(e => e.TryGetProperty("id", out var id) ? id.GetString() : null).OfType<string>()];
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     public static bool Answers(int port, TimeSpan? timeout = null)
     {

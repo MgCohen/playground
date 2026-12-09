@@ -59,10 +59,13 @@ namespace Orchestrator.Cli
               orch template remove <kind>               move a store template to <store>/templates/.removed
               orch doctor
               orch home                                  the home folder (templates, config): ORCH_HOME, the checkout, or the copy next to the tool
-              orch store [root]                          the store root: ORCH_STORE, else %LOCALAPPDATA%\orch\store
+              orch store [root]                          the store root: ORCH_STORE, else %USERPROFILE%\.orch\store
             HTTP mode: with ORCH_URL (or with no store folder and no ORCH_STORE), each store command calls the store API of the supervisor. ORCH_TOKEN is the token
-              orch store migrate [--from DIR] [--to DIR] [--dry-run] [--force]   copy the old store (<home>/store) to the store root and check the copy. Deletes nothing
+              orch store migrate [--from DIR] [--to DIR] [--dry-run] [--force]   copy the old store (%LOCALAPPDATA%\orch\store, else <home>/store) to the store root and check the copy. Deletes nothing
               orch store upgrade [--dry-run] [--force]   upgrade a store of version 2 to version 3: the session registry (session.json). Keeps meta.json and control.json
+              orch store archive [--days 7] [--dry-run]  move old day folders, old mirror files and archived sessions into <store>-archive\<month>.zip
+              orch store size                           the store alarm: more than 250,000 files or 15,000 events in one day gives exit 1
+              orch supervisor live [--port P]           exit 0 only when the supervisor answers and ticks on this store (supervisor/heartbeat.txt)
               orch supervisor start|stop|status [--port P] (the supervisor of ORCH_STORE: a published copy in ORCH_APP, else dotnet run of the source)
               orch process (the id and start time of the process that runs orch: the plugin puts them in lease.json)
             A <session> can be the first characters of its id.

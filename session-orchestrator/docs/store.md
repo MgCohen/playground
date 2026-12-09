@@ -7,15 +7,22 @@ All communication goes through one event stream in the store. A sender posts a b
 | Order | Store root |
 |---|---|
 | 1 | `ORCH_STORE`, when it is set and not empty |
-| 2 | The default store root: `%LOCALAPPDATA%\orch\store` (on Windows). With no `LOCALAPPDATA`: `$HOME/.local/share/orch/store` |
+| 2 | The default store root: `%USERPROFILE%\.orch\store` (FX2). With no `USERPROFILE`: `$HOME/.orch/store` |
 
-Each part uses this one rule: `Home.StoreRoot` (C#: `orch`, the supervisor, the tray), `storeRoot` in `plugin/hooks/backend.ts`, and the default of `install.ps1 -Store`. `StoreBackends.Create` takes the root that `Home.StoreRoot` gives. The test `StoreMoveTests` checks each place.
+Each part uses this one rule: `Home.StoreRoot` (C#: `orch`, the supervisor, the tray), `storeRoot` in `plugin/hooks/backend.ts`, and the default of `install.ps1 -Store`. `StoreBackends.Create` takes the root that `Home.StoreRoot` gives. The test `StoreMoveTests` checks each place. `install.ps1` also sets the user variable `ORCH_STORE` to `-Store` (not with `-NoEnv`), so an older plugin or `orch` uses the same store after a restart of the desktop app.
 
-The default store root is out of the checkout, so a `git clean -fdx` cannot delete it (H1). The old default was `<home>/store` in the checkout. `orch store root` prints the store root. `tray.ps1 -LiveDefault` and `Orchestrator.Tray.exe --live` with no folder show the default store root.
+The default store root is out of the checkout, so a `git clean -fdx` cannot delete it (H1). `orch store root` prints the store root. `tray.ps1 -LiveDefault` and `Orchestrator.Tray.exe --live` with no folder show the default store root.
+
+The default store root is out of AppData (FX2). The packaged desktop app redirects each write of its processes to `%LOCALAPPDATA%` into `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Local`. A session in the app then wrote to that private copy, and a tray or supervisor outside the app used the real, empty `%LOCALAPPDATA%\orch\store`. The records and logs of the supervisor (`SupervisorHost.DataRoot`) moved for the same reason: `%USERPROFILE%\.orch\supervisor`.
+
+| Old default | Until |
+|---|---|
+| `<home>/store` in the checkout | H4 |
+| `%LOCALAPPDATA%\orch\store` (in the app: the `LocalCache` copy) | FX2 |
 
 ### Migration of the old store
 
-`orch store migrate [--from DIR] [--to DIR] [--dry-run] [--force]` copies the old store to the store root. The default source is `<home>/store`. The default target is the store root.
+`orch store migrate [--from DIR] [--to DIR] [--dry-run] [--force]` copies the old store to the store root. The default source is the first old default that holds a store: `%LOCALAPPDATA%\orch\store`, then `<home>/store`. Outside the desktop app, give the `LocalCache` copy with `--from`. The default target is the store root.
 
 1. The command refuses the copy in these cases: the source has no `version.json`; the target has data (a file other than `version.json` and `policy.json`); `<target>.migrating` exists; a session of the source has a heartbeat in the last 30 s (`--force` skips only this check).
 2. It copies each file to `<target>.migrating`. It skips `*.tmp` files of writes in progress.
@@ -40,15 +47,39 @@ The default store root is out of the checkout, so a `git clean -fdx` cannot dele
   runs/<id>.json                     the run state of one workflow run (Workflow runs, below)
   runs/<id>.json.lock                the lock of the version check and the write of the run
   supervisor/log.txt                 one line for each turn, relay, default, nudge and blocked delivery
+  supervisor/heartbeat.txt           "<ISO time> <pid>": the supervisor writes it after each tick (FX2)
   templates/<kind>/                  an added template, or a replacement of a core template (Types, below)
   templates/modes/<name>/            an added mode, or a replacement of a core mode (Template system, below)
   templates/workflows/<name>/        an added workflow, or a replacement of a core workflow
   templates/[<catalog>/].removed/<name>-<time>-<n>/  the files of a removed or replaced store definition
 ```
 
+Next to the store root, `<store root>-archive/<yyyy-MM>.zip` holds the files that `orch store archive` moved (section "Store archive", below).
+
 A `<party>` in a file name has `-` in place of `:`, because Windows refuses `:` in a file name: `session:<id>` becomes `session-<id>`.
 
 There is no other communication file. The inbox, the answers, the reviews, the reports and the open decisions are queries of the stream. A reactor can keep a cache if it can make the cache again from the stream (for example `docs-checks/`).
+
+## Store archive and alarm (FX2)
+
+The store grows by about 33,000 files a day. Each `orch` process reads all envelopes once, so a large store makes each command slow.
+
+`orch store archive [--days 7] [--dry-run]` moves old files into `<store root>-archive/<yyyy-MM>.zip`. The path in the zip is the path in the store.
+
+| Moved | Month of the zip |
+|---|---|
+| `events/<day>/` and `bodies/<day>/` older than the cut | The day |
+| `sessions/<id>/mirror/<ms>-<uuid>.json` older than the cut | The time in the name |
+| All files of a session with `lifecycle.phase` archived before the cut | `lifecycle.at` |
+
+1. These envelopes and their bodies stay: the envelopes of an open question thread, and the last `report` and `update` of each session that is not archived.
+2. For each month, the command writes `<month>.zip.new` with the old entries and the new files, reads it again, and compares each file. Then it replaces `<month>.zip` and deletes the moved files. It deletes no file that the zip does not have with the same bytes.
+3. A stop at any point is safe. The next run deletes a partial `.zip.new`. It deletes a store file that the zip already has with the same bytes. A file with the same name and other bytes stays in the store, and the command lists it.
+4. `orch read <id>` of a moved envelope prints the zip and the envelope text. A session command on an archived session says which zip has it.
+
+The store alarm: `orch store size`, `orch doctor` (check "store size") and the start of the supervisor (a `store alarm:` line in `supervisor/log.txt`) warn when the store has more than 250,000 files, or one day has more than 15,000 envelopes.
+
+The supervisor live check: `orch supervisor live [--port P]` gives exit 0 only when a supervisor answers on the port, its `/api/sessions` lists at least one enabled session of this store (or this store has none), and `supervisor/heartbeat.txt` of this store is newer than 60 s. A supervisor of an older version writes no heartbeat: then the last line of `supervisor/log.txt` must be newer than 30 min. A supervisor that answers but writes nothing to this store runs with another store root. `orch doctor` uses the same check.
 
 ## Repositories (C#)
 

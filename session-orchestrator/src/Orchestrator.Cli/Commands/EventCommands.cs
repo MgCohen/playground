@@ -45,13 +45,25 @@ public static class EventCommands
     public static int Read(CommandContext c)
     {
         var id = c.Args.Required(1, "id");
-        var e = c.Store.Events.Find(id) ?? throw new MessageException($"no envelope {id}");
+        if (c.Store.Events.Find(id) is not { } e) return ReadArchived(c, id);
         if (c.Args.Flag("for") || c.Args.Option("render") is not null)
         {
             c.Output.WriteLine(c.Store.Renderer.Text(e, c.Args.Option("render")));
             return 0;
         }
         c.Output.WriteLine(JsonSerializer.Serialize(new { envelope = e, body = c.Store.Events.Body(e) }, StoreJson.Options));
+        return 0;
+    }
+
+    /// <summary>An envelope that <c>orch store archive</c> moved: the text from the month zip, or a clear message.</summary>
+    static int ReadArchived(CommandContext c, string id)
+    {
+        if (!long.TryParse(id.Split('-')[0], out var ms)) throw new MessageException($"no envelope {id}");
+        var day = Store.Local.LocalEventRepository.Day(ms);
+        if (Store.Local.StoreArchive.Find(c.Store.Root, $"{Core.Contract.StoreFiles.Events}/{day}/{id}.json") is not { } found)
+            throw new MessageException($"no envelope {id}: the store and the archive {Store.Local.StoreArchive.FolderOf(c.Store.Root)} do not have it");
+        c.Output.WriteLine($"Envelope {id} is archived in {found.Zip} (orch store archive). Its text:");
+        c.Output.WriteLine(found.Text);
         return 0;
     }
 

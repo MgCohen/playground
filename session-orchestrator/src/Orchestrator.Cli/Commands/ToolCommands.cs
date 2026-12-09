@@ -148,7 +148,7 @@ public static class ToolCommands
         Check("home", () => (Directory.Exists(Home.Templates()), Home.Root()));
         Check("install", () => Home.Repo() is { } repo ? Install.Check(new Shell(repo), Install.Commit) : (true, "no source checkout: the templates come with the tool"));
         Check("app", () => Home.Repo() is { } repo ? Install.CheckApp(new Shell(repo), SupervisorHost.AppRoot()) : (true, "no source checkout"));
-        Check("store", () => (c.Store.Repositories.Exists(), c.Store.Repositories.Exists() || !StoreMigration.IsStore(Home.OldStoreRoot()) ? c.Store.Root : $"{c.Store.Root} does not exist. The old store {Home.OldStoreRoot()} exists: run orch store migrate"));
+        Check("store", () => (c.Store.Repositories.Exists(), c.Store.Repositories.Exists() || StoreCommands.OldStore() is not { } old ? c.Store.Root : $"{c.Store.Root} does not exist. The old store {old} exists: run orch store migrate --from \"{old}\""));
         Check("policy", () =>
         {
             var policy = Home.LoadPolicy(c.Store.Repositories);
@@ -168,15 +168,58 @@ public static class ToolCommands
         foreach (var check in engine.Skip(1)) Check(check.Name, check.Test);
         Check("supervisor", () =>
         {
-            var port = Environment.GetEnvironmentVariable("ORCH_PORT") ?? "7777";
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
-            var response = http.GetAsync($"http://127.0.0.1:{port}/api/sessions").GetAwaiter().GetResult();
-            return (response.IsSuccessStatusCode, $"http://127.0.0.1:{port}");
+            var port = int.TryParse(Environment.GetEnvironmentVariable("ORCH_PORT"), out var p) ? p : 7777;
+            var (live, lines) = LiveCheck(c.Store.Root, port, DateTimeOffset.UtcNow, SupervisorHost.SessionIds(port), c.Store.Sessions());
+            return (live, $"http://127.0.0.1:{port}: {lines[^1]}");
         });
+        Check("store size", () => StoreArchive.IsLocal(c.Store.Root) && StoreHealth.Measure(c.Store.Root) is var size
+            ? (size.Warnings().Count == 0, size.Warnings().Count == 0 ? size.Line : string.Join(" ", size.Warnings()))
+            : (true, "not a store folder"));
         return failures == 0 ? 0 : 1;
     }
 
     /// <summary>Starts, stops or shows the supervisor of the store. The process runs on its own, out of the session that starts it.</summary>
+    /// <summary>The longest age of the supervisor heartbeat of a live supervisor. The tick runs each 5 s.</summary>
+    public static readonly TimeSpan BeatAge = TimeSpan.FromSeconds(60);
+
+    /// <summary>The longest age of the last log line, for a supervisor of an old version with no heartbeat file.</summary>
+    public static readonly TimeSpan LogAge = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// orch supervisor live (FX2): exit 0 only when a supervisor answers on the port, lists the sessions of this
+    /// store, and ticks on this store. A supervisor that answers with other sessions runs with another store root.
+    /// </summary>
+    static int Live(CommandContext c, int port)
+    {
+        var (live, lines) = LiveCheck(c.Store.Root, port, DateTimeOffset.UtcNow, SupervisorHost.SessionIds(port), c.Store.Sessions());
+        foreach (var line in lines) c.Output.WriteLine(line);
+        return live ? 0 : 1;
+    }
+
+    /// <summary>
+    /// The live check. <paramref name="apiSessions"/>: the sessions that the supervisor lists, null when it does not
+    /// answer. <paramref name="storeSessions"/>: the enabled sessions of this store. The two stores are the same when
+    /// this store has no session, or when the supervisor lists at least one session of this store.
+    /// </summary>
+    public static (bool Live, IReadOnlyList<string> Lines) LiveCheck(string root, int port, DateTimeOffset now, IReadOnlyCollection<string>? apiSessions, IReadOnlyCollection<string> storeSessions)
+    {
+        var answers = apiSessions is not null;
+        var lines = new List<string> { $"port {port}: {(answers ? $"answers, {apiSessions!.Count} session(s)" : "no answer")}; this store: {storeSessions.Count} session(s)" };
+        var beat = StoreArchive.IsLocal(root) ? StoreHealth.LastBeat(root) : null;
+        var log = StoreArchive.IsLocal(root) ? StoreHealth.LastLogLine(root) : null;
+        string Age(DateTimeOffset at) => $"{(now - at).TotalSeconds:N0} s ago";
+        lines.Add(beat is { } b ? $"heartbeat: {b.At:O} ({Age(b.At)}), pid {b.Pid?.ToString() ?? "unknown"}" : "heartbeat: none (a supervisor before FX2 writes none)");
+        lines.Add(log is { } l ? $"last log line: {l.At:O} ({Age(l.At)}): {l.Line}" : "last log line: none");
+        var sameStore = answers && (storeSessions.Count == 0 || apiSessions!.Intersect(storeSessions).Any());
+        var ticks = beat is { } beatAt ? now - beatAt.At <= BeatAge : log is { } logAt && now - logAt.At <= LogAge;
+        var live = sameStore && ticks;
+        if (live) lines.Add($"live: the supervisor ticks on {root}");
+        else if (!answers) lines.Add($"NOT LIVE: no supervisor answers on port {port}. Start it: orch supervisor start.");
+        else if (!sameStore) lines.Add($"NOT LIVE: the supervisor on port {port} lists none of the {storeSessions.Count} session(s) of {root}. It runs with another store root. Stop it and start it with this store (ORCH_STORE).");
+        else lines.Add($"NOT LIVE: the supervisor on port {port} writes no heartbeat or log line to {root}. Its tick stopped, or it runs with another store root.");
+        return (live, lines);
+    }
+
     public static int Supervisor(CommandContext c)
     {
         var port = int.TryParse(c.Args.Option("port") ?? Environment.GetEnvironmentVariable("ORCH_PORT"), out var p) ? p : 7777;
@@ -202,8 +245,10 @@ public static class ToolCommands
                 c.Output.WriteLine($"port {port}: {(answers ? "answers" : "no answer")}");
                 if (known is not null) c.Output.WriteLine($"pid {known.Pid}, store {known.Store}, started {known.Started}, log {known.Log}, command {known.Command}");
                 return answers ? 0 : 1;
+            case "live":
+                return Live(c, port);
             default:
-                throw new UsageException("orch supervisor start|stop|status [--port P]");
+                throw new UsageException("orch supervisor start|stop|status|live [--port P]");
         }
     }
 

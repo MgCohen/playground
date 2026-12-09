@@ -65,14 +65,23 @@ public static class Home
     }
 
     /// <summary>
-    /// The default store root (H1): <c>%LOCALAPPDATA%\orch\store</c>. It is out of the checkout, so a <c>git clean -fdx</c>
-    /// cannot delete it. The plugin (<c>backend.ts</c> <c>storeRoot</c>) and <c>install.ps1 -Store</c> use the same default.
+    /// The default store root (FX2): <c>%USERPROFILE%\.orch\store</c> (<c>$HOME/.orch/store</c>). It is out of the checkout,
+    /// so a <c>git clean -fdx</c> cannot delete it. It is out of AppData: the packaged desktop app redirects the writes of
+    /// its processes to AppData into a private copy, so the sessions in the app and the tray outside it saw two stores.
+    /// The plugin (<c>backend.ts</c> <c>storeRoot</c>) and <c>install.ps1 -Store</c> use the same default.
     /// </summary>
     public static string DefaultStoreRoot() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), ".orch", "store");
+
+    /// <summary>The default store root before H4: <c>&lt;home&gt;/store</c> in the checkout.</summary>
+    public static string OldStoreRoot() => Path.Combine(Root(), "store");
+
+    /// <summary>The default store root from H1 to FX2: <c>%LOCALAPPDATA%\orch\store</c>.</summary>
+    public static string AppDataStoreRoot() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "orch", "store");
 
-    /// <summary>The default store root before H4: <c>&lt;home&gt;/store</c> in the checkout. Only <c>orch store migrate</c> uses it.</summary>
-    public static string OldStoreRoot() => Path.Combine(Root(), "store");
+    /// <summary>The old default store roots, newest first: the sources of <c>orch store migrate</c>.</summary>
+    public static IReadOnlyList<string> OldStoreRoots() => [AppDataStoreRoot(), OldStoreRoot()];
 
     public static string Config(string name) => Path.Combine(Root(), "config", name);
 
