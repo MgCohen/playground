@@ -55,7 +55,7 @@ public sealed class StateReader(FileStore store, IProvider? provider = null)
         bool InputAfter(DateTimeOffset? at) => at is { } t && store.Events.OfSession(id, t > floor ? t : floor).Any(e => e.To == self && store.IsDeliverable(e) && Times.Parse(e.At) > t);
         var undelivered = store.Undelivered(id);
         var openDecisions = store.OpenDecisions(id).Count;
-        var blocked = store.Blocked(id);
+        var latch = store.StopLatch(id);
         var appId = meta.Engine.AppId;
         // C3-F6: the app path (archive, Remote Control) is only for a session that is in the app: imported by the
         // supervisor, or enabled from an app session. An app record of a session with no import does not count.
@@ -75,7 +75,7 @@ public sealed class StateReader(FileStore store, IProvider? provider = null)
             BeatAge = beatAge,
             ProcessAlive = lease.Holder == Holders.Live && lease.Pid is { } pid ? Processes.IsAlive(pid, lease.Started) : null,
             FailedTurns = failedTurns,
-            StopLatch = blocked is { Reason: { } reason, By: null } ? reason : null,
+            StopLatch = latch?.Reason,
             // O1-3: the input of a live holder counts from the take of its lease. An envelope that waited while another
             // writer held the lease does not count as one that the live process left.
             InputAge = undelivered.Count > 0 && Times.Parse(undelivered[0].At) is { } first
