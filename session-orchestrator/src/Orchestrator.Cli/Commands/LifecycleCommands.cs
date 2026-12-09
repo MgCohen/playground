@@ -28,9 +28,14 @@ public static class LifecycleCommands
         var tree = c.Args.Flag("tree");
         foreach (var blocked in (tree ? lifecycle.TreeOf(id) : [id]).Where(s => !c.Args.Flag("force") && lifecycle.ArchiveBlockers(s).Count > 0))
             throw new MessageException($"session {blocked} is not archived: {string.Join("; ", lifecycle.ArchiveBlockers(blocked))}. Use --force to archive it anyway.");
+        // FX4: the archive names the session that runs it, so its parent gets no notice of its own act.
+        var by = SessionCommands.CallerId(c) is { } caller ? Parties.Session(caller) : Parties.User;
         if (!c.Args.Flag("store-only"))
+        {
+            lifecycle.StartArchive(tree ? lifecycle.TreeOf(id) : [id], by);
             foreach (var line in lifecycle.ArchiveInApp(tree ? lifecycle.TreeOf(id) : [id], TimeSpan.FromSeconds(double.TryParse(c.Args.Option("wait"), out var seconds) ? seconds : 120))) c.Output.WriteLine(line);
-        var lines = tree ? lifecycle.ArchiveTree(id, Parties.User, c.Args.Flag("force")) : lifecycle.Archive(id, Parties.User, c.Args.Flag("force"));
+        }
+        var lines = tree ? lifecycle.ArchiveTree(id, by, c.Args.Flag("force")) : lifecycle.Archive(id, by, c.Args.Flag("force"));
         foreach (var line in lines) c.Output.WriteLine(line);
         return 0;
     }

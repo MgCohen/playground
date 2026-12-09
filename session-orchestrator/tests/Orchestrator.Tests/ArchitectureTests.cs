@@ -44,6 +44,7 @@ public sealed class ArchitectureTests
         ("src/Orchestrator.Store/AppStart.cs", [], "the start file of a child that the app starts: a temp file outside the store, before the store entry exists (R-F8)"),
         ("src/Orchestrator.Cli/Commands/ToolCommands.cs", ["File.ReadAllText(check)", "File.ReadAllText(render)", "Home.Solution", "Directory.Exists(Home.Templates())", "example.json"], "the files of the user and the templates"),
         ("src/Orchestrator.Cli/Git/StackOps.cs", ["bodyFile"], "the temp file of a PR body for gh"),
+        ("src/Orchestrator.Store/PullRequests.cs", ["Directory.Exists(cwd)"], "the worktree of a session for gh pr list"),
     ];
 
     static string Repo() => Orchestrator.Store.Home.Root();

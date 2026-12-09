@@ -1,3 +1,5 @@
+using Orchestrator.Store;
+
 namespace Orchestrator.Supervisor;
 
 public interface ITurnRunner
@@ -54,6 +56,9 @@ public sealed record SupervisorOptions(int MaxRuns, int MaxFailures, int MaxChec
 
     /// <summary>The wait before the fallback agent runs again for the same session.</summary>
     public TimeSpan FallbackWait { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>The open PRs of a session branch on the git host, for the archive reminder (FX4).</summary>
+    public IPullRequests PullRequests { get; init; } = new GhPullRequests();
 
     /// <summary>False: <see cref="Supervisor.Tick"/> does nothing. A view process on the store of a running supervisor (the tray in live mode) uses only the actions.</summary>
     public bool Ticks { get; init; } = true;

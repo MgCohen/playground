@@ -52,6 +52,9 @@ public sealed class StateReader(FileStore store, IProvider? provider = null)
         // The index by session gives only the envelopes of this session (finding B2-9).
         var lastOwn = store.Events.OfSession(id, now - hung).Where(Own).Select(e => Times.Parse(e.At)).Max()
             ?? store.Events.OfSession(id, floor).Where(Own).Select(e => Times.Parse(e.At)).Max();
+        // FX4 case 5: a hung turn counts from the start of the turn. The quiet time of an idle session before the turn
+        // (a turn that ended normally, a wait for the parent or for a background task) does not count.
+        if (status?.State == "running") lastOwn = Latest(lastOwn, Times.Parse(status.At));
         bool InputAfter(DateTimeOffset? at) => at is { } t && store.Events.OfSession(id, t > floor ? t : floor).Any(e => e.To == self && store.IsDeliverable(e) && Times.Parse(e.At) > t);
         var undelivered = store.Undelivered(id);
         var openDecisions = store.OpenDecisions(id).Count;

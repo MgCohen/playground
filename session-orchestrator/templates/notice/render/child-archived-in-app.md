@@ -1,1 +1,1 @@
-The user archived child "{{title}}" ({{child}}) in the app sidebar. Archive the store side too: orch archive {{child}} --store-only. If the child has open work, tell the user first.
+The app shows child "{{title}}" ({{child}}) as archived, but the store does not, and no orch archive runs. Archive the store side too: orch archive {{child}} --store-only. If the child has open work, tell the user first.

@@ -65,16 +65,18 @@ public sealed partial class Supervisor
         {
             if (r.Taken?.Name == "process-gone") ReleaseLease(id, "the process of the live lease is gone");
             if (to == States.NotResponding) NotifyParent(id, "child-not-responding", ("fault", r.File.Fault ?? "unknown"), ("text", FaultText(r.File.Fault, s)));
-            if (r.From == States.NotResponding) NotifyParent(id, "child-responding");
+            // FX4 case 3: "responds again" asks the parent to remove the child from "Waits for you". Only a child with an
+            // open question is there.
+            if (r.From == States.NotResponding && s.OpenDecisions > 0) NotifyParent(id, "child-responding");
             if (to == States.Stopped) NotifyParent(id, "child-stopped");
             if (r.From == States.Stopped && to != States.Archived) NotifyParent(id, "child-resumed");
-            if (to == States.Archived) NotifyParent(id, "child-archived");
+            // FX4 case 2: the parent that archived the child itself needs no notice of its own act.
+            if (to == States.Archived && !ArchivedByParent(id)) NotifyParent(id, "child-archived");
             if (to == States.Forgotten) Forgotten(id, s.Now);
             if (r.From == States.Forgotten && to is States.Done or States.Stopped or States.Archived) store.Delete(id, StoreFiles.Forgotten);
         }
         if (r.Requested && r.Taken is { To: States.Archived } taken)
         {
-            if (taken.Name == "archive" && s.AppArchived && s.Enabled) NotifyParent(id, "child-archived-in-app");
             if (taken.Name == "auto-archive" && s.InApp && !s.AppArchived && store.IsLive(id, s.Now))
                 Notify(Parties.Session(id), null, store.Texts.Notice("archive-self", [.. options.Provider.AppTools]));
         }
@@ -91,6 +93,14 @@ public sealed partial class Supervisor
         }
         // C3-F6: the app archive texts are only for a session in the app. The snapshot also gives InApp false with no import.
         if (meta.Engine.Imported != true) return;
+        // FX4 case 1: the app shows the session archived, the store does not. `orch archive` archives the app side first,
+        // so the notice waits for the deadline and skips an archive that orch started: then the store side follows.
+        if (request.To == States.Archived && s.AppArchived)
+        {
+            if (level == 1 && s.Enabled && s.Control != Core.Contract.ControlStates.Archived && !ArchiveStarted(id, request))
+                NotifyParent(id, "child-archived-in-app");
+            return;
+        }
         if (level == 1 && HasLiveParent(meta) && meta.Engine.AppId is { } appId && s.InApp && !s.AppArchived)
         {
             NotifyParent(id, "archive-child", [("appId", appId), .. options.Provider.AppTools]);
@@ -116,14 +126,41 @@ public sealed partial class Supervisor
         }
         file = ParentArchivePath(id, file, s);
         if (file.State == States.Forgotten) Forgotten(id, now);
-        if (file.State == States.Done && file.Reminded is null && s.Enabled && s.OpenPrs == 0 && s.ReportAge is { } age && age.TotalMinutes >= s.Timers.ReminderMinutes
-            && store.Session(id).Parent is not null)
+        if (ReminderDue(id, file, s, now) is { } age)
         {
-            NotifyParent(id, "archive-reminder", ("waited", Minutes(age)));
-            file = file with { Reminded = Times.Format(now) };
+            // FX4 case 4: a PR that a session opened with gh outside orch is open work too. Check it again after the wait.
+            if (options.PullRequests.OpenCount(store.Cwd(id), store.Session(id).Work.Branch) is > 0)
+                file = file with { PrSeen = Times.Format(now) };
+            else
+            {
+                NotifyParent(id, "archive-reminder", ("waited", Minutes(age)));
+                file = file with { Reminded = Times.Format(now) };
+            }
         }
         return RemoteControlCheck(id, file, s, now);
     }
+
+    /// <summary>
+    /// The age of the report when the archive reminder is due, else null. One reminder for each report (FX4 case 4): a
+    /// done session that runs a turn and comes back to done with no new report gets no second reminder.
+    /// </summary>
+    TimeSpan? ReminderDue(string id, StateFile file, Snapshot s, DateTimeOffset now)
+    {
+        if (file.State != States.Done || !s.Enabled || s.OpenPrs > 0 || s.ReportAge is not { } age || age.TotalMinutes < s.Timers.ReminderMinutes) return null;
+        if (Times.Parse(file.Reminded) is { } reminded && reminded >= now - age) return null;
+        if (Times.Parse(file.PrSeen) is { } seen && (now - seen).TotalMinutes < s.Timers.ReminderMinutes) return null;
+        return store.Session(id).Parent is null ? null : age;
+    }
+
+    /// <summary>The newest archive of the session came from its parent session.</summary>
+    bool ArchivedByParent(string id) =>
+        store.Session(id).Parent is { } parent
+        && store.Events.OfSession(id, Now - StateReader.Window).LastOrDefault(e => e.Kind == EventKinds.SessionArchive)?.From == Parties.Session(parent);
+
+    /// <summary>An `orch archive` of the session started near the request: it archives the store side after the app side.</summary>
+    bool ArchiveStarted(string id, Request request) =>
+        Times.Parse(request.Since) is { } since
+        && store.Events.OfSession(id, since - TimeSpan.FromMinutes(10)).Any(e => e.Kind == EventKinds.SessionArchive);
 
     /// <summary>
     /// F8, path 2: a session that the app still shows but that is not live cannot archive itself. Its parent gets

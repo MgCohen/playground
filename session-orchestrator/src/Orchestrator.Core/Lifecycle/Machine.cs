@@ -214,7 +214,6 @@ public static class Machine
             Guard = transition.Name,
             Fault = transition.To == States.NotResponding ? Fault(s) : null,
             Inferred = false,
-            Reminded = transition.To == States.Done ? null : file.Reminded,
             History = transition.CountsForLoop ? Add(file, s, transition.Name) : file.History,
         };
         return new StepResult(next) { From = file.State, Changed = true, Taken = transition };

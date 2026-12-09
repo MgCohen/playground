@@ -168,8 +168,11 @@ public sealed record StateFile(string State, string Since)
 
     public string? WaitReason { get; init; }
 
-    /// <summary>The time of the archive reminder of a done session.</summary>
+    /// <summary>The time of the archive reminder of a done session. One reminder for each report (FX4).</summary>
     public string? Reminded { get; init; }
+
+    /// <summary>The time that the reminder found an open PR of the session branch on the git host (FX4).</summary>
+    public string? PrSeen { get; init; }
 
     /// <summary>The time of the notice that asked the parent to turn on the Remote Control of the session (F4).</summary>
     public string? RemoteControlAsked { get; init; }

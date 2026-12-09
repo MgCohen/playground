@@ -40,6 +40,16 @@ public sealed class Lifecycle(FileStore store, IProvider? provider = null)
         return blockers;
     }
 
+    /// <summary>
+    /// The start of an archive that does the app side first (FX4): a <c>session.archive</c> trace for each session, so the
+    /// supervisor does not tell the parent that someone archived the session in the app only.
+    /// </summary>
+    public void StartArchive(IEnumerable<string> ids, string by)
+    {
+        foreach (var id in ids)
+            store.Events.Append(EventKinds.SessionArchive, by, Parties.Session(id), Messages.Fields(("text", "archive started"), ("stage", "app")), null, id);
+    }
+
     public IReadOnlyList<string> Archive(string id, string by, bool force)
     {
         var blockers = ArchiveBlockers(id);
