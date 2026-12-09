@@ -3385,3 +3385,9 @@ Finding: why the briefs of two children did not arrive.
 - `install.ps1` step 5 failed with "--add-source cannot be combined with package source mapping" (the user NuGet config has source mapping), and the tray then did not start. Fix: the step writes a `nuget.config` next to the package (`<clear />`, the local folder, nuget.org, and a source mapping) and uses `--configfile`. It stops each `orch.exe` of the tool folder first (an `orch watch` locks the tool folder; the plugin beat starts it again). A failure of the tool step no longer stops the tray start; the script then exits 1. Tested: the same config installs `orch` 0.2.0 into a scratch tool path.
 - False alarm: the supervisor reported this child as not responding (fault `stop-latch`) at 02:06 UTC. The cause was not a wait for a background task: the newest `blocked` envelope of the session was a `tool-refused` envelope of the plugin (an auto-mode refusal at 00:48 UTC). Fix: `FileStore.StopLatch` skips the reasons `tool-refused` and `delivery failed`. Tests: `StopLatchTests` (2).
 
+
+### FX2 follow-up: the tray of install.ps1 died with the install (2026-12-09)
+
+- Problem: two times, `orch supervisor live` said NOT LIVE (port 7777 no answer) after `install.ps1` ended. A tray started by hand fixed it. `Start-Process` makes the tray a child of the install process, so a job of the caller (for example a terminal tool of the app) stopped the tray and its supervisor at the end of the script.
+- Fix: step 6 starts the tray with WMI (`Win32_Process.Create`): its parent is `WmiPrvSE`, not the script. Then the script waits up to `-LiveWaitSeconds` (30) for `orch supervisor live` (with `-NoTool`: an answer on the port and a heartbeat newer than 60 s). If the supervisor is not live, the script writes a clear line with the tray command and exits 1.
+- Tested: the script parses with no error; a WMI start of a test process gave the parent `WmiPrvSE`. Not tested: a full install on the real profile.
