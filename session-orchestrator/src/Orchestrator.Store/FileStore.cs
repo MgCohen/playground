@@ -257,11 +257,24 @@ public sealed class FileStore
         var open = new List<Event>();
         foreach (var e in subscription.Next())
         {
-            if (!Events.IsAcked(e.Id)) open.Add(e);
+            if (!Events.IsAcked(e.Id) && !IsStale(e)) open.Add(e);
             else if (open.Count == 0) done.Add(e.Id);
         }
         subscription.Done(done);
         return open;
+    }
+
+    /// <summary>
+    /// A question that needs no delivery and no relay (FX2): its thread has an answer, or the session that asked it is
+    /// archived. A supervisor that starts on a backlog (a store with no live supervisor, or a moved store) would else
+    /// forward old answered questions, and the plugin would deliver each one as a new turn.
+    /// </summary>
+    public bool IsStale(Event e)
+    {
+        if (!EventKinds.Questions.Contains(e.Kind) && e.Kind != EventKinds.Plan) return false;
+        if (e.Thread is { } thread && Events.FirstAnswer(thread) is not null) return true;
+        var asker = Parties.SessionId(e.From) ?? e.Session;
+        return asker is not null && Registry.Get(asker)?.Lifecycle.Phase == ControlStates.Archived;
     }
 
     public Pending Pending(string id)

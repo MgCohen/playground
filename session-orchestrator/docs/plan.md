@@ -3372,3 +3372,10 @@ Finding: why the briefs of two children did not arrive.
 6. The live check compares the sessions: the supervisor of the incident answered with `[]` while the store had 145 sessions. `orch supervisor live` now says "It runs with another store root" in this case.
 7. The report path works when `orch` is fast: an `mcp__orch__send` of this child reached the root in 9 s (00:51:27 to 00:51:36 UTC). The same root log has 8 `deliver failed ... 60000ms` lines before.
 8. Tests: `StoreArchiveTests` (7), `StoreMoveTests` (new default), `plugin/hooks/test/fault.test.ts` (3). Node 39 of 39 pass.
+
+### FX2 follow-up: old answered questions replayed to the root after the store move (2026-12-09)
+
+- Problem: at its first tick on the moved store (02:06:05 UTC), the new supervisor forwarded 8 old questions of the archived session `cfed9090` to the root. Each question had an answer from 2026-12-08. No supervisor ran on that store on 2026-12-08, so the relay subscription had a backlog. The plugin delivered each forward as a new root turn, and `mcp__orch__answer` said "already has an answer".
+- Fix: `FileStore.IsStale`: a question or plan is stale when its thread has an answer or the asking session is archived. The relay does not forward a stale question and logs `not forwarded`. `Undelivered` (and so `orch watch --list` and the plugin delivery) treats a stale envelope like an acked one. An old forward that is already in the store is no longer delivered.
+- The `orch` version is 0.2.0. Main had 0.1.0, lower than the installed 0.1.1, so `dotnet tool update` refused it.
+- Tests: `StaleQuestionTests` (2).

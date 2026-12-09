@@ -109,7 +109,8 @@ public sealed partial class Supervisor
         foreach (var e in subscription.Next())
         {
             var child = Parties.SessionId(e.From)!;
-            if (store.Session(child).Parent is { } parent)
+            if (store.IsStale(e)) store.Log($"{child} {e.Kind} {e.Thread ?? e.Id} not forwarded: it has an answer, or the session is archived");
+            else if (store.Session(child).Parent is { } parent)
             {
                 var to = Parties.Session(parent);
                 if (!store.Events.ForwardsOf(e.Id).Any(f => f.To == to))
