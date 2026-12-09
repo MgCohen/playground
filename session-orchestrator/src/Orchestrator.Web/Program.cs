@@ -49,6 +49,12 @@ var store = app.Services.GetRequiredService<FileStore>();
 var policy = app.Services.GetRequiredService<SupervisorOptions>().Policy;
 store.Log($"supervisor started: store {root}, port {port}, levels {string.Join(", ", policy.Levels.Select(l => l.Name))}");
 Console.WriteLine($"orch supervisor: store {root}, http://{bind}:{port}/");
+if (Orchestrator.Store.Local.StoreArchive.IsLocal(root))
+    foreach (var warning in Orchestrator.Store.Local.StoreHealth.Measure(root).Warnings())
+    {
+        store.Log($"store alarm: {warning}");
+        Console.WriteLine($"orch supervisor: store alarm: {warning}");
+    }
 app.Run();
 
 public partial class Program;

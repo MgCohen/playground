@@ -3344,3 +3344,31 @@ Findings:
 - The PENDING text of `ask_user` and the skills `orch-ask`, `orch-reply` and `orch-messages` do not ask for the prefix.
 - Tests: `plugin/hooks/test/chat-answer.test.ts` ("yes, looks good" goes to the model, then `answer_own` closes the question) and `StreamTests.A_chat_line_with_a_question_id_answers_that_question_when_more_are_open`. Node 36 of 36 pass. `dotnet test` 879 pass, 0 fail, 153 skipped (with `ORCH_HOME` and `ORCH_STORE` not set). Not tested live yet.
 - Known limit: `orch chat-answer` reads the open questions and writes the answer with no lock. If the fast path and `answer_own` run at the same time, two answers can be recorded. This is unlikely, because the model call comes seconds after the prompt hook.
+
+### FX2: store speed, store archive, store alarm, supervisor live check (2026-12-09)
+
+Measured `orch tree` on the real store (read only), 145 sessions:
+
+| CLI | Store | `orch tree` |
+|---|---|---|
+| Installed 0.1.1 (no PR #118) | 188,800 files, 55,107 envelopes | 5 min 13 s (with 4 `orch watch` processes that read the same store) |
+| Build of main (PR #118 and #119) | Same | 11.6 s |
+| FX2: parallel read of the envelope files | Same | 2.6 to 3.1 s |
+| FX2, after one `orch store archive` (35,929 files moved) | 153,553 files, about 44,000 envelopes | 2.2 to 2.8 s |
+
+- Cause of the slow commands: each `orch` process reads and parses each envelope file once. The open of a file is the cost. The reads now run in parallel (`LocalEventRepository.ReadAll`), and the feed keeps the name order.
+- The 2 s target is not reached: about 44,000 envelopes of the last 7 days stay, and each process reads all of them. The next step is a closed-day snapshot (one file for each closed day) or a shorter archive window.
+- `orch store archive [--days 7] [--dry-run]` moves old day folders, old mirror files and archived sessions into `<store>-archive/<month>.zip` (see `store.md`). The real run moved 35,929 files in 27 s and kept 14 (open questions, last reports). The store index backup (1,998 files, no envelopes, bodies or mirror files) is `%LOCALAPPDATA%\orch\store-archive\index-backup-20261209T005656Z.zip`.
+- The store alarm: `orch store size`, the doctor check "store size" and a `store alarm:` log line at the supervisor start. Limits: 250,000 files, 15,000 envelopes in one day. 2026-12-08 has 14,187 envelopes, near the limit.
+- `orch supervisor live`: exit 0 only when the supervisor answers and its heartbeat in this store is newer than 60 s. The supervisor writes `supervisor/heartbeat.txt` after each tick.
+
+Finding: why the briefs of two children did not arrive.
+
+1. The supervisor on port 7777 (started by the tray, 2026-12-09 00:32 UTC) uses another store. `/api/sessions` and `/api/events` give `[]`. Its start wrote no `supervisor started` line to our `supervisor/log.txt`, and the last line there is from 2026-12-08 15:22 UTC. `orch supervisor live` now reports this case.
+2. Cause: the file virtualization of the packaged Claude desktop app. A process in the app that writes to `%LOCALAPPDATA%\orch\store` writes to `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Local\orch\store`. A process outside the app (the tray from the Startup or desktop shortcut) sees the real `%LOCALAPPDATA%\orch\store`. The sessions and the supervisor then use two stores.
+3. The delivery of the plugin failed too: `log-live.txt` of the child has `deliver failed: ... still running after 60000ms`. The installed `orch` 0.1.1 needed minutes for each call on the large store, and the plugin stops each `orch` call after 60 s.
+4. Fix (scope change of the root): one store for all processes. The default store root is now `%USERPROFILE%\.orch\store` in C#, the plugin and `install.ps1`, out of AppData. `install.ps1` sets the user variable `ORCH_STORE`, so an older plugin uses the same store. The supervisor records and logs moved to `%USERPROFILE%\.orch\supervisor`. `orch store migrate` takes `%LOCALAPPDATA%\orch\store` as the default source.
+5. Fix: a failed delivery is visible (plugin 0.3.6, `plugin/hooks/fault.ts`). The beat retries it. After two failures in a row, the plugin writes a `blocked` envelope to the user (no `orch` call) and submits an `[orch fault]` prompt with the error and the command that reads the waiting messages. A success clears the fault.
+6. The live check compares the sessions: the supervisor of the incident answered with `[]` while the store had 145 sessions. `orch supervisor live` now says "It runs with another store root" in this case.
+7. The report path works when `orch` is fast: an `mcp__orch__send` of this child reached the root in 9 s (00:51:27 to 00:51:36 UTC). The same root log has 8 `deliver failed ... 60000ms` lines before.
+8. Tests: `StoreArchiveTests` (7), `StoreMoveTests` (new default), `plugin/hooks/test/fault.test.ts` (3). Node 39 of 39 pass.

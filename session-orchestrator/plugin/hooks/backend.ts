@@ -57,14 +57,14 @@ async function replace($: any, path: string, value: unknown, expected?: bigint):
   await $.fs.write(path, json(value))
 }
 
-// The store root: ORCH_STORE, else the default store root of H1, %LOCALAPPDATA%\orch\store. C# (Home.DefaultStoreRoot)
-// and install.ps1 -Store use the same default. With no LOCALAPPDATA (not Windows): $HOME/.local/share/orch/store, as .NET.
+// The store root: ORCH_STORE, else the default store root of FX2, %USERPROFILE%\.orch\store. C# (Home.DefaultStoreRoot)
+// and install.ps1 -Store use the same default. Not in AppData: the desktop app redirects the AppData writes of its
+// processes into a private copy, so a tray outside the app saw another store. With no USERPROFILE: $HOME/.orch/store.
 export async function storeRoot($: any): Promise<string> {
   const store = await $.env.get('ORCH_STORE')
   if (store) return store
-  const local = await $.env.get('LOCALAPPDATA')
-  if (local) return `${local.replace(/\\/g, '/')}/orch/store`
-  return `${((await $.env.get('HOME')) || S.home).replace(/\\/g, '/')}/.local/share/orch/store`
+  const home = (await $.env.get('USERPROFILE')) || (await $.env.get('HOME')) || S.home
+  return `${home.replace(/\\/g, '/')}/.orch/store`
 }
 
 export async function sessionDir($: any): Promise<string> {

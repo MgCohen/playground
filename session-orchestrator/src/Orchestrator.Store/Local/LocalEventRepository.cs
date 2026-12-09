@@ -153,11 +153,9 @@ public sealed class LocalEventRepository(string root) : IRepository<Doc<Event>, 
             var folder = Path.Combine(Folder, day);
             if (!Changed(day, folder)) continue;
             Listings++;
-            foreach (var name in Files.Names(folder))
-            {
-                if (byId.ContainsKey(Path.GetFileNameWithoutExtension(name))) continue;
-                if (Files.ReadText(Path.Combine(Folder, day, name)) is { } text && StoreJson.Read<Event>(text) is { } e) Keep(e, text);
-            }
+            var names = Files.Names(folder).Where(name => !byId.ContainsKey(Path.GetFileNameWithoutExtension(name))).ToArray();
+            foreach (var (e, text) in ReadAll(folder, names))
+                if (e is not null) Keep(e, text!);
         }
         // A day closes when two newer days exist: a late writer can still add a file to yesterday.
         foreach (var day in days.Take(Math.Max(0, days.Count - 2)))
@@ -165,7 +163,25 @@ public sealed class LocalEventRepository(string root) : IRepository<Doc<Event>, 
     }
 
     /// <summary>
-    /// True when the folder needs a listing: its write time changed, or it is newer than <see cref="Settle"/>. The
+    /// Reads and parses the files in parallel: the open of a file is the cost of a cold read of a large store.
+    /// The result has the order of the names, so the feed order stays the name order.
+    /// </summary>
+    static (Event? Envelope, string? Text)[] ReadAll(string folder, string[] names)
+    {
+        var result = new (Event?, string?)[names.Length];
+        Parallel.For(0, names.Length, new ParallelOptions { MaxDegreeOfParallelism = ReadThreads }, i =>
+        {
+            var text = Files.ReadText(Path.Combine(folder, names[i]));
+            result[i] = (text is null ? null : StoreJson.Read<Event>(text), text);
+        });
+        return result;
+    }
+
+    /// <summary>The number of parallel file reads of one day folder.</summary>
+    public static int ReadThreads { get; set; } = Math.Clamp(Environment.ProcessorCount * 2, 4, 32);
+
+    /// <summary>
+    /// True when the folder needs a listing:its write time changed, or it is newer than <see cref="Settle"/>. The
     /// write time is read before the listing: a file that arrives during the listing changes it again.
     /// </summary>
     bool Changed(string key, string folder)

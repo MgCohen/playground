@@ -168,7 +168,9 @@ public sealed class Messages(FileStore store)
     }
 
     public string RequireSession(string prefix) =>
-        store.ResolveSession(prefix) ?? throw new MessageException($"no single session matches {prefix}");
+        store.ResolveSession(prefix) ?? throw new MessageException(Local.StoreArchive.ZipOfSession(store.Root, prefix) is { } zip
+            ? $"session {prefix} is archived in {zip} (orch store archive). Its files are in the zip; the store has no entry"
+            : $"no single session matches {prefix}");
 
     public string SessionOfDecision(string decision) =>
         store.SessionOf(decision) ?? throw new MessageException($"no session has decision {decision}");

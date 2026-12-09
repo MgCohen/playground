@@ -5,6 +5,28 @@ import { S, orch } from './state.ts'
 import { controlState, log } from './backend.ts'
 import { ack, post, type Envelope } from './stream.ts'
 import { mayDeliver, turnOpen } from './lease.ts'
+import { RECOVERED_TEXT, faultPrompt, newFault, noteFailure, noteSuccess } from './fault.ts'
+
+const fault = newFault()
+
+// FX2: a failed delivery stays visible. The beat retries it (S.wanted stays set); after two failures in a row the
+// session gets one fault: a blocked envelope to the user (written by the plugin, no orch call) and a chat prompt.
+async function failed($: any, error: string): Promise<void> {
+  S.wanted = true
+  if (!noteFailure(fault, error)) return
+  await log($, `delivery fault shown after ${fault.failures} failures: ${fault.last}`)
+  await post($, 'blocked', `session:${S.id}`, 'user', { text: `delivery failed ${fault.failures} times: ${fault.last}`, reason: 'delivery failed' })
+    .catch((e: unknown) => log($, `fault post failed: ${String(e)}`))
+  await $.prompt.submit({ text: faultPrompt(fault, S.id ?? '') })
+}
+
+async function succeeded($: any): Promise<void> {
+  if (!noteSuccess(fault)) return
+  await log($, 'delivery fault cleared')
+  await post($, 'blocked', `session:${S.id}`, 'user', { text: 'delivery works again', reason: null })
+    .catch((e: unknown) => log($, `fault post failed: ${String(e)}`))
+  await $.prompt.submit({ text: RECOVERED_TEXT })
+}
 
 
 function parseLines(text: string): Envelope[] {
@@ -74,8 +96,10 @@ export async function deliver($: any): Promise<void> {
     const run = await orch($, ['watch', '--to', `session:${S.id}`, '--list'])
     if (!run.ok) {
       await log($, `list failed: ${run.text.slice(0, 200)}`)
+      await failed($, `orch watch --list exit ${run.code}: ${run.text.slice(0, 200)}`)
       return
     }
+    await succeeded($)
     const items = parseLines(run.text).filter(item => !S.handled.has(item.id))
     if (items.length === 0) {
       S.wanted = false
@@ -97,6 +121,7 @@ export async function deliver($: any): Promise<void> {
     if (delivered.length > 0) await log($, `delivered ${delivered.map(item => `${item.kind} ${item.id}`).join(', ')}`)
   } catch (error) {
     await log($, `deliver failed: ${String(error)}`)
+    await failed($, String(error)).catch((e: unknown) => log($, `fault failed: ${String(e)}`))
   } finally {
     S.busy = false
   }

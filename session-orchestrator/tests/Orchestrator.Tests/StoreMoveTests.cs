@@ -12,14 +12,16 @@ public sealed class StoreMoveTests
     static string Repo => Home.Root();
 
     [Test]
-    public void The_default_store_root_is_in_local_app_data_and_ORCH_STORE_overrides_it()
+    public void The_default_store_root_is_in_the_user_profile_out_of_app_data_and_ORCH_STORE_overrides_it()
     {
         var old = Environment.GetEnvironmentVariable("ORCH_STORE");
         try
         {
             Environment.SetEnvironmentVariable("ORCH_STORE", null);
-            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            Assert.That(Home.StoreRoot(), Is.EqualTo(Path.Combine(local, "orch", "store")));
+            var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            Assert.That(Home.StoreRoot(), Is.EqualTo(Path.Combine(profile, ".orch", "store")));
+            Assert.That(Home.StoreRoot(), Does.Not.StartWith(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)), "the desktop app redirects AppData writes (FX2)");
+            Assert.That(Home.OldStoreRoots()[0], Is.EqualTo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "orch", "store")));
             Assert.That(Home.StoreRoot(), Is.EqualTo(Home.DefaultStoreRoot()));
             Assert.That(Home.StoreRoot(), Does.Not.StartWith(Repo), "the store is out of the checkout: git clean cannot delete it");
             var test = Path.Combine(Path.GetTempPath(), "orch-test-store");
@@ -36,9 +38,11 @@ public sealed class StoreMoveTests
     public void The_plugin_install_ps1_and_the_tray_use_the_same_default()
     {
         var install = File.ReadAllText(Path.Combine(Repo, "install.ps1"));
-        Assert.That(install, Does.Contain("[string] $Store = $(if ($env:ORCH_STORE) { $env:ORCH_STORE } else { Join-Path $env:LOCALAPPDATA 'orch\\store' })"));
+        Assert.That(install, Does.Contain("[string] $Store = $(if ($env:ORCH_STORE) { $env:ORCH_STORE } else { Join-Path $env:USERPROFILE '.orch\\store' })"));
+        Assert.That(install, Does.Contain("[Environment]::SetEnvironmentVariable('ORCH_STORE', $Store, 'User')"), "an older plugin also gets the store");
         var backend = File.ReadAllText(Path.Combine(Repo, "plugin", "hooks", "backend.ts"));
-        Assert.That(backend, Does.Contain("$.env.get('ORCH_STORE')").And.Contain("$.env.get('LOCALAPPDATA')").And.Contain("/orch/store`"));
+        Assert.That(backend, Does.Contain("$.env.get('ORCH_STORE')").And.Contain("$.env.get('USERPROFILE')").And.Contain("/.orch/store`"));
+        Assert.That(backend, Does.Not.Contain("$.env.get('LOCALAPPDATA')"), "the app redirects AppData writes (FX2)");
         Assert.That(backend, Does.Not.Contain("${S.home}/store"), "the old default in the checkout is gone");
         var tray = File.ReadAllText(Path.Combine(Repo, "src", "Orchestrator.Tray", "Program.cs"));
         Assert.That(tray, Does.Contain("Home.StoreRoot()"), "the tray with --live and no folder uses the default store root");

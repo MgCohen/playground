@@ -38,7 +38,7 @@ All session types get the CLI, if the session has a shell and `orch` is on the P
 | Stack | `decision start/pr/ready`, `stack rebase/close`, `merge` | `store.md` "Stack", skill `orch-stack` |
 | Stream | `init`, `post`, `events`, `read`, `watch`, `nudge` | `store.md` "Envelope" |
 | Templates | `template [list, <kind>, check, modes, workflows, add, remove]` | `store.md` "Template system" |
-| Setup | `doctor`, `home`, `store [root, migrate, upgrade]`, `supervisor start/stop/status`, `process` | `know-how.md` "The orch tool" |
+| Setup | `doctor`, `home`, `store [root, migrate, upgrade, archive, size]`, `supervisor start/stop/status/live`, `process` | `know-how.md` "The orch tool" |
 
 Options that `orch --help` does not show: `orch new --agent`, `--created-by`, `--goal-file`, `--app-id`. The plugin and the supervisor use them.
 
