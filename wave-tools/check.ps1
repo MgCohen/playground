@@ -64,6 +64,8 @@ foreach ($p in $paths) {
         '^src/(framework|packs)/' { 'Framework.Tests', 'Composition.Tests' | ForEach-Object { Add-Project $_ 'fast' }; break }
         '^src/tooling/' { Add-Project 'Cli' 'fast'; break }
         '^src/architecture/' { 'Architecture.Tests', 'Engine.Tests' | ForEach-Object { Add-Project $_ 'fast' }; break }
+        # tests/Shared is a library (Tests.Shared.csproj), not a test project: check the projects that use it most.
+        '^tests/Shared/' { 'Cli', 'Rules.Tests', 'Engine.Tests' | ForEach-Object { Add-Project $_ 'fast' }; break }
         '^tests/(?<p>[^/]+)/' {
             $name = $Matches.p
             if (Test-Path "tests/$name/*.csproj") { if ($name -notin 'Browser.Tests', 'Release.Tests', 'Consumer.Tests') { Add-Project $name 'fast' } }
@@ -77,7 +79,7 @@ foreach ($p in $paths) {
 
 $warningsOn = -not $NoWarnings -and $projects.Count -gt 0
 $baseSha = $warningsOn ? (git merge-base HEAD $Base).Trim() : $null
-$cacheFile = $baseSha ? (Join-Path $WaveDir "warnings-base-$baseSha.json") : $null
+$cacheFile = $baseSha ? (Join-Path $WaveDir "warnings-base-v2-$baseSha.json") : $null
 function Read-BaseCache {
     if (-not (Test-Path $cacheFile)) { return @{ sha = $baseSha; built = @(); Counts = @{}; Items = @{} } }
     $c = Get-Content $cacheFile -Raw | ConvertFrom-Json -AsHashtable

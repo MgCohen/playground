@@ -12,6 +12,7 @@ Checks before a wave starts (fault I1). Prints one table row for each check. Exi
 | lock folder        | the heavy-lock folder exists and has a free slot                                 |
 | free memory        | free physical memory is more than -MinFreeGB                                     |
 | wave folder        | waves\<wave> exists                                                              |
+| wave base          | wave/<wave> is on origin; the script makes the local branch and the base worktree |
 
 Supervisor log rule: the log gets a line only when the supervisor does work. So, if the log is old, the script
 sends one API request (the supervisor logs each request) and reads the log again.
@@ -99,6 +100,19 @@ Add-Row 'free memory' (($freeGB -gt $MinFreeGB) ? 'PASS' : 'FAIL') "$freeGB GB f
 
 # 7. Wave folder.
 Add-Row 'wave folder' ((Test-Path $WaveDir) ? 'PASS' : 'FAIL') $WaveDir
+
+# 8. Wave base: the local branch wave/<wave> tracks origin, and the base worktree of fold.ps1 exists on it.
+Initialize-Wave -Wave $Wave -Tool 'wave-preflight'
+$waveBranch = "wave/$Wave"
+git -C $MainClone fetch --quiet origin $waveBranch 2>$null
+if ($LASTEXITCODE -ne 0) { Add-Row 'wave base' 'FAIL' "no branch $waveBranch on origin: push it from the trunk first" }
+else {
+    git -C $MainClone show-ref --verify --quiet "refs/heads/$waveBranch"
+    if ($LASTEXITCODE -ne 0) { git -C $MainClone branch --quiet --track $waveBranch "origin/$waveBranch" }
+    if (-not (Test-Path $BaseWorktree)) { git -C $MainClone worktree add --quiet $BaseWorktree $waveBranch 2>$null }
+    $ok = Test-Path $BaseWorktree
+    Add-Row 'wave base' ($ok ? 'PASS' : 'FAIL') "$waveBranch, worktree $BaseWorktree$($ok ? '' : ' could not be made')"
+}
 
 $rows | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
 $fails = @($rows | Where-Object Result -eq 'FAIL')

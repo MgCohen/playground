@@ -23,9 +23,11 @@ function Get-ProjectWarnings([string[]]$Logs, [string]$Root) {
             if (-not $m.Success) { continue }
             $file = $m.Groups['file'].Value -replace '\\', '/'
             if ($file.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { $file = $file.Substring($prefix.Length) }
-            $proj = [System.IO.Path]::GetFileNameWithoutExtension(($m.Groups['proj'].Value -split '::')[0].Trim())
+            # The count unit is the source file, as in part c of done-gate.ps1 (fault F1-3: a count for each project
+            # hid a new warning when another warning of the same project went away).
+            $proj = $file
             $key = "$file|$($m.Groups['code'].Value)|$($m.Groups['text'].Value)"
-            if (-not $seen.Add("$proj|$($m.Groups['pos'].Value)|$key")) { continue }
+            if (-not $seen.Add("$($m.Groups['pos'].Value)|$key")) { continue }
             $counts[$proj] = 1 + ($counts[$proj] ?? 0)
             if (-not $keys[$proj]) { $keys[$proj] = [System.Collections.Generic.List[string]]::new() }
             $keys[$proj].Add($key)
@@ -79,12 +81,13 @@ if ($SelfTest) {
     $now = Get-ProjectWarnings -Logs $prLog, (Join-Path $dir 'missing.log') -Root 'C:\p'
     $diff = @(Compare-ProjectWarnings -Now $now -Base $base)
     $diff | Format-Table Project, Base, Now, Sample -AutoSize | Out-String -Width 200 | Write-Host
-    $ok = $base.Counts['Engine'] -eq 1 -and $now.Counts['Engine'] -eq 3 -and $diff.Count -eq 2 -and
-        ($diff | Where-Object Project -eq 'Engine').Sample.Count -eq 2 -and ($diff | Where-Object Project -eq 'New').Base -eq 0 -and
-        -not ($diff | Where-Object Project -eq 'T')
-    $merged = @{ Counts = @{ Engine = 1 }; Items = @{ Engine = @('k') } }
+    $a = 'src/engine/A.cs'; $j = 'src/engine/JsonLines.cs'
+    $ok = $base.Counts[$a] -eq 1 -and $now.Counts[$a] -eq 1 -and $now.Counts[$j] -eq 2 -and $diff.Count -eq 2 -and
+        ($diff | Where-Object Project -eq $j).Sample.Count -eq 2 -and ($diff | Where-Object Project -eq 'src/New/N.cs').Base -eq 0 -and
+        -not ($diff | Where-Object Project -eq 'tests/T/T1.cs') -and -not ($diff | Where-Object Project -eq $a)
+    $merged = @{ Counts = @{ $j = 1 }; Items = @{ $j = @('k') } }
     Merge-ProjectWarnings $merged $now
-    $ok = $ok -and $merged.Counts['Engine'] -eq 3 -and $merged.Counts['T'] -eq 1
+    $ok = $ok -and $merged.Counts[$j] -eq 2 -and $merged.Counts['tests/T/T1.cs'] -eq 1
     Remove-Item -Recurse -Force $dir
     Write-Host ($ok ? 'warnings self-test: PASS' : 'warnings self-test: FAIL')
     exit ($ok ? 0 : 1)

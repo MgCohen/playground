@@ -57,7 +57,7 @@ function Stop-Watch([string]$line, [int]$code) {
 $start = Get-Date
 $ledgerLength = Get-LedgerLength
 $ledgerLines = if (Test-Path $ledger) { @(Get-Content $ledger).Count } else { 0 }
-$RootEvents = @('accept', 'approval', 'fold', 'ci', 'note', 'preview')   # lines that the root writes: no wake-up
+$RootEvents = @('accept', 'approval', 'fold', 'ci', 'note', 'preview', 'preview-built', 'preview-gate', 'retarget', 'merge-up')   # lines that the root writes: no wake-up
 $heads = Get-PrHeads
 if ($null -eq $heads) { Stop-Watch 'GH: the first gh pr list call failed' 3 }
 $ghFailures = 0
