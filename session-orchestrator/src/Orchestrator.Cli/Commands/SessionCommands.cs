@@ -99,6 +99,15 @@ public static class SessionCommands
     /// entry of the engine session id, else, in the app, the entry of the app id of the caller. The app can give a session
     /// a new engine session: then the entry records the new id in <c>engine.sessionId</c>, so a resume finds it. Exit 1: no entry.
     /// </summary>
+    /// <summary>The store id of the session that runs this command, with no output and no change. Null: not a session.</summary>
+    public static string? CallerId(CommandContext c)
+    {
+        if (Environment.GetEnvironmentVariable("ORCH_SESSION_ID") is { Length: > 0 } given && c.Store.Registry.Exists(given)) return given;
+        if (c.Provider.CallerSessionId() is not { Length: > 0 } engine) return null;
+        if (c.Store.Registry.Exists(engine)) return engine;
+        return c.Store.Registry.List(e => e.Engine.SessionId == engine).FirstOrDefault()?.Id;
+    }
+
     public static int WhoAmI(CommandContext c)
     {
         if (Environment.GetEnvironmentVariable("ORCH_SESSION_ID") is { Length: > 0 } given && c.Store.Registry.Exists(given))

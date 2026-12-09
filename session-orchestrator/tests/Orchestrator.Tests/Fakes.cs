@@ -43,6 +43,18 @@ public sealed class FakeDocs(DocsResult result) : IDocsChecker
     }
 }
 
+public sealed class FakePullRequests : IPullRequests
+{
+    public int? Open { get; set; } = 0;
+    public int Calls { get; private set; }
+
+    public int? OpenCount(string? cwd, string? branch)
+    {
+        Calls++;
+        return Open;
+    }
+}
+
 public sealed class FakeStateChecker(string? state) : IStateChecker
 {
     public List<StateCheckRequest> Requests { get; } = [];
@@ -62,6 +74,9 @@ public sealed class Rig : IDisposable
 
     public List<string> Imports { get; } = [];
 
+    /// <summary>The open PRs on the git host. The default: none, and no gh call in a test.</summary>
+    public FakePullRequests PullRequests { get; } = new();
+
     public Rig(bool ok = true, DocsResult? docs = null, bool import = false, Policy? policy = null, IStateChecker? checker = null, bool console = false)
     {
         Folder = Directory.CreateTempSubdirectory("orch-").FullName;
@@ -74,6 +89,7 @@ public sealed class Rig : IDisposable
             Import = import ? id => { Imports.Add(id); Store.Change(id, e => e with { Engine = e.Engine with { Imported = true } }); } : null,
             StateChecker = checker,
             ConsoleStart = console,
+            PullRequests = PullRequests,
         });
     }
 

@@ -3391,3 +3391,14 @@ Finding: why the briefs of two children did not arrive.
 - Problem: two times, `orch supervisor live` said NOT LIVE (port 7777 no answer) after `install.ps1` ended. A tray started by hand fixed it. `Start-Process` makes the tray a child of the install process, so a job of the caller (for example a terminal tool of the app) stopped the tray and its supervisor at the end of the script.
 - Fix: step 6 starts the tray with WMI (`Win32_Process.Create`): its parent is `WmiPrvSE`, not the script. Then the script waits up to `-LiveWaitSeconds` (30) for `orch supervisor live` (with `-NoTool`: an answer on the port and a heartbeat newer than 60 s). If the supervisor is not live, the script writes a clear line with the tray command and exits 1.
 - Tested: the script parses with no error; a WMI start of a test process gave the parent `WmiPrvSE`. Not tested: a full install on the real profile.
+
+### FX4: root notices that need no action (2026-12-09)
+
+- Problem: the root vsa-review (`c7e4ec03`) got a turn for notices that needed no action. The supervisor log shows each case.
+- Case 1, `child-archived-in-app`: `orch archive` archives the app side first (`ArchiveInApp`), so a tick saw the app archived and the store not yet archived (12:07:07, then archived at 12:07:08). Fix: `orch archive` posts `session.archive` with `stage: app` first. The notice goes only at the archive deadline, when the store side is still not archived and no `orch archive` started. The text no longer says that the user did it.
+- Case 2, `child-archived`: `orch archive` names its caller session (`SessionCommands.CallerId`), not always the user. The parent that archived the child gets no notice.
+- Case 3, `child-responding`: only for a child with an open question. "Waits for you" holds only questions.
+- Case 4, `archive-reminder`: each entry to done cleared `reminded`, and the report age was old, so each done to running to done gave a new reminder. Fix: one reminder for each report. Before it, `gh pr list --head <branch> --state open` in the worktree (the HEAD branch and `work.branch`). An open PR sets `prSeen` and the check waits `reminderMinutes`.
+- Case 5, `hung-turn`: a live turn that started after 8 h with no event was hung at once (`08bdb50e`, 11:20:03). Fix: a hung turn counts from the start of the turn (`status.json` running `at`).
+- Kept: `child-not-responding` for a real stop latch, the reports and the questions.
+- `orch` version 0.2.1. Tests: `NoticeNoiseTests` (7).

@@ -265,19 +265,19 @@ A `failure` is a failure that the supervisor saw (D, problem 4). Fields: `text`,
 
 The envelope has no `needs`: it knows nothing about cards. The inbox view decides (User inbox, below).
 
-Other kinds have no template: traces (`session.input`, `session.output`, `session.tool`, `turn.start`, `turn.end`, `turn.fail`), lifecycle names of stream B (`session.start`, `session.stop`, `session.resume`, `session.archive`, `session.import`, `session.end`, `session.state`, `state.conflict`, `meta.update`, `lease.take`, `lease.release`, `blocked`, `delivery.blocked`). `delivery.blocked` is a trace with no `needs`: to the user, and a copy to a sender session and git (`branch.*`, `pr.*`, `merge.block`).
+Other kinds have no template: traces (`session.input`, `session.output`, `session.tool`, `turn.start`, `turn.end`, `turn.fail`), lifecycle names of stream B (`session.start`, `session.stop`, `session.resume`, `session.archive` (from the party that archives; `stage: app` when `orch archive` starts with the app side), `session.import`, `session.end`, `session.state`, `state.conflict`, `meta.update`, `lease.take`, `lease.release`, `blocked`, `delivery.blocked`). `delivery.blocked` is a trace with no `needs`: to the user, and a copy to a sender session and git (`branch.*`, `pr.*`, `merge.block`).
 
 The lifecycle notices of the supervisor:
 
 | Notice kind | To | Sent on |
 |---|---|---|
-| `child-not-responding`, `child-responding` | Parent | Enter and leave not responding. Fields `fault`, `text` |
+| `child-not-responding`, `child-responding` | Parent | Enter and leave not responding. Fields `fault`, `text`. `child-responding` only for a child with an open question. A hung turn counts from the start of the turn |
 | `report-missing` | Session | Enter forgotten: the nudge, one time for each last report |
 | `child-forgotten` | Parent | Still forgotten `forgottenMinutes` after the nudge |
 | `child-stopped`, `child-resumed` | Parent | Enter and leave stopped |
 | `child-archived` | Parent | The archive committed |
-| `child-archived-in-app` | Parent | The user archived the session in the app sidebar, and the store side is not archived |
-| `archive-reminder` | Parent | Done for `reminderMinutes`, no open PR, not archived. One time |
+| `child-archived-in-app` | Parent | The app shows the session archived, the store side is not archived at the archive deadline, and no `orch archive` started (`session.archive` with `stage: app`) |
+| `archive-reminder` | Parent | Done for `reminderMinutes`, no open PR in the stack or on GitHub (`gh pr list --head` of the worktree branch), not archived. One time for each report. An open PR on GitHub sets `prSeen`; the next check is after `reminderMinutes` |
 | `open-in-app` | Session | The only input of the first turn of a new session when the supervisor imports sessions (`ORCH_IMPORT`). The turn makes the transcript, the import follows, and the brief waits for the live app session |
 | `remote-control-self` | Session | After the import into the app, unless the setting `behavior.visibility` is `private` (F4). Field `remoteControlTool`. A child also gets `appId`, `groupTool`, `groupCreateTool` and `group`: it moves itself into the sidebar group `Workers` |
 | `remote-control-child` | Parent | `remoteControlSeconds` after `remote-control-self`, and `engine.remoteControl` of the entry is not set. Fields `appId`, `remoteControlTool` |
@@ -451,7 +451,7 @@ The plugin and the supervisor share one folder for each session: `store/sessions
 | `log-<holder>.txt` | Plugin | Log lines of one holder (`live` or `supervisor`), cut to the last 100 000 characters |
 | `session.json` | `SessionRegistry` (in the supervisor and in `orch`), and `/orch-enable` (create, or a new title of its own entry, with the version of the read). A plugin never changes another field: it posts `meta.update`, and the registry writes the field | The registry entry: the section "Session registry" below. The supervisor runs no turn of a stopped or archived session (`lifecycle.phase`), and ends its running turn. The plugin delivers no envelope while the phase is not `active` |
 | `meta.json`, `control.json` | Store version 1 and 2 only | `orch store upgrade` reads them, and keeps them as a backup. No other code reads them |
-| `state.json` | Supervisor | The lifecycle state: `{ state, since, requested, inferred, guard, fault, waitReason, reminded, remoteControlAsked, history }` (below) |
+| `state.json` | Supervisor | The lifecycle state: `{ state, since, requested, inferred, guard, fault, waitReason, reminded, prSeen, remoteControlAsked, history }` (below) |
 | `state-check.json` | Supervisor | `{ state, reason, at, error }`: the last answer of the fallback agent `orch:state-checker` |
 | `forgotten.json` | Supervisor | `{ report, nudged, notified }`: one forgotten episode. `report` is `<last report id>|<last input id>` (an input from another party than the supervisor). A new report or a new input starts a new episode: one nudge, then one notice to the parent. The file is deleted when the session goes from forgotten to done, stopped or archived |
 | `docs-checks/<id>.json` | Supervisor | `{ answered, answer, source, at }`: the cache of the docs check of one decision |
