@@ -7,6 +7,7 @@
 #        .\install.ps1 -Mock                The tray shows mock data. No supervisor.
 #        .\install.ps1 -Root <dir> -Store <dir> -Port <port> -Shortcuts <dir> -NoTool -NoEnv    A test install (scratchpad).
 #        -NoStartup: no Startup shortcut. -NoStart: do not start the tray at the end. -NoEnv: do not set the user variable ORCH_STORE.
+#        The tray starts detached (WMI). Then the script waits up to -LiveWaitSeconds (30) for a live supervisor, else exit 1.
 param(
     [string] $Root = (Join-Path $env:USERPROFILE 'Apps\Orchestrator'),
     [string] $Store = $(if ($env:ORCH_STORE) { $env:ORCH_STORE } else { Join-Path $env:USERPROFILE '.orch\store' }),
@@ -16,7 +17,8 @@ param(
     [switch] $NoStartup,
     [switch] $NoTool,
     [switch] $NoStart,
-    [switch] $NoEnv
+    [switch] $NoEnv,
+    [int] $LiveWaitSeconds = 30
 )
 $ErrorActionPreference = 'Stop'
 # The Umpire packages come from GitHub Packages (nuget.config): the restore reads the token from GITHUB_TOKEN.
@@ -123,13 +125,38 @@ if (-not $NoTool) {
 }
 
 # 6. Start the tray. In live mode it starts the supervisor if no supervisor answers on the port.
+# WMI creates the process, so it is not a child of this script: a job of the caller (a terminal tool, a CI job)
+# that stops its processes at the end does not stop the tray and its supervisor.
+$liveError = $null
 if (-not $NoStart) {
-    if ($Mock) { Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) }
-    else { Start-Process -FilePath $exe -ArgumentList $trayArgs -WorkingDirectory (Split-Path $exe) }
+    $line = if ($Mock) { "`"$exe`"" } else { "`"$exe`" $trayArgs" }
+    $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $line; CurrentDirectory = (Split-Path $exe) }
+    if ($created.ReturnValue -ne 0) { $liveError = "The start of the tray failed (Win32_Process.Create returned $($created.ReturnValue)): $line" }
+    elseif (-not $Mock) {
+        # The supervisor is live when it answers on the port and writes its heartbeat to this store after a tick.
+        $env:ORCH_STORE = $Store
+        $orch = if ($NoTool) { $null } else { Get-Command orch -ErrorAction SilentlyContinue }
+        $beat = Join-Path $Store 'supervisor\heartbeat.txt'
+        $deadline = (Get-Date).AddSeconds($LiveWaitSeconds)
+        $live = $false
+        while (-not $live -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 2
+            if ($orch) { & $orch.Source supervisor live --port $Port *> $null; $live = $LASTEXITCODE -eq 0 }
+            else {
+                $fresh = (Test-Path $beat) -and ((Get-Date) - (Get-Item $beat).LastWriteTime).TotalSeconds -lt 60
+                try { $answers = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:$Port/api/sessions").StatusCode -eq 200 } catch { $answers = $false }
+                $live = $fresh -and $answers
+            }
+        }
+        if ($live) { Write-Host "The supervisor is live on port $Port with the store $Store (pid $($created.ProcessId) is the tray)." }
+        else { $liveError = "The supervisor is NOT LIVE $LiveWaitSeconds s after the tray start (port $Port, store $Store). Run: orch supervisor live --port $Port. Start the tray by hand: $line" }
+    }
 }
+if ($liveError) { Write-Error $liveError -ErrorAction Continue }
 if ($toolError) {
     Write-Error $toolError -ErrorAction Continue
     exit 1
 }
+if ($liveError) { exit 1 }
 Write-Host "Installed commit $($commit.Substring(0, 8)) in $Root ($label)."
 exit 0
