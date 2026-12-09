@@ -412,7 +412,7 @@ The watchdog does not count the time while the live session runs a turn. A sessi
 | Session deliverer | Plugin, holder `live` | Submits a turn | ack |
 | Turn runner | Supervisor | `claude -p` with the renders | `turn.*`, ack |
 | Ask wait | Plugin, `ask_user` with a wait | Returns the tool result | ack |
-| Question relay | Supervisor | Forwards each question and plan of a child to its parent at once | forward |
+| Question relay | Supervisor | Forwards each question and plan of a child to its parent at once. A stale question is not forwarded: its thread has an answer, or the asking session is archived (`FileStore.IsStale`, FX2). The delivery to a session (`FileStore.Undelivered`, `orch watch --list`) also skips a stale question or plan | forward |
 | Report relay | Supervisor (subscription `reports-<id>` for each session) | At the end of a turn, forwards the newest done or blocked report of a child to its parent. A turn is open while the supervisor turn runs, or while `status.json` says running and the lease is `live` (an old heartbeat does not end it). An older report of the same turn gets an ack `{ state: read, by: superseded }` from the supervisor (F5). An ack of the user does not stop the forward | forward, ack |
 | Lifecycle | Supervisor | One step of the state machine for each session at each tick (below) | `session.state`, `state.conflict`, `lease.release`, notices |
 | Meta writer | Supervisor (subscription `meta`) | Applies each `meta.update { session, field, value }` from a plugin: `appId` of the sender itself, `remoteControl` of the sender or of its child. Other updates are refused and logged. The registry writes the field in `engine` | `session.json` |
