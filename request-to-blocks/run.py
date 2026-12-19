@@ -1,4 +1,6 @@
-"""Run the full flow on each sample: request -> spec (stage 1) -> scope, features, compose (stage 2).
+"""Run the full flow on each sample: request -> clarify -> spec (stage 1) -> scope, features, compose (stage 2).
+
+The clarify step asks the questions that change the spec. With no user, the run uses the default answer of each question.
 
 Usage: python run.py --model sonnet --repeats 3 --out results/<name> [--only N1 P1]
 Each run writes results/<name>/<id>.<model>.<n>.json with the spec and the blocks.
@@ -26,13 +28,26 @@ def claude(model, prompt_file, schema_file, text):
     return data.get("structured_output"), data.get("total_cost_usd") or 0, err
 
 
+def answers_text(clar):
+    """The questions with their answers, and the assumptions, as plain lines."""
+    lines = [f"{q['id']} {q['question']} -> {clar['answers'][q['id']]['answer']}" for q in clar["questions"]]
+    lines += [f"Assumption: {a}" for a in clar["assumptions"]]
+    return "\n".join(lines) or "No questions."
+
+
 def run_one(model, sid, out_file):
     if out_file.exists():
         return
     request = (ROOT / "samples" / "requests" / f"{sid}.md").read_text()
-    context = (ROOT / "stage1" / "notes-app.md").read_text()
-    spec, c1, e1 = claude(model, ROOT / "stage1" / "prompt.md", ROOT / "stage1" / "spec.schema.json",
+    # The clarify step and stage 1 see the app catalog and the system catalog, so default answers use existing systems.
+    context = (ROOT / "stage1" / "notes-app.md").read_text() + "\n## System catalog\n\n" + (ROOT / "catalog" / "systems.yaml").read_text()
+    clar, c0, e0 = claude(model, ROOT / "clarify" / "prompt.md", ROOT / "clarify" / "clarify.schema.json",
                           f"CONTEXT:\n{context}\nREQUEST:\n{request}")
+    spec, c1, e1 = None, 0, None
+    if clar:
+        clar["answers"] = {q["id"]: {"answer": q["default_answer"], "by": "default"} for q in clar["questions"]}
+        spec, c1, e1 = claude(model, ROOT / "stage1" / "prompt.md", ROOT / "stage1" / "spec.schema.json",
+                              f"CONTEXT:\n{context}\nREQUEST:\n{request}\nANSWERS:\n{answers_text(clar)}")
     blocks, c2, e2 = None, 0, None
     if spec:
         text = (f"REQUEST:\n{request}\nSPEC:\n{json.dumps(spec, indent=2)}\n"
@@ -40,8 +55,8 @@ def run_one(model, sid, out_file):
                 f"PRIMITIVE CATALOG:\n{(ROOT / 'catalog' / 'primitives.yaml').read_text()}")
         blocks, c2, e2 = claude(model, ROOT / "stage2" / "prompt.md", ROOT / "stage2" / "blocks.schema.json", text)
     out_file.write_text(json.dumps({
-        "id": sid, "model": model, "cost_usd": c1 + c2,
-        "spec": spec, "blocks": blocks, "error": e1 or e2}, indent=2))
+        "id": sid, "model": model, "cost_usd": c0 + c1 + c2,
+        "clarify": clar, "spec": spec, "blocks": blocks, "error": e0 or e1 or e2}, indent=2))
 
 
 def main():

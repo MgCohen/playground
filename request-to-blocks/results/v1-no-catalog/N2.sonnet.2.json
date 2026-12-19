@@ -1,0 +1,269 @@
+{
+  "id": "N2",
+  "model": "sonnet",
+  "cost_usd": 0.060085999999999994,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How are tags set on a note: at creation only, or also edited later (add/remove tag on existing notes)?",
+        "changes": "requirement",
+        "default_answer": "Set at creation in CreateNoteRequest, and also add/remove on existing notes through a new slice."
+      },
+      {
+        "id": "Q2",
+        "question": "When filtering by tag, does a note match on one tag, or must it have all given tags?",
+        "changes": "requirement",
+        "default_answer": "Filter by one tag only."
+      },
+      {
+        "id": "Q3",
+        "question": "Are there rules for tags (max count, max length, case-insensitive, no duplicates)?",
+        "changes": "requirement",
+        "default_answer": "Trim and lowercase tags, no duplicates, max 10 tags per note, max 30 characters each."
+      }
+    ],
+    "assumptions": [
+      "Tags are plain strings stored on Note, not a separate entity.",
+      "The tag filter is an optional parameter on list-notes; with no tag, all notes of the author show.",
+      "Existing notes have no tags.",
+      "NoteCreated may carry the tags, and the log slice stays as is.",
+      "Delete-note is not changed."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Set at creation in CreateNoteRequest, and also add/remove on existing notes through a new slice.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Filter by one tag only.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Trim and lowercase tags, no duplicates, max 10 tags per note, max 30 characters each.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add tags to notes (set at creation and add/remove later through a new slice) and let list-notes filter by one tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "CreateNoteRequest",
+      "NoteCreated",
+      "ListNotes"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "CreateNoteRequest handler",
+        "text": "When a CreateNoteRequest has tags, the CreateNoteRequest handler shall store the tags on the new Note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "tag editing slice",
+        "text": "When an author adds or removes a tag on an existing note, the tag editing slice shall update the tags of that Note.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a tag filter is given, the list-notes slice shall return only the notes of the author that have that tag.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When no tag filter is given, the list-notes slice shall return all notes of the author.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall store each tag trimmed and in lowercase, without duplicates.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "Note",
+        "text": "If a note would have more than 10 tags or a tag longer than 30 characters, then the Note shall reject the change with a validation error.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall have an empty tag list for notes that exist before this change.",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "event",
+        "subject": "NoteCreated",
+        "text": "When a note is created, the NoteCreated message shall carry the tags of the note.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "edit-note-tags",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "transform",
+            "arg": "tags, trim and lowercase, remove duplicates",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "tags at most 10, each tag at most 30 characters",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note with tags (empty list if none), notes",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated with tags",
+            "lines": [
+              "R8"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "edit-note-tags",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "tags, trim and lowercase, remove duplicates",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "tags at most 10, each tag at most 30 characters",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "tag, note tags",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "tag, note tags",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, with tag if tag filter given",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, all if no tag filter",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

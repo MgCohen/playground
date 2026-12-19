@@ -13,6 +13,7 @@ import jsonschema, yaml
 ROOT = pathlib.Path(__file__).parent
 CAT = yaml.safe_load((ROOT / "catalog" / "systems.yaml").read_text())["systems"]
 SCHEMA = json.loads((ROOT / "stage2" / "blocks.schema.json").read_text())
+SCHEMA_V0 = json.loads((ROOT / "prompts" / "blocks-v0.schema.json").read_text())  # runs with no clarify step
 
 
 def providers(feature):
@@ -26,11 +27,11 @@ def rule_pick(provs):
     return min(provs, key=lambda p: CAT[p].get("preference", 99))
 
 
-def checks(spec, b):
+def checks(spec, b, schema=SCHEMA):
     """Return the list of failed checks of one output."""
     fails = []
     try:
-        jsonschema.validate(b, SCHEMA)
+        jsonschema.validate(b, schema)
     except jsonschema.ValidationError as e:
         return ["schema: " + e.message[:80]]
     scope = {s["id"] for s in b["scope"]["systems"]}
@@ -163,7 +164,7 @@ def main(folder):
                 t["errors"] += 1
                 rows.append(f"| {model} | {sid} | error | | | |")
                 continue
-            fails = checks(r["spec"], r["blocks"])
+            fails = checks(r["spec"], r["blocks"], SCHEMA if "clarify" in r else SCHEMA_V0)
             real = [f for f in fails if not f.startswith("draft")]
             t["checks_ok"] += not real
             g, (hit, tot), n_ops = gold(lab, r["blocks"])

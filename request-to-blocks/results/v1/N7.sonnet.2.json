@@ -1,0 +1,213 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.0391894,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How should the read model be kept up to date: by handling NoteCreated and NoteDeleted events?",
+        "changes": "requirement",
+        "default_answer": "Yes, update it from NoteCreated and NoteDeleted events."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the read model be stored in memory, or in a separate persistent store?",
+        "changes": "requirement",
+        "default_answer": "In memory, owned by the list-notes slice."
+      },
+      {
+        "id": "Q3",
+        "question": "Should notes that already exist be copied into the read model at start (backfill)?",
+        "changes": "requirement",
+        "default_answer": "No backfill. Only new events fill it."
+      }
+    ],
+    "assumptions": [
+      "Target is the list-notes slice only; create-note and delete-note keep their behavior.",
+      "The read model holds Id, AuthorId and Title for each note.",
+      "ListNotes keeps the same request and response shape.",
+      "The read model lives inside the list-notes slice and is not shared with other slices.",
+      "No other system (search-index, scheduler) is needed."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Yes, update it from NoteCreated and NoteDeleted events.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "In memory, owned by the list-notes slice.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "No backfill. Only new events fill it.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make the ListNotes slice read from its own in-memory read model, kept up to date by NoteCreated and NoteDeleted events, instead of the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.8,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteCreated",
+      "NoteDeleted",
+      "ListNotes read model"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes handler",
+        "text": "The ListNotes handler shall read notes from the list-notes read model and not from the NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes read model",
+        "text": "When NoteCreated is published, the list-notes read model shall add an entry with Id, AuthorId and Title.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes read model",
+        "text": "When NoteDeleted is published, the list-notes read model shall remove the entry with that Id.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "list-notes read model",
+        "text": "The list-notes read model shall be stored in memory and be owned by the list-notes slice.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes handler",
+        "text": "The ListNotes handler shall keep the same request and response shape.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "state",
+        "subject": "list-notes read model",
+        "text": "While no NoteCreated event has been handled for a note, the list-notes read model shall not contain that note.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "add-note-to-list-read-model",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "remove-note-from-list-read-model",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "list-notes read model entries of author",
+            "lines": [
+              "R1",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "add-note-to-list-read-model",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "entry (Id, AuthorId, Title), list-notes read model",
+            "lines": [
+              "R2",
+              "R4",
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "remove-note-from-list-read-model",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "entry by Id, list-notes read model",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

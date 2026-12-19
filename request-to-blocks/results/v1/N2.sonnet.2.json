@@ -1,0 +1,210 @@
+{
+  "id": "N2",
+  "model": "sonnet",
+  "cost_usd": 0.04658230000000001,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Can a note have many tags, or only one tag?",
+        "changes": "requirement",
+        "default_answer": "Many tags per note"
+      },
+      {
+        "id": "Q2",
+        "question": "Should tags be set when creating a note, or also edited later on an existing note?",
+        "changes": "change_type",
+        "default_answer": "Set on create only (optional tags in CreateNoteRequest)"
+      },
+      {
+        "id": "Q3",
+        "question": "When filtering by tag, does a note match with one tag only (single tag filter)?",
+        "changes": "requirement",
+        "default_answer": "Yes, filter by one tag at a time"
+      }
+    ],
+    "assumptions": [
+      "Tags are plain text labels stored on the Note, not a separate entity.",
+      "Tag matching ignores case and extra spaces.",
+      "Tags are optional; the list shows all notes when no tag filter is given.",
+      "Old notes have no tags.",
+      "No new system is needed (no search-index); filtering is done in list-notes through the repository."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Many tags per note",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Set on create only (optional tags in CreateNoteRequest)",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, filter by one tag at a time",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add optional tags to notes at creation and let list-notes filter by one tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "CreateNoteRequest",
+      "NoteRepository",
+      "list-notes"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When CreateNoteRequest includes tags, the create-note slice shall store them as plain text labels on the Note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When CreateNoteRequest has no tags, the create-note slice shall create the Note with an empty tag list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a tag filter is given, the list-notes slice shall return only the notes of the author that have that tag.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When no tag filter is given, the list-notes slice shall return all notes of the author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "NoteRepository",
+        "text": "The NoteRepository shall match tags without regard to case and extra spaces.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall allow many tags, and notes created before this change shall have no tags.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4",
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "tags are plain text labels, if given",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "tags: trim spaces and ignore case",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note tags: use given tags, or empty list if none",
+            "lines": [
+              "R1",
+              "R2",
+              "R6"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note with tags, notes",
+            "lines": [
+              "R1",
+              "R2",
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "transform",
+            "arg": "tag filter: trim spaces and ignore case",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, with tag filter if given (no tags on old notes)",
+            "lines": [
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

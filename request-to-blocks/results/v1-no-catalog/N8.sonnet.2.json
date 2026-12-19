@@ -1,0 +1,268 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0446466,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How do Markdown files map to notes: one file = one note (title from file name or first heading), or one file = many notes?",
+        "changes": "requirement",
+        "default_answer": "One file = one note; title from the first heading, else the file name."
+      },
+      {
+        "id": "Q2",
+        "question": "How does the import get its files: a new command slice that reads a folder path, or an upload of file contents in the request?",
+        "changes": "target",
+        "default_answer": "A new command slice, import-notes, that takes an author id and a folder path."
+      },
+      {
+        "id": "Q3",
+        "question": "If a title is invalid (empty or too long) or already exists, should the import skip that file, fail the whole import, or truncate the title?",
+        "changes": "requirement",
+        "default_answer": "Skip that file and report it in the result; import the others."
+      }
+    ],
+    "assumptions": [
+      "Import creates notes through the same rules as create-note (title required, max length) and raises NoteCreated for each note.",
+      "Note has only Id, Author and Title, so the Markdown body is not stored.",
+      "The author id comes in the request.",
+      "Only .md files are read; other files are ignored.",
+      "The new slice is added to the notebook capability. Existing slices do not change."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "One file = one note; title from the first heading, else the file name.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "A new command slice, import-notes, that takes an author id and a folder path.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Skip that file and report it in the result; import the others.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new import-notes command slice that reads .md files from a folder and creates one note per file for an author.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "ImportNotesRequest",
+      "NoteCreated",
+      "Markdown file",
+      "AuthorId",
+      "Folder path",
+      "Import result"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an ImportNotesRequest with an author id and a folder path is received, the ImportNotes handler shall create one note for each .md file in the folder.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotes handler",
+        "text": "The ImportNotes handler shall ignore files that do not have the .md extension.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When a Markdown file has a first heading, the ImportNotes handler shall use the heading text as the note title, else the file name.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a file title is empty, too long or already exists, then the ImportNotes handler shall skip that file, import the other files and report the skipped file in the result.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When a note is imported, the ImportNotes handler shall raise NoteCreated for that note.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotes handler",
+        "text": "The ImportNotes handler shall apply the same title rules as create-note and shall not store the Markdown body.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If the folder path does not exist, then the ImportNotes handler shall return a not found error and create no notes.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "list-files"
+        },
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "list-files",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "call",
+            "arg": "file-store.list-files",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "folder exists, else not found error and no notes",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "files of folder, extension .md",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "file text -> note title (first heading, else file name)",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty and not too long (same as create-note)",
+            "lines": [
+              "R4",
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, same title",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "title not already used",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "skipped file, import result",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note with title only (no body), notes",
+            "lines": [
+              "R1",
+              "R6"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

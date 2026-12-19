@@ -1,0 +1,225 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.0378555,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How should the read model be filled: updated from NoteCreated and NoteDeleted events (projection)?",
+        "changes": "requirement",
+        "default_answer": "Yes, a projection that handles NoteCreated and NoteDeleted events."
+      },
+      {
+        "id": "Q2",
+        "question": "Where should the read model be stored: in memory, or in the same store as the notes?",
+        "changes": "requirement",
+        "default_answer": "In memory, separate from NoteRepository."
+      },
+      {
+        "id": "Q3",
+        "question": "Should the read model be filled with existing notes at start (backfill)?",
+        "changes": "requirement",
+        "default_answer": "No, it only reflects events after the change."
+      }
+    ],
+    "assumptions": [
+      "Target is the list-notes slice; it gets its own read model and projection inside the slice.",
+      "NoteCreated and NoteDeleted events already exist and carry the data needed (Id, AuthorId, Title).",
+      "The list-notes output (notes of an author) does not change.",
+      "The read model has Id, AuthorId and Title fields only.",
+      "Note, NoteRepository and the other slices stay unchanged."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Yes, a projection that handles NoteCreated and NoteDeleted events.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "In memory, separate from NoteRepository.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "No, it only reflects events after the change.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make the ListNotes slice read from its own in-memory read model, filled by a projection of NoteCreated and NoteDeleted events, instead of NoteRepository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.8,
+    "actors": [
+      "Author",
+      "ListNotes handler"
+    ],
+    "entities": [
+      "Note",
+      "NoteListItem read model (Id, AuthorId, Title)",
+      "NoteCreated",
+      "NoteDeleted",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes handler",
+        "text": "The ListNotes handler shall read notes from its own read model and not from NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ListNotes projection",
+        "text": "When NoteCreated is published, the ListNotes projection shall add an entry with Id, AuthorId and Title to the read model.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes projection",
+        "text": "When NoteDeleted is published, the ListNotes projection shall remove the entry with that Id from the read model.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes read model",
+        "text": "The ListNotes read model shall be stored in memory, separate from NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes read model",
+        "text": "The ListNotes read model shall contain only events after the change and shall not be filled with existing notes at start.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "ListNotes handler",
+        "text": "When an author's notes are requested, the ListNotes handler shall return the same notes output as before the change.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-created",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-deleted",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "note list items of author, from list-notes read model",
+            "lines": [
+              "R1",
+              "R4",
+              "R6"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "keep read model in memory, empty at start, no backfill from existing notes",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note list item (Id, AuthorId, Title), read model",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note list item by Id, read model",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "keep-in-memory-read-model",
+          "does": "Holds the read model in memory, separate from NoteRepository. It starts empty and is not filled with existing notes.",
+          "needed_by": "list-notes"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

@@ -1,0 +1,252 @@
+{
+  "id": "N6",
+  "model": "sonnet",
+  "cost_usd": 0.0513923,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How is the reminder delivered (log line, email, push, in-app)?",
+        "changes": "requirement",
+        "default_answer": "A log line, like log-note-created, since no other channel exists in the app."
+      },
+      {
+        "id": "Q2",
+        "question": "Is the due date set when creating a note, or can it also be changed later on an existing note?",
+        "changes": "change_type",
+        "default_answer": "Set at creation only: add an optional DueDate to CreateNoteRequest and Note."
+      },
+      {
+        "id": "Q3",
+        "question": "Is a scheduler or background job allowed to trigger reminders on the due date?",
+        "changes": "target",
+        "default_answer": "Yes, add a new automation slice (send-note-reminder) that runs daily and checks due notes."
+      }
+    ],
+    "assumptions": [
+      "Due date is optional; notes without it work as before.",
+      "Due date is a date only (no time), compared in UTC.",
+      "A reminder is sent once per note, on the due date.",
+      "Deleted notes get no reminder.",
+      "Past due dates are rejected on create."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "A log line, like log-note-created, since no other channel exists in the app.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Set at creation only: add an optional DueDate to CreateNoteRequest and Note.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, add a new automation slice (send-note-reminder) that runs daily and checks due notes.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let a note have an optional due date set at creation, and log a reminder once on that date through a new daily automation slice.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.72,
+    "actors": [
+      "user",
+      "daily scheduler"
+    ],
+    "entities": [
+      "Note",
+      "DueDate",
+      "CreateNoteRequest",
+      "NoteRepository",
+      "Reminder log line"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has a DueDate, the create-note slice shall store the DueDate on the Note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "create-note slice",
+        "text": "The create-note slice shall accept a CreateNoteRequest without a DueDate and create the note as before.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "create-note slice",
+        "text": "If the DueDate of a CreateNoteRequest is before today (UTC), then the create-note slice shall reject the request.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "send-note-reminder slice",
+        "text": "When the daily run starts, the send-note-reminder slice shall write a reminder log line for each note whose DueDate is today (UTC).",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "send-note-reminder slice",
+        "text": "If a reminder was already sent for a note, then the send-note-reminder slice shall not send another reminder for that note.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "send-note-reminder slice",
+        "text": "If a note was deleted, then the send-note-reminder slice shall not send a reminder for it.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "send-note-reminder slice",
+        "text": "The send-note-reminder slice shall skip notes that have no DueDate.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "scheduler",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "schedule-at"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "send-note-reminder",
+        "status": "new",
+        "lines": [
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "scheduler",
+        "id": "schedule-at",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "due date is optional; request without due date is accepted",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "due date not before today (UTC)",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, set due date from request",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "send-note-reminder",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "JobDue",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes with due date today (UTC), not deleted",
+            "lines": [
+              "R4",
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "reminder not already sent for note",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "reminder log line, log",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "reminder sent mark, sent reminders",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.schedule-at",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

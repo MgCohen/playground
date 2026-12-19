@@ -1,0 +1,386 @@
+{
+  "id": "P1",
+  "model": "sonnet",
+  "cost_usd": 0.0572931,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "After the 10-second undo window, should the archive be final for the user (no restore later)?",
+        "changes": "requirement",
+        "default_answer": "No. Users can still unarchive later. The 10-second undo is a quick undo that also cancels the email."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the email wait 10 seconds and be skipped if the user undoes the archive?",
+        "changes": "requirement",
+        "default_answer": "Yes. Send the email only after 10 seconds, and cancel it on undo (use the scheduler)."
+      },
+      {
+        "id": "Q3",
+        "question": "Does the Author entity have an email address we can use?",
+        "changes": "requirement",
+        "default_answer": "No. Note has only AuthorId, so we must add an author email lookup."
+      }
+    ],
+    "assumptions": [
+      "Archive is a flag on Note (IsArchived), not a delete.",
+      "Email uses smtp-mailer send-email (plain email to one person, in use, preference 1).",
+      "The 10-second timer uses the scheduler (schedule-at and cancel-job), which is not yet in use.",
+      "Add new slices: archive-note, undo-archive, list-archived-notes. list-notes will hide archived notes.",
+      "New events NoteArchived and NoteArchiveUndone are added to the notes system."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "No. Users can still unarchive later. The 10-second undo is a quick undo that also cancels the email.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes. Send the email only after 10 seconds, and cancel it on undo (use the scheduler).",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "No. Note has only AuthorId, so we must add an author email lookup.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let users archive a note (with a 10-second undo and later unarchive), list archived notes separately, and email the author after the undo window.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteArchived",
+      "NoteArchiveUndone",
+      "Job",
+      "JobDue",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "archive-note slice",
+        "text": "When a user archives a note, the archive-note slice shall set Note.IsArchived to true and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "list-notes slice",
+        "text": "While a note is archived, the list-notes slice shall leave the note out of the notes list.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-archived-notes slice",
+        "text": "The list-archived-notes slice shall list the archived notes of an author.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "archive-note slice",
+        "text": "When a note is archived, the archive-note slice shall schedule a job with the scheduler to send the archive email to the author after 10 seconds.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "smtp-mailer send-email",
+        "text": "When the scheduler publishes JobDue for an archive email, the smtp-mailer send-email feature shall send a plain email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "undo-archive slice",
+        "text": "When a user undoes an archive within 10 seconds, the undo-archive slice shall set Note.IsArchived to false, cancel the scheduled email job and publish NoteArchiveUndone.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "event",
+        "subject": "undo-archive slice",
+        "text": "When a user unarchives a note after the 10-second window, the undo-archive slice shall set Note.IsArchived to false and publish NoteArchiveUndone.",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "ubiquitous",
+        "subject": "NoteRepository",
+        "text": "The NoteRepository shall give the email address of the author of a note through an author email lookup.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "scheduler",
+          "role": "integration",
+          "change": "none"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "schedule-at"
+        },
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "cancel-job"
+        },
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only smtp-mailer is in use, and it sends a plain email."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "undo-archive",
+        "status": "new",
+        "lines": [
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-archived-notes",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "send-archive-email",
+        "status": "new",
+        "lines": [
+          "R5",
+          "R8"
+        ]
+      },
+      {
+        "system": "scheduler",
+        "id": "schedule-at",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "scheduler",
+        "id": "cancel-job",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note not archived",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, IsArchived -> true",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.schedule-at",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "undo-archive",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note is archived",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, IsArchived -> false",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.cancel-job",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchiveUndone",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-archived-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, archived",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "send-archive-email",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "JobDue",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "job is an archive email",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author email of note, by author email lookup",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

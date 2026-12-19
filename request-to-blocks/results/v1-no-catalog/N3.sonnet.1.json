@@ -1,0 +1,109 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0379932,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the list stay stale: in the list-notes slice (cached or stored data) or in the UI/presenter (NotebookPresenter)?",
+        "changes": "target",
+        "default_answer": "In the NotebookPresenter, which keeps its own copy of the notes and is not updated after NoteDeleted."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the list update by itself when a note is deleted (react to NoteDeleted), or should delete-note return the new list?",
+        "changes": "requirement",
+        "default_answer": "The list updates by itself when NoteDeleted is raised."
+      }
+    ],
+    "assumptions": [
+      "This is a bug fix to existing behavior, not a new slice.",
+      "Deleted notes are already removed from the NoteRepository.",
+      "No change to the DeleteNoteRequest or the not found error.",
+      "No new refresh button or polling is needed.",
+      "Only the author's own list is affected."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "In the NotebookPresenter, which keeps its own copy of the notes and is not updated after NoteDeleted.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "The list updates by itself when NoteDeleted is raised.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Fix NotebookPresenter so deleted notes disappear from its list when NoteDeleted is raised, without a refresh.",
+    "change_type": "bug_fix",
+    "target": "notebook",
+    "confidence": 0.92,
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NotebookPresenter",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When NoteDeleted is raised, the NotebookPresenter shall remove the deleted note from its own copy of the notes.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When NoteDeleted is raised, the NotebookPresenter shall show the updated list without a refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "NotebookPresenter",
+        "text": "The NotebookPresenter shall update only the list of the author who owned the deleted note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "NotebookPresenter",
+        "text": "If NoteDeleted names a note that is not in its copy, then the NotebookPresenter shall keep its list unchanged.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [],
+    "compose": [],
+    "drafts": {
+      "primitives": [],
+      "systems": [
+        {
+          "need": "notebook system with NotebookPresenter: on NoteDeleted, remove the note from its own copy of the author's notes, show the updated list, and keep the list unchanged if the note is not in the copy (R1-R4)",
+          "reason": "The spec target is notebook, but no catalog system owns NotebookPresenter. The notes system only publishes NoteDeleted. A human must add or approve the notebook system."
+        }
+      ]
+    }
+  },
+  "error": null
+}

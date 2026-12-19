@@ -1,0 +1,146 @@
+{
+  "id": "M2",
+  "model": "opus",
+  "cost_usd": 0.0950686,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Is this a new view of all authors with counts, or a count added to the existing list-notes view for one author?",
+        "changes": "target",
+        "default_answer": "A new view that lists all authors with their note counts"
+      },
+      {
+        "id": "Q2",
+        "question": "Should authors with zero notes show up with a count of 0?",
+        "changes": "requirement",
+        "default_answer": "No, show only authors that have at least one note"
+      }
+    ],
+    "assumptions": [
+      "The counts come from NoteRepository in the notebook capability. No external system is used.",
+      "The view is read-only and publishes no new event.",
+      "Counts are computed when the view is requested. No stored counter.",
+      "The result shows the AuthorId and the count. Sorting is not required.",
+      "Deleted notes are not counted."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "A new view that lists all authors with their note counts",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "No, show only authors that have at least one note",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new read-only view in the notebook capability that lists each author that has notes, with the number of notes they have.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.75,
+    "actors": [
+      "User of the Notes app"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "note count view",
+        "text": "When the note count view is requested, the note count view shall return one entry for each author with the AuthorId and the number of notes of that author.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "note count view",
+        "text": "If an author has no notes, then the note count view shall leave that author out of the result.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "note count view",
+        "text": "When the note count view is requested, the note count view shall compute the counts from NoteRepository at that time, without a stored counter.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "note count view",
+        "text": "If a note was deleted, then the note count view shall not count that note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "note count view",
+        "text": "The note count view shall not change any note and shall publish no event.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "all notes in NoteRepository now, deleted notes left out, no stored counter",
+            "lines": [
+              "R1",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes -> one entry per AuthorId with note count; only authors with at least one note",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

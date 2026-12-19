@@ -1,18 +1,18 @@
 {
-/* Request to blocks lab. Data: data.json (repo config, samples, labels, v0 runs).
-   Runs and edited config: db (configs/current, runs/<id>, batches/<id>). Model: sample. */
+/* Request to blocks lab. Data: data.json (repository config, schemas, samples, labels, v0 and v1 runs).
+   Runs and edited config: db (configs/current, configs/<hash>, batches/<id>, runs/<id>). Model: sample. */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const S = {data: null, cfg: null, repoCfg: null, db: null, sample: null, batches: [], runs: [], sel: {sample: "P1", batch: "v0"}, busy: false, stop: false, openBatch: "v0"};
-const KEYS = ["stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
+const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], sel: {sample: "P1", batch: "v1"}, busy: false, stop: false, openBatch: "v1"};
+const KEYS = ["clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
+const BASE = [{id: "v1", name: "v1 · repository runs, with questions", tier: "claude -p: opus 1, sonnet 3", edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", edited: []}];
 
 /* ---------- code colors and fit (from the house style) ---------- */
-const KW = new Set("true false null".split(" "));
 const color = text => text.split("\n").map(line => {
   const m = line.match(/#.*$/); const ci = m && !/["']/.test(line.slice(m.index)) ? m.index : -1;
   const code = ci >= 0 ? line.slice(0, ci) : line; const cm = ci >= 0 ? line.slice(ci) : "";
   return code.replace(/("[^"]*"|'[^']*')|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][\w-]*\b)|([^"'\w]+)/g, (x, s, n, w, o) =>
-    s ? `<span class="s">${esc(s)}</span>` : n ? `<span class="n">${n}</span>` : w ? (KW.has(w) ? `<span class="k">${w}</span>` : /^[A-Z]/.test(w) ? `<span class="t">${w}</span>` : esc(w)) : esc(o)) +
+    s ? `<span class="s">${esc(s)}</span>` : n ? `<span class="n">${n}</span>` : w ? (/^[A-Z]/.test(w) ? `<span class="t">${w}</span>` : esc(w)) : esc(o)) +
     (cm ? `<span class="c">${esc(cm)}</span>` : "");
 }).join("\n");
 const cb = (name, lang, text) => `<div class="cb"><div class="bar-top"><span>${esc(name)}</span><span>${esc(lang)}</span></div><div class="scroll"><pre>${color(text)}</pre></div></div>`;
@@ -21,22 +21,34 @@ const fitTable = w => { const t = w.firstElementChild; w.classList.remove("stack
 const fitAll = () => { document.querySelectorAll(".tw").forEach(w => { const h = [...w.querySelectorAll("thead th")].map(th => th.textContent); w.querySelectorAll("tbody tr").forEach(r => [...r.children].forEach((td, i) => td.dataset.l = h[i] || "")); fitTable(w); }); document.querySelectorAll(".cb .scroll").forEach(fitCode); };
 addEventListener("resize", fitAll);
 document.addEventListener("toggle", fitAll, true);
-const yml = v => jsyaml.dump(v, {lineWidth: 140, noRefs: true, flowLevel: -1});
+const yml = v => jsyaml.dump(v, {lineWidth: 140, noRefs: true});
 const table = (head, rows) => `<div class="tw"><table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const chip = (cls, t) => `<span class="chip ${cls}">${esc(t)}</span>`;
 
-/* ---------- tabs: #shapes, #shapes-scope, #flow, #runs ---------- */
+/* ---------- Mermaid: draw each pre.mermaid in a visible tab, then wire clicks on nodes ---------- */
+let mmReady = false;
+if (window.mermaid) mermaid.initialize({startOnLoad: false}); /* no auto run: a diagram in a hidden tab draws at 16 px */
+async function drawMermaid(root) {
+  if (!window.mermaid) return;
+  if (!mmReady) { const r = document.documentElement.dataset.theme; const dark = r === "dark" || (!r && matchMedia("(prefers-color-scheme: dark)").matches); mermaid.initialize({startOnLoad: false, theme: dark ? "dark" : "neutral", flowchart: {useMaxWidth: true}, securityLevel: "strict"}); mmReady = true; }
+  const els = [...root.querySelectorAll("pre.mermaid:not([data-processed])")];
+  if (els.length) { try { await mermaid.run({nodes: els}); } catch (e) {} }
+  root.querySelectorAll("[data-go] svg g.node").forEach(g => { const id = (g.id.match(/flowchart-(\w+)-/) || [])[1]; const go = g.closest("[data-go]").dataset.go.split(",").find(x => x.startsWith(id + ":")); if (!go) return; g.style.cursor = "pointer"; g.onclick = () => openStep(go.split(":")[1]); });
+}
+
+/* ---------- tabs: #shapes, #shapes-<sub>, #flow, #runs ---------- */
 const show = () => {
-  const h = location.hash.slice(1) || "shapes"; const top = h.split("-")[0];
-  document.querySelectorAll("section.tab").forEach(s => s.hidden = s.dataset.p !== (["shapes", "flow", "runs"].includes(top) ? top : "shapes"));
+  const h = location.hash.slice(1) || "shapes"; let top = h.split("-")[0]; if (!["shapes", "flow", "runs"].includes(top)) top = "shapes";
+  document.querySelectorAll("section.tab").forEach(s => s.hidden = s.dataset.p !== top);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === top ? "true" : "false"));
-  if (top === "shapes") { const sub = SHAPES.find(x => "shapes-" + x.id === h) ? h.slice(7) : SHAPES[0].id; S.sub = sub; renderShapes(); }
+  if (top === "shapes") { S.sub = SHAPES.find(x => "shapes-" + x.id === h)?.id || SHAPES[0].id; renderShapes(); }
+  if (top === "flow") drawMermaid($("#flowGraph"));
   fitAll();
 };
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) location.hash = b.dataset.t; });
 addEventListener("hashchange", show);
 
-/* ---------- small JSON schema check (the parts that the two schemas use) ---------- */
+/* ---------- small JSON schema check (the parts that the schemas use) ---------- */
 const validate = (v, s, p = "$") => {
   if (s.enum) return s.enum.includes(v) ? [] : [`${p}: not one of ${s.enum.join(", ")}`];
   const t = s.type;
@@ -57,8 +69,8 @@ const validate = (v, s, p = "$") => {
 const catOf = cfg => { try { return jsyaml.load(cfg.systems).systems || {}; } catch (e) { return {}; } };
 const providers = (CAT, f) => Object.keys(CAT).filter(s => f in (CAT[s].features || {}));
 const rulePick = (CAT, ps) => { const used = ps.filter(p => CAT[p].in_use); if (used.length === 1) return used[0]; return ps.slice().sort((a, b) => (CAT[a].preference ?? 99) - (CAT[b].preference ?? 99))[0]; };
-function checks(spec, b, CAT) {
-  const f = []; const ve = validate(b, S.data.schemas.blocks); if (ve.length) return ["schema: " + ve[0]];
+function checks(spec, b, CAT, schema) {
+  const f = []; const ve = validate(b, schema); if (ve.length) return ["schema: " + ve[0]];
   const scope = new Set(b.scope.systems.map(s => s.id)); const links = b.scope.links;
   scope.forEach(s => { if (!CAT[s]) f.push(`system not in catalog: ${s}`); });
   const work = new Set(b.features.filter(x => x.status !== "reused").map(x => x.id));
@@ -103,106 +115,106 @@ function gold(lab, b) {
   const changed = b.features.filter(x => x.status === "changed").map(x => x.id);
   const okChanged = (!lab.changed_any.length || changed.some(c => lab.changed_any.includes(c))) && changed.every(c => lab.changed_any.includes(c) || lab.changed_ok.includes(c));
   const reused = b.features.filter(x => x.status === "reused").map(x => `${x.system}.${x.id}`);
-  const okReused = lab.reused.every(r => reused.includes(r));
   const nNew = b.features.filter(x => x.status === "new").length;
   const ops = b.compose.flatMap(c => c.steps.map(s => s.op));
-  return {tests: {systems: okSys, links: okLinks, provider: okChoose, changed: okChanged, reused: okReused, new: lab.new_count[0] <= nNew && nNew <= lab.new_count[1]}, hit: matchOps(lab.ops, ops), tot: lab.ops.length, nOps: ops.length};
+  return {tests: {systems: okSys, links: okLinks, provider: okChoose, changed: okChanged, reused: lab.reused.every(r => reused.includes(r)), new: lab.new_count[0] <= nNew && nNew <= lab.new_count[1]}, hit: matchOps(lab.ops, ops), tot: lab.ops.length, nOps: ops.length};
 }
 const shape = b => JSON.stringify([b.scope.systems.map(s => s.id + ":" + s.change).sort(), b.features.filter(x => x.status !== "new").map(x => x.id).sort(), b.features.filter(x => x.status === "new").length]);
-const sig = b => shape(b) + JSON.stringify(b.compose.flatMap(c => c.steps.map(s => s.op)).sort());
 const labelOf = id => S.data.samples.find(s => s.id === id);
+const schemaFor = r => r.clarify ? S.data.schemas.blocks : S.data.schemas.blocks_v0;
 
-/* Score one run: checks always, gold only for a sample with labels. */
 function scoreRun(r) {
   if (r._score) return r._score;
-  const cfg = r.config ? (S.configs[r.config] || S.repoCfg) : S.repoCfg;
+  if (r.waiting) return {waiting: true};
   if (!r.blocks || !r.spec) return r._score = {error: r.error || "no output"};
-  const fails = checks(r.spec, r.blocks, catOf(cfg)); const lab = labelOf(r.sample);
-  const g = lab && lab.systems ? gold(lab, r.blocks) : null;
-  return r._score = {fails, g, drafts: r.blocks.drafts?.primitives?.length || 0};
+  const cfg = r.config ? (S.configs[r.config] || S.repoCfg) : S.repoCfg;
+  const fails = checks(r.spec, r.blocks, catOf(cfg), schemaFor(r)).filter(x => !x.startsWith("draft"));
+  const lab = labelOf(r.sample);
+  return r._score = {fails, g: lab ? gold(lab, r.blocks) : null};
 }
 function batchStats(runs) {
-  const t = {runs: runs.length, err: 0, chk: 0, gN: 0, all: 0, hit: 0, tot: 0, ops: 0, ok: 0}; const by = {};
-  runs.forEach(r => { const s = scoreRun(r); if (s.error) { t.err++; return; } t.ok++; t.chk += !s.fails.length; t.ops += r.blocks.compose.flatMap(c => c.steps).length;
+  const t = {runs: runs.length, err: 0, wait: 0, chk: 0, gN: 0, all: 0, hit: 0, tot: 0, ok: 0}; const by = {};
+  runs.forEach(r => { const s = scoreRun(r); if (s.waiting) { t.wait++; return; } if (s.error) { t.err++; return; } t.ok++; t.chk += !s.fails.length;
     if (s.g) { t.gN++; t.all += Object.values(s.g.tests).every(Boolean); t.hit += s.g.hit; t.tot += s.g.tot; }
     (by[r.sample + "|" + r.model] ||= []).push(r); });
   const multi = Object.values(by).filter(a => a.length > 1);
-  t.shapeSame = multi.filter(a => new Set(a.map(r => shape(r.blocks))).size === 1).length;
-  t.stepsSame = multi.filter(a => new Set(a.map(r => sig(r.blocks))).size === 1).length;
-  t.multi = multi.length; return t;
+  t.shapeSame = multi.filter(a => new Set(a.map(r => shape(r.blocks))).size === 1).length; t.multi = multi.length; return t;
 }
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "-";
+function allRuns() { return [...S.data.baseline.map(r => ({...r, sample: r.id, id: `${r.batch}.${r.id}.${r.model}.${r.n}`})), ...S.runs]; }
 
-/* ---------- Shapes tab: template and instance for each step ---------- */
+/* ---------- trees: a template tree from a JSON schema, an instance tree from a value ---------- */
+const norm = p => p.replace(/\[\d+\]/g, "[]");
+function schemaNode(s, key, path, req) {
+  const n = {key, path, note: s.description || "", req};
+  if (s.enum) { n.type = "one of"; n.vals = s.enum; return n; }
+  if (s.type === "object") { n.type = "object"; n.kids = Object.entries(s.properties || {}).map(([k, v]) => schemaNode(v, k, `${path}.${k}`, (s.required || []).includes(k))); return n; }
+  if (s.type === "array") { n.type = "list" + (s.maxItems ? `, ${s.maxItems} max` : ""); const it = s.items || {}; n.kids = it.type === "object" ? schemaNode(it, "each item", `${path}[]`).kids : [schemaNode(it, "each item", `${path}[]`)]; return n; }
+  n.type = s.type + (s.pattern ? ` ${s.pattern}` : ""); return n;
+}
+function valueNode(v, key, path) {
+  if (Array.isArray(v)) return {key, path, type: `${v.length} items`, kids: v.map((x, i) => valueNode(x, labelFor(x, i), `${path}[${i}]`))};
+  if (v && typeof v === "object") return {key, path, type: "", kids: Object.entries(v).map(([k, x]) => valueNode(x, k, `${path}.${k}`))};
+  return {key, path, val: v};
+}
+const labelFor = (x, i) => x && typeof x === "object" && !Array.isArray(x) ? (x.id || x.feature || x.name || (x.op ? `${x.op}: ${x.arg}` : null) || String(i + 1)) : String(i + 1);
+function treeHTML(n, depth = 0, open = 2) {
+  const kids = n.kids || []; const has = kids.length > 0;
+  const right = n.vals ? n.vals.map(v => `<i class="v">${esc(v)}</i>`).join("") : n.val !== undefined ? `<span class="val">${esc(n.val)}</span>` : n.type ? `<span class="ty">${esc(n.type)}</span>` : "";
+  return `<li data-p="${esc(norm(n.path))}" data-note="${esc(n.note || "")}"${has && depth >= open ? ' class="shut"' : ""}><div class="tr">${has ? '<button class="tg" aria-label="Fold or open"></button>' : '<span class="tg none"></span>'}<button class="k">${esc(n.key)}${n.req ? "" : n.req === false ? '<em>optional</em>' : ""}</button>${right}</div>${has ? `<ul>${kids.map(k => treeHTML(k, depth + 1, open)).join("")}</ul>` : ""}</li>`;
+}
+const tree = (n, open) => `<div class="jt"><ul>${treeHTML(n, 0, open)}</ul><div class="jn"><span class="hint">Select a name to see its note and the matching parts.</span></div></div>`;
+document.addEventListener("click", e => {
+  const tg = e.target.closest(".jt .tg:not(.none)"); if (tg) { tg.closest("li").classList.toggle("shut"); return; }
+  const k = e.target.closest(".jt .k"); if (!k) return;
+  const li = k.closest("li"); const p = li.dataset.p; const card = k.closest(".pair") || document;
+  card.querySelectorAll(".jt li.hit").forEach(x => x.classList.remove("hit"));
+  card.querySelectorAll(`.jt li[data-p="${CSS.escape(p)}"]`).forEach(x => { x.classList.add("hit"); let q = x.parentElement.closest("li"); while (q) { q.classList.remove("shut"); q = q.parentElement.closest("li"); } });
+  const note = li.dataset.note || card.querySelector(`.jt li[data-p="${CSS.escape(p)}"][data-note]:not([data-note=""])`)?.dataset.note || "No note.";
+  const bar = k.closest(".jt").querySelector(".jn"); bar.textContent = ""; const b = document.createElement("b"); b.textContent = p.replace(/^\$\.?/, "") || "root"; bar.append(b, " " + note);
+});
+
+/* ---------- Shapes tab ---------- */
+const sub = (sch, key) => key.split(".").reduce((s, k) => s.properties[k], sch);
 const SHAPES = [
-  {id: "request", name: "Request", note: "Free text. The input of the flow.", tpl: "request: <free text, one change>", pick: r => ({request: r.request || labelOf(r.sample)?.request})},
-  {id: "spec", name: "Spec", note: "Stage 1 output: change type, target and EARS lines with IDs.", tpl: `summary: <one sentence>
-change_type: new_feature | extend | change_behaviour | bug_fix | refactor | chore | decision
-target: <catalog ID> | new
-new_name: <only when target is new>
-confidence: <0 to 1>
-status: ready | needs_answers
-actors: [<actor>]
-entities: [<entity>]
-requirements:              # 2 to 8 EARS lines
-  - id: R<n>
-    pattern: event | state | unwanted | optional | ubiquitous | complex
-    subject: <part before "shall">
-    text: "When <trigger>, the <subject> shall <response>."
-    source: request | inferred
-open_questions: [<question>]   # 3 maximum`, pick: r => r.spec},
-  {id: "scope", name: "Scope", note: "Level 1: the systems that the request touches, and the links between them.", tpl: `scope:
-  change_type: <copied from the spec>
-  systems:
-    - {id: <system ID>, role: owner | integration, change: new | extend | change | none}
-  links:                     # one for each call to another system
-    - {from: <system ID>, to: <system ID>, uses: <feature ID>}`, pick: r => r.blocks && {scope: r.blocks.scope}},
-  {id: "provider", name: "Provider", note: "One provider for each needed feature that two or more systems give. Rules in order: forced_by, in_use, preference.", tpl: `choose:
-  - feature: <feature ID>
-    providers: [<system ID>, <system ID>]
-    pick: <system ID>
-    rule: forced_by | in_use | preference
-    reason: <one sentence>`, pick: r => r.blocks && {choose: r.blocks.choose}},
-  {id: "features", name: "Features", note: "Level 2: the features of each system, with the EARS lines that each feature covers.", tpl: `features:
-  - system: <system ID>
-    id: <kebab-case: verb-noun>
-    status: new | changed | reused
-    lines: [R<n>]            # [] for a reused feature`, pick: r => r.blocks && {features: r.blocks.features}},
-  {id: "steps", name: "Steps", note: "Level 3: the primitive steps of each new or changed feature.", tpl: `compose:
-  - feature: <new or changed feature ID>
-    steps:
-      - op: check | validate | add | remove | move | transform | read | publish | on | call | draft
-        arg: <rule | element, set | filter | EventName | system.feature>
-        lines: [R<n>]`, pick: r => r.blocks && stepsText(r.blocks)},
-  {id: "drafts", name: "Drafts", note: "Side effects: draft primitives and missing systems, for a human to approve. Open questions.", tpl: `drafts:
-  primitives:
-    - {name: <name>, does: <one sentence>, needed_by: <feature ID>}
-  systems:
-    - {need: <feature>, reason: <one sentence>}
-open_questions: [<question>]   # 3 maximum`, pick: r => r.blocks && {drafts: r.blocks.drafts, open_questions: r.blocks.open_questions}},
-  {id: "catalogs", name: "Catalogs", note: "The inputs of stage 2. Edit them on the Flow tab.", tpl: null, pick: null},
+  {id: "levels", name: "Levels"},
+  {id: "request", name: "Request", note: "Free text: one change. The input of the flow.", tpl: () => ({key: "request", path: "$.request", type: "string", note: "Free text, or an issue with a title and a body"}), inst: r => valueNode(r.request || labelOf(r.sample)?.request, "request", "$.request")},
+  {id: "questions", name: "Questions", note: "The clarify step. The spec waits until each question has an answer: from you, or the default answer in a batch with no user.", tpl: () => { const n = schemaNode(S.data.schemas.clarify, "clarify", "$"); n.kids.push({key: "answers", path: "$.answers", type: "object", note: "Added by the flow: the answer of each question, and who gave it (you or default)", kids: [{key: "Q<n>", path: "$.answers.Q", type: "answer, by"}]}); return n; }, inst: r => r.clarify ? valueNode(r.clarify, "clarify", "$") : null},
+  {id: "spec", name: "Spec", note: "Stage 1: change type, target and EARS lines. No open questions: the questions step closed them.", tpl: () => schemaNode(S.data.schemas.spec, "spec", "$"), inst: r => r.spec && valueNode(r.spec, "spec", "$")},
+  {id: "scope", name: "Scope", level: 1, note: "Level 1: which systems the request touches, and the links between them.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "scope"), "scope", "$.scope"), inst: r => r.blocks && valueNode(r.blocks.scope, "scope", "$.scope")},
+  {id: "provider", name: "Provider", level: 1, note: "Level 1: one provider for each needed feature that two or more systems give.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "choose"), "choose", "$.choose"), inst: r => r.blocks && valueNode(r.blocks.choose, "choose", "$.choose")},
+  {id: "features", name: "Features", level: 2, note: "Level 2: what each system does for this request: new, changed or reused features.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "features"), "features", "$.features"), inst: r => r.blocks && valueNode(r.blocks.features, "features", "$.features")},
+  {id: "steps", name: "Steps", level: 3, note: "Level 3: how each new or changed feature works, as primitive steps.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "compose"), "compose", "$.compose"), inst: r => r.blocks && valueNode(r.blocks.compose, "compose", "$.compose")},
+  {id: "drafts", name: "Drafts", note: "Side effects: a draft primitive or a missing system, for a human to approve.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "drafts"), "drafts", "$.drafts"), inst: r => r.blocks && valueNode(r.blocks.drafts, "drafts", "$.drafts")},
+  {id: "catalogs", name: "Catalogs"},
 ];
-const stepsText = b => "compose:\n" + b.compose.map(c => `  ${c.feature}:\n` + c.steps.map(x => `    - ${x.op}: ${x.arg}${x.lines.length ? "   # " + x.lines.join(", ") : ""}`).join("\n")).join("\n");
-function allRuns() { return [...S.data.baseline.map(r => ({...r, sample: r.id, batch: "v0", id: `v0.${r.id}.${r.model}.${r.n}`})), ...S.runs]; }
+const strip = n => { if (!n) return n; const o = {...n}; delete o.path; return o; };
+const asPlain = n => n.kids ? Object.fromEntries(n.kids.map(k => [k.key, asPlain(k)])) : n.vals ? n.vals.join(" | ") : n.val !== undefined ? n.val : n.type;
+const CAT_NOTES = {tier: "app, service or infrastructure", in_use: "true: the app uses this system today. The provider rule in_use reads it", entities: "The things that the system owns. A system is a part that owns its entities", events: "Events that the system publishes. An on step can start on them", features: "Behaviours that the system gives. Other systems call them with a link", when_to_use: "When this provider fits", avoid_when: "When this provider does not fit", preference: "Rank between equal providers. Lower wins"};
+const catNode = (v, key, path) => { const n = valueNode(v, key, path); const walk = x => { const k = x.path.split(".").pop(); if (CAT_NOTES[k]) x.note = CAT_NOTES[k]; (x.kids || []).forEach(walk); }; walk(n); return n; };
+
 function renderShapes() {
   const sh = SHAPES.find(x => x.id === S.sub) || SHAPES[0];
-  $("#subtabs").innerHTML = SHAPES.map(x => `<button role="tab" data-t="shapes-${x.id}" aria-selected="${x.id === sh.id}">${x.name}</button>`).join("");
-  const runs = allRuns().filter(r => r.batch === S.sel.batch && r.sample === S.sel.sample);
-  const bOpts = [{id: "v0", name: "v0 · repository runs"}, ...S.batches].map(b => `<option value="${esc(b.id)}" ${b.id === S.sel.batch ? "selected" : ""}>${esc(b.name)}</option>`).join("");
-  const ids = [...new Set(allRuns().filter(r => r.batch === S.sel.batch).map(r => r.sample))];
+  $("#subtabs").innerHTML = SHAPES.map(x => `<button role="tab" data-t="shapes-${x.id}" aria-selected="${x.id === sh.id}">${x.name}${x.level ? ` <small>L${x.level}</small>` : ""}</button>`).join("");
+  if (sh.id === "levels") { $("#shapeBody").innerHTML = $("#levelsTpl").innerHTML; drawMermaid($("#shapeBody")); fitAll(); return; }
+  if (sh.id === "catalogs") {
+    let sys = {}, prim = {}; try { sys = jsyaml.load(S.cfg.systems); prim = jsyaml.load(S.cfg.primitives); } catch (e) {}
+    $("#shapeBody").innerHTML = `<div class="card pair"><h2>System catalog</h2><p>The ontology of systems: what each system owns, publishes and gives. Edit it on the Flow tab.</p>${tree(catNode(sys.systems || {}, "systems", "$.systems"), 1)}<details class="raw"><summary>Text</summary>${cb("systems.yaml", "YAML", S.cfg.systems)}</details></div>
+      <div class="card pair"><h2>Primitive catalog</h2><p>The fixed list of steps. A step outside the list becomes a draft.</p>${tree(valueNode(prim.primitives || {}, "primitives", "$.primitives"), 1)}<details class="raw"><summary>Text</summary>${cb("primitives.yaml", "YAML", S.cfg.primitives)}</details></div>`;
+    fitAll(); return;
+  }
+  const all = allRuns(); const runs = all.filter(r => r.batch === S.sel.batch && r.sample === S.sel.sample && !r.waiting);
+  const bOpts = [...BASE, ...S.batches].map(b => `<option value="${esc(b.id)}" ${b.id === S.sel.batch ? "selected" : ""}>${esc(b.name)}</option>`).join("");
+  const ids = [...new Set(all.filter(r => r.batch === S.sel.batch).map(r => r.sample))];
   const sOpts = ids.map(i => `<option ${i === S.sel.sample ? "selected" : ""}>${esc(i)}</option>`).join("");
   const r = runs.find(x => x.model === "sonnet") || runs[0];
-  let body;
-  if (sh.id === "catalogs") {
-    body = `<div class="card"><h2>System catalog</h2><p>Systems with tier, entities, events, features and the provider fields.</p>${cb("systems.yaml", "YAML", S.cfg.systems)}</div>
-      <div class="card"><h2>Primitive catalog</h2><p>The fixed list of steps. A step outside the list becomes a draft.</p>${cb("primitives.yaml", "YAML", S.cfg.primitives)}</div>`;
-  } else {
-    const inst = r ? sh.pick(r) : null;
-    body = `<div class="card"><h2>Template</h2><p>${esc(sh.note)}</p>${cb(sh.id + ".template.yaml", "YAML", sh.tpl)}</div>
-      <div class="card"><h2>Instance</h2><div class="pick"><label>Batch <select id="selBatch">${bOpts}</select></label><label>Sample <select id="selSample">${sOpts}</select></label></div>
-      ${inst ? cb(`${r.sample}.${r.model}.${sh.id}.yaml`, "YAML", typeof inst === "string" ? inst : yml(inst)) : `<p class="src">No output for this sample in this batch.</p>`}</div>`;
-  }
-  $("#shapeBody").innerHTML = body; fitAll();
+  const t = sh.tpl(); const inst = r ? sh.inst(r) : null;
+  $("#shapeBody").innerHTML = `<div class="pair">
+    <div class="card"><h2>Template${sh.level ? ` · level ${sh.level}` : ""}</h2><p>${esc(sh.note)}</p>${tree(t, 3)}<details class="raw"><summary>Text</summary>${cb(sh.id + ".template.yaml", "YAML", yml(asPlain(t)))}</details></div>
+    <div class="card"><h2>Instance</h2><div class="pick"><label>Batch <select id="selBatch">${bOpts}</select></label><label>Sample <select id="selSample">${sOpts}</select></label></div>
+      ${r ? `<p class="src">${esc(r.model)} · run ${(r.n ?? 0) + 1} · ${esc((r.request || labelOf(r.sample)?.request || "").split("\n")[0])}</p>` : ""}
+      ${inst ? tree(inst, 2) + `<details class="raw"><summary>Text</summary>${cb(`${r.sample}.${sh.id}.yaml`, "YAML", yml(asPlain(inst)))}</details>` : `<p class="src">No output of this shape for this sample in this batch.</p>`}</div></div>`;
+  fitAll();
 }
 document.addEventListener("change", e => {
   if (e.target.id === "selBatch") { S.sel.batch = e.target.value; const ids = allRuns().filter(r => r.batch === S.sel.batch).map(r => r.sample); if (!ids.includes(S.sel.sample)) S.sel.sample = ids[0]; renderShapes(); }
@@ -210,19 +222,22 @@ document.addEventListener("change", e => {
 });
 $("#subtabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) location.hash = b.dataset.t; });
 
-/* ---------- Flow tab: steps and editable instructions ---------- */
+/* ---------- Flow tab: graph, then steps with editable instructions ---------- */
 const FLOW = [
-  {n: 1, name: "Request to spec", by: "Model", in: "Request, context pack", out: "Spec", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
-  {n: 2, name: "Spec to blocks", by: "Model", in: "Request, spec, catalogs", out: "Scope, provider, features, steps, drafts", edit: [["stage2_prompt", "Instructions", "stage2/prompt.md"], ["systems", "System catalog", "catalog/systems.yaml"], ["primitives", "Primitive catalog", "catalog/primitives.yaml"]]},
-  {n: 3, name: "Code checks", by: "Code", in: "Spec, blocks, system catalog", out: "Failed checks", list: ["The output obeys the blocks schema.", "Each system, changed feature, reused feature and call is in the catalog.", "Each EARS line goes to a new or changed feature.", "Each new or changed feature has steps. A reused feature has none.", "Each call has a link, and each link has a call.", "Each on step has an event that a step or a catalog system publishes.", "Each provider choice obeys the rules. Code calculates in_use and preference again."]},
-  {n: 4, name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform)."]},
+  {id: "s1", name: "Clarify", by: "Model", in: "Request, context pack, system catalog", out: "Questions with default answers, assumptions", edit: [["clarify_prompt", "Instructions", "clarify/prompt.md"]]},
+  {id: "s2", name: "Answers", by: "You, or the default answers", in: "Questions", out: "An answer for each question", list: ["Batch option \"Stop and ask me\": the run waits on the Runs tab until you answer.", "Batch option \"Use default answers\": the run uses the default answer of each question. Evals use this option.", "The spec starts only when each question has an answer."]},
+  {id: "s3", name: "Spec", by: "Model", in: "Request, answers, context pack, system catalog", out: "Spec: change type, target, EARS lines", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
+  {id: "s4", name: "Blocks", by: "Model", in: "Request, spec, both catalogs", out: "Scope, provider, features, steps, drafts", edit: [["stage2_prompt", "Instructions", "stage2/prompt.md"], ["systems", "System catalog", "catalog/systems.yaml"], ["primitives", "Primitive catalog", "catalog/primitives.yaml"]]},
+  {id: "s5", name: "Code checks", by: "Code", in: "Spec, blocks, system catalog", out: "Failed checks", list: ["The output obeys the blocks schema.", "Each system, changed feature, reused feature and call is in the catalog.", "Each EARS line goes to a new or changed feature.", "Each new or changed feature has steps. A reused feature has none.", "Each call has a link, and each link has a call.", "Each on step has an event that a step or a catalog system publishes.", "Each provider choice obeys the rules. Code calculates in_use and preference again."]},
+  {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform)."]},
 ];
 function renderFlow() {
-  $("#flowBody").innerHTML = `<div class="fl">${FLOW.map(f => `<details ${f.n <= 2 ? "open" : ""}><summary><span class="id">${f.n}</span><span class="tt"><b>${esc(f.name)}</b><small>${esc(f.by)} · ${esc(f.in)} → ${esc(f.out)}</small></span>${f.edit && f.edit.some(([k]) => S.cfg[k] !== S.repoCfg[k]) ? chip("warn", "edited") : ""}</summary><div class="body">
+  $("#flowBody").innerHTML = `<div class="fl">${FLOW.map((f, i) => `<details id="step-${f.id}"><summary><span class="id">${i + 1}</span><span class="tt"><b>${esc(f.name)}</b><small>${esc(f.by)} · ${esc(f.in)} → ${esc(f.out)}</small></span>${f.edit && f.edit.some(([k]) => S.cfg[k] !== S.repoCfg[k]) ? chip("warn", "edited") : ""}</summary><div class="body">
     ${f.edit ? f.edit.map(([k, label, file]) => `<div class="ed"><div class="edh"><span class="lbl">${esc(label)} · <code>${esc(file)}</code></span>${S.cfg[k] !== S.repoCfg[k] ? chip("warn", "edited") : chip("ok", "as in repository")}<button class="btn sm" data-reset="${k}">Reset</button></div><textarea id="ed_${k}" spellcheck="false" rows="12">${esc(S.cfg[k])}</textarea></div>`).join("") : `<ul>${f.list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`}
   </div></details>`).join("")}</div>`;
-  $("#saveState").textContent = S.db ? "Edits save for all your devices." : "Edits stay in this view: the database is not available.";
+  $("#saveState").textContent = S.db ? "Edits save for all your devices. Each run keeps a copy of the text that it used." : "Edits stay in this view: the database is not available.";
 }
+function openStep(id) { const d = document.getElementById("step-" + id); if (!d) return; d.open = true; d.scrollIntoView({behavior: "smooth", block: "start"}); }
 let saveT;
 document.addEventListener("input", e => { const k = e.target.id?.startsWith("ed_") && e.target.id.slice(3); if (!k) return; S.cfg[k] = e.target.value; clearTimeout(saveT); saveT = setTimeout(saveCfg, 800); });
 document.addEventListener("click", e => { const k = e.target.dataset?.reset; if (!k) return; S.cfg[k] = S.repoCfg[k]; renderFlow(); saveCfg(); });
@@ -238,17 +253,20 @@ async function ask(system, schema, input, tier, signal) {
     const res = await S.sample(msgs, {modelTier: tier, signal, cache: false});
     last = res.text; let v, err;
     try { v = parseJSON(res.text); err = validate(v, schema); } catch (e) { err = ["not JSON: " + e.message]; }
-    if (!err.length) return {value: v, model: res.modelApplied || tier, tries: i + 1};
+    if (!err.length) return {value: v, model: res.modelApplied || tier};
     msgs = [...msgs, {role: "assistant", content: res.text}, {role: "user", content: "The JSON does not match the schema: " + err.slice(0, 5).join("; ") + ". Send the corrected JSON object only."}];
   }
   throw {code: "schema", message: "no valid JSON after 2 tries", text: last};
 }
-async function runOne(job, cfg, tier, signal) {
-  const request = job.request;
-  const spec = (await ask(cfg.stage1_prompt, S.data.schemas.spec, `CONTEXT:\n${cfg.stage1_context}\nREQUEST:\n${request}`, tier, signal));
-  const blocks = await ask(cfg.stage2_prompt, S.data.schemas.blocks, `REQUEST:\n${request}\nSPEC:\n${JSON.stringify(spec.value, null, 2)}\nSYSTEM CATALOG:\n${cfg.systems}\nPRIMITIVE CATALOG:\n${cfg.primitives}`, tier, signal);
-  return {spec: spec.value, blocks: blocks.value, modelApplied: blocks.model, tries: spec.tries + blocks.tries};
+const context = cfg => `${cfg.stage1_context}\n## System catalog\n\n${cfg.systems}`;
+const answersText = c => [...c.questions.map(q => `${q.id} ${q.question} -> ${c.answers[q.id]?.answer}`), ...c.assumptions.map(a => `Assumption: ${a}`)].join("\n") || "No questions.";
+async function clarify(r, cfg, tier, signal) { r.clarify = (await ask(cfg.clarify_prompt, S.data.schemas.clarify, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}`, tier, signal)).value; r.clarify.answers = {}; }
+async function finish(r, cfg, tier, signal) {
+  r.spec = (await ask(cfg.stage1_prompt, S.data.schemas.spec, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nANSWERS:\n${answersText(r.clarify)}`, tier, signal)).value;
+  const b = await ask(cfg.stage2_prompt, S.data.schemas.blocks, `REQUEST:\n${r.request}\nSPEC:\n${JSON.stringify(r.spec, null, 2)}\nSYSTEM CATALOG:\n${cfg.systems}\nPRIMITIVE CATALOG:\n${cfg.primitives}`, tier, signal);
+  r.blocks = b.value; r.modelApplied = b.model;
 }
+async function saveRun(r) { if (!S.db) return; try { const {_score, ...doc} = r; await S.db.doc("runs/" + r.id).set(JSON.parse(JSON.stringify(doc))); } catch (e) { r.error = (r.error ? r.error + "; " : "") + "not saved: " + (e.message || e.code); } }
 
 /* ---------- Runs tab ---------- */
 function renderRunForm() {
@@ -266,10 +284,10 @@ async function startBatch() {
   const jobs0 = ids.map(i => ({sample: i, request: labelOf(i).request}));
   if (own) jobs0.push({sample: "X" + hash(own).slice(0, 4), request: own});
   if (!jobs0.length) { $("#runState").textContent = "Select a sample or write a request."; return; }
-  const reps = +$("#reps").value, tier = $("#tier").value;
+  const reps = +$("#reps").value, tier = $("#tier").value, mode = $("#qmode").value;
   const cfg = {...S.cfg}; const cid = hash(KEYS.map(k => cfg[k]).join("\u0000"));
   const name = $("#bname").value.trim() || `Run ${new Date().toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"})}`;
-  const batch = {id: "b" + Date.now().toString(36), name, at: Date.now(), tier, reps, config: cid, edited: KEYS.filter(k => cfg[k] !== S.repoCfg[k])};
+  const batch = {id: "b" + Date.now().toString(36), name, at: Date.now(), tier, reps, mode, config: cid, edited: KEYS.filter(k => cfg[k] !== S.repoCfg[k])};
   S.busy = true; S.stop = false; S.ac = new AbortController(); $("#runBtn").disabled = true; $("#stopBtn").hidden = false;
   S.configs[cid] = cfg;
   if (S.db) { try { await S.db.doc("configs/" + cid).set(cfg); await S.db.doc("batches/" + batch.id).set(batch); } catch (e) {} }
@@ -280,23 +298,34 @@ async function startBatch() {
     while (jobs.length && !S.stop) {
       const j = jobs.shift();
       const r = {id: `${batch.id}.${j.sample}.${j.n}`, batch: batch.id, sample: j.sample, n: j.n, model: tier, request: j.request, config: cid, at: Date.now()};
-      try { Object.assign(r, await runOne(j, cfg, tier, S.ac.signal)); }
-      catch (e) { r.error = (e.code ? e.code + ": " : "") + (e.message || String(e)); if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; }
-      S.runs.push(r); done++; prog(); renderRuns();
-      if (S.db) { try { const {_score, ...doc} = r; await S.db.doc("runs/" + r.id).set(doc); } catch (e) { r.error = (r.error ? r.error + "; " : "") + "not saved: " + (e.message || e.code); } }
+      try {
+        await clarify(r, cfg, tier, S.ac.signal);
+        if (r.clarify.questions.length && mode === "ask") r.waiting = true;
+        else { r.clarify.questions.forEach(q => r.clarify.answers[q.id] = {answer: q.default_answer, by: "default"}); await finish(r, cfg, tier, S.ac.signal); }
+      } catch (e) { r.error = (e.code ? e.code + ": " : "") + (e.message || String(e)); if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; }
+      S.runs.push(r); done++; prog(); renderRuns(); await saveRun(r);
     }
   };
   await Promise.all([worker(), worker(), worker()]);
   S.busy = false; $("#runBtn").disabled = false; $("#stopBtn").hidden = true; prog(); renderRuns();
 }
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-answer]"); if (!b) return;
+  const r = S.runs.find(x => x.id === b.dataset.answer); if (!r || !S.sample) return;
+  const box = b.closest(".qform");
+  r.clarify.questions.forEach(q => { const v = box.querySelector(`[data-q="${q.id}"]`).value.trim(); r.clarify.answers[q.id] = v && v !== q.default_answer ? {answer: v, by: "you"} : {answer: q.default_answer, by: "default"}; });
+  b.disabled = true; b.textContent = "Running...";
+  const cfg = S.configs[r.config] || S.cfg;
+  try { delete r.waiting; delete r._score; await finish(r, cfg, r.model, new AbortController().signal); } catch (er) { r.error = (er.code ? er.code + ": " : "") + (er.message || String(er)); }
+  delete r._score; renderRuns(); await saveRun(r);
+});
 
 const ord = id => { const i = S.data.samples.findIndex(s => s.id === id); return i < 0 ? 999 : i; };
 const TESTS = ["systems", "links", "provider", "changed", "reused", "new"];
 function renderRuns() {
-  const all = allRuns();
-  const bl = [{id: "v0", name: "v0 · repository runs", at: 0, tier: "claude -p: opus 1, sonnet 3", edited: []}, ...S.batches];
+  const all = allRuns(); const bl = [...S.batches, ...BASE];
   const rows = bl.map(b => { const rs = all.filter(r => r.batch === b.id); const t = batchStats(rs);
-    return [`<button class="lnk" data-open="${esc(b.id)}">${esc(b.name)}</button>`, esc(b.tier), `<span class="num">${t.runs}${t.err ? " (" + t.err + " failed)" : ""}</span>`, `<span class="num">${pct(t.chk, t.ok)}</span>`, `<span class="num">${pct(t.all, t.gN)}</span>`, `<span class="num">${pct(t.hit, t.tot)}</span>`, `<span class="num">${t.multi ? t.shapeSame + "/" + t.multi : "-"}</span>`, b.edited.length ? chip("warn", b.edited.length + " edited") : chip("ok", "repository")]; });
+    return [`<button class="lnk" data-open="${esc(b.id)}">${esc(b.name)}</button>`, esc(b.tier), `<span class="num">${t.runs}${t.err ? ` (${t.err} failed)` : ""}${t.wait ? ` (${t.wait} wait)` : ""}</span>`, `<span class="num">${pct(t.chk, t.ok)}</span>`, `<span class="num">${pct(t.all, t.gN)}</span>`, `<span class="num">${pct(t.hit, t.tot)}</span>`, `<span class="num">${t.multi ? t.shapeSame + "/" + t.multi : "-"}</span>`, b.edited.length ? chip("warn", b.edited.length + " edited") : chip("ok", "repository")]; });
   $("#batchTable").innerHTML = table(["Batch", "Model", "Runs", "Checks pass", "All gold", "Step recall", "Same levels", "Config"], rows);
   const b = bl.find(x => x.id === S.openBatch) || bl[0];
   const rs = all.filter(r => r.batch === b.id).sort((x, y) => ord(x.sample) - ord(y.sample) || String(x.model).localeCompare(y.model) || x.n - y.n);
@@ -304,36 +333,44 @@ function renderRuns() {
   $("#runList").innerHTML = rs.map(runItem).join("") || `<p class="src">No runs yet.</p>`;
   fitAll();
 }
-document.addEventListener("click", e => { const o = e.target.dataset?.open; if (o) { S.openBatch = o; renderRuns(); $("#batchHead").scrollIntoView({behavior: "smooth", block: "start"}); } });
+document.addEventListener("click", e => { const o = e.target.closest("[data-open]")?.dataset.open; if (o) { S.openBatch = o; renderRuns(); $("#batchHead").scrollIntoView({behavior: "smooth", block: "start"}); } });
+const stepsText = b => b.compose.map(c => `${c.feature}:\n` + c.steps.map(x => `  - ${x.op}: ${x.arg}${x.lines.length ? "   # " + x.lines.join(", ") : ""}`).join("\n")).join("\n");
+function questionsHTML(r) {
+  const c = r.clarify; if (!c) return "";
+  if (r.waiting) return `<div class="qform"><div class="lbl">Questions · the spec waits for your answers</div>${c.questions.map(q => `<label class="qa"><span><b>${esc(q.id)}</b> ${esc(q.question)} ${chip("info", "changes " + q.changes)}</span><input type="text" data-q="${esc(q.id)}" value="${esc(q.default_answer)}"></label>`).join("")}<button class="btn" data-answer="${esc(r.id)}" ${S.sample ? "" : "disabled"}>Continue with these answers</button></div>`;
+  const rows = c.questions.map(q => [`<code>${esc(q.id)}</code>`, esc(q.question), esc(c.answers?.[q.id]?.answer ?? q.default_answer), chip(c.answers?.[q.id]?.by === "you" ? "ok" : "info", c.answers?.[q.id]?.by || "default")]);
+  return `<div><div class="lbl">Questions · ${c.questions.length}</div>${rows.length ? table(["ID", "Question", "Answer", "By"], rows) : "<p>No questions.</p>"}${c.assumptions.length ? `<ul class="src">${c.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</div>`;
+}
 function runItem(r) {
-  const s = scoreRun(r);
-  if (s.error) return `<details><summary><span class="id">${esc(r.sample)}</span><span class="tt"><b>${esc(r.model)} · run ${r.n + 1}</b><small>${esc(s.error)}</small></span>${chip("bad", "error")}</summary><div class="body"><p>${esc(r.request)}</p></div></details>`;
+  const s = scoreRun(r); const req = r.request || labelOf(r.sample)?.request || "";
+  const head = (sum, chips) => `<summary><span class="id">${esc(r.sample)}</span><span class="tt"><b>${esc(r.model)} · run ${(r.n ?? 0) + 1}${sum}</b><small>${esc(req.split("\n")[0])}</small></span><span class="chips">${chips}</span></summary>`;
+  if (s.waiting) return `<details open>${head(" · waits for answers", chip("warn", "waits for you"))}<div class="body"><p class="pre">${esc(req)}</p>${questionsHTML(r)}</div></details>`;
+  if (s.error) return `<details>${head("", chip("bad", "error"))}<div class="body"><p class="pre">${esc(req)}</p><p>${esc(s.error)}</p>${questionsHTML(r)}</div></details>`;
   const miss = s.g ? TESTS.filter(k => !s.g.tests[k]) : null;
   const gchip = !s.g ? chip("info", "no labels") : miss.length ? chip("warn", miss.length + " gold miss") : chip("ok", "gold pass");
   const cchip = s.fails.length ? chip("bad", s.fails.length + " check fail") : chip("ok", "checks pass");
   const b = r.blocks, sp = r.spec;
   const feats = b.features.map(f => [esc(f.system), `<code>${esc(f.id)}</code>`, chip(f.status === "new" ? "ok" : f.status === "changed" ? "info" : "warn", f.status), esc(f.lines.join(", ") || "-")]);
-  const steps = stepsText(b);
   const scope = `systems:\n${b.scope.systems.map(x => `  - ${x.id}: ${x.role}, ${x.change}`).join("\n")}\nlinks:\n${b.scope.links.map(l => `  - ${l.from} -> ${l.to}.${l.uses}`).join("\n") || "  []"}${b.choose.length ? "\nchoose:\n" + b.choose.map(c => `  - ${c.feature}: ${c.pick}   # ${c.rule}: ${c.reason}`).join("\n") : ""}`;
-  return `<details><summary><span class="id">${esc(r.sample)}</span><span class="tt"><b>${esc(r.model)} · run ${(r.n ?? 0) + 1} · ${esc(sp.change_type)} → ${esc(sp.target)}</b><small>${esc((r.request || labelOf(r.sample)?.request || "").split("\n")[0])}</small></span><span class="chips">${cchip}${gchip}</span></summary><div class="body">
-    <div><div class="lbl">Request</div><p class="pre">${esc(r.request || labelOf(r.sample)?.request)}</p></div>
+  return `<details>${head(` · ${esc(sp.change_type)} → ${esc(sp.target)}`, cchip + gchip)}<div class="body">
+    <div><div class="lbl">Request</div><p class="pre">${esc(req)}</p></div>
+    ${questionsHTML(r)}
     <div><div class="lbl">Spec · ${sp.requirements.length} EARS lines</div>${table(["ID", "Line"], sp.requirements.map(q => [`<code>${esc(q.id)}</code>`, esc(q.text)]))}</div>
-    <div><div class="lbl">Scope and provider</div>${cb("scope.yaml", "YAML", scope)}</div>
-    <div><div class="lbl">Features</div>${table(["System", "Feature", "Status", "Lines"], feats)}</div>
-    <div><div class="lbl">Steps</div>${cb("compose.yaml", "YAML", steps)}</div>
+    <div><div class="lbl">Level 1 · scope and provider</div>${cb("scope.yaml", "YAML", scope)}</div>
+    <div><div class="lbl">Level 2 · features</div>${table(["System", "Feature", "Status", "Lines"], feats)}</div>
+    <div><div class="lbl">Level 3 · steps</div>${cb("compose.yaml", "YAML", stepsText(b))}</div>
     ${b.drafts.primitives.length || b.drafts.systems.length ? `<div><div class="lbl">Drafts</div>${cb("drafts.yaml", "YAML", yml(b.drafts))}</div>` : ""}
-    ${b.open_questions.length ? `<div><div class="lbl">Open questions</div><ul>${b.open_questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul></div>` : ""}
     <div><div class="lbl">Checks</div>${s.fails.length ? `<ul>${s.fails.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : "<p>All checks pass.</p>"}</div>
     ${s.g ? `<div><div class="lbl">Gold tests · steps ${s.g.hit} of ${s.g.tot} found, ${s.g.nOps} given</div><p>${TESTS.map(k => chip(s.g.tests[k] ? "ok" : "bad", k)).join(" ")}</p></div>` : ""}
-    <details class="raw"><summary>Full JSON output</summary>${cb(r.id + ".json", "JSON", JSON.stringify({spec: sp, blocks: b}, null, 2))}</details>
+    <details class="raw"><summary>Full JSON output</summary>${cb(r.id + ".json", "JSON", JSON.stringify({clarify: r.clarify, spec: sp, blocks: b}, null, 2))}</details>
   </div></details>`;
 }
 
 /* ---------- start ---------- */
 (async () => {
   try { S.data = await (await fetch("data.json")).json(); } catch (e) { $("#boot").textContent = "The data file did not load."; return; }
-  S.repoCfg = {...S.data.config}; S.cfg = {...S.data.config}; S.configs = {};
-  $("#boot").hidden = true; show(); renderFlow(); renderRunForm(); renderRuns();
+  S.repoCfg = {...S.data.config}; S.cfg = {...S.data.config};
+  $("#boot").hidden = true; renderFlow(); renderRunForm(); renderRuns(); show();
   const claude = window.claude;
   if (!claude?.use) return;
   const [db, sample] = await Promise.all([claude.use("db").catch(() => null), claude.use("sample").catch(() => null)]);
@@ -344,11 +381,11 @@ function runItem(r) {
     if (cur.exists) { const d = cur.data(); KEYS.forEach(k => { if (typeof d[k] === "string") S.cfg[k] = d[k]; }); }
     const bs = await db.collection("batches").orderBy("at", "desc").limit(50).get();
     S.batches = bs.docs.map(d => d.data());
-    const ids = new Set(S.batches.map(b => b.config));
-    for (const id of ids) { const c = await db.doc("configs/" + id).get(); if (c.exists) S.configs[id] = c.data(); }
+    for (const id of new Set(S.batches.map(b => b.config))) { const c = await db.doc("configs/" + id).get(); if (c.exists) S.configs[id] = c.data(); }
     const rs = await db.collection("runs").limit(1000).get();
-    S.runs = rs.docs.map(d => ({...d.data()}));
+    S.runs = rs.docs.map(d => JSON.parse(JSON.stringify(d.data())));
+    if (S.batches.length) S.openBatch = S.batches[0].id;
   } catch (e) { $("#saveState").textContent = "The database did not answer: " + (e.message || e.code); }
-  show(); renderFlow(); renderRuns();
+  renderFlow(); renderRuns(); show();
 })();
 }

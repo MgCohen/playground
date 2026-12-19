@@ -1,33 +1,109 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Spec v0",
+  "title": "Spec v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["summary", "change_type", "target", "confidence", "status", "actors", "entities", "requirements", "open_questions"],
+  "required": [
+    "summary",
+    "change_type",
+    "target",
+    "confidence",
+    "actors",
+    "entities",
+    "requirements"
+  ],
   "properties": {
-    "summary": {"type": "string", "description": "One sentence: what the request wants."},
-    "change_type": {"enum": ["new_feature", "extend", "change_behaviour", "bug_fix", "refactor", "chore", "decision"]},
-    "target": {"type": "string", "description": "One ID from the catalog, or \"new\"."},
-    "new_name": {"type": "string", "description": "Only when target is \"new\": a short name of the new capability."},
-    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
-    "status": {"enum": ["ready", "needs_answers"]},
-    "actors": {"type": "array", "items": {"type": "string"}},
-    "entities": {"type": "array", "items": {"type": "string"}},
+    "summary": {
+      "type": "string",
+      "description": "One sentence: what the request wants"
+    },
+    "change_type": {
+      "enum": [
+        "new_feature",
+        "extend",
+        "change_behaviour",
+        "bug_fix",
+        "refactor",
+        "chore",
+        "decision"
+      ],
+      "description": "The kind of change. Ordered rules in the stage 1 instructions"
+    },
+    "target": {
+      "type": "string",
+      "description": "One capability ID from the context pack, or new"
+    },
+    "new_name": {
+      "type": "string",
+      "description": "Only when target is new: a short name"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Confidence in target and change type, 0 to 1"
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Who starts the behaviour"
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The data that the request names"
+    },
     "requirements": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "pattern", "subject", "text", "source"],
+        "required": [
+          "id",
+          "pattern",
+          "subject",
+          "text",
+          "source"
+        ],
         "properties": {
-          "id": {"type": "string", "pattern": "^R[0-9]+$"},
-          "pattern": {"enum": ["event", "state", "unwanted", "optional", "ubiquitous", "complex"]},
-          "subject": {"type": "string"},
-          "text": {"type": "string"},
-          "source": {"enum": ["request", "inferred"]}
+          "id": {
+            "type": "string",
+            "pattern": "^R[0-9]+$",
+            "description": "R1, R2, ..."
+          },
+          "pattern": {
+            "enum": [
+              "event",
+              "state",
+              "unwanted",
+              "optional",
+              "ubiquitous",
+              "complex"
+            ],
+            "description": "The EARS form of the line"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The part before \"shall\""
+          },
+          "text": {
+            "type": "string",
+            "description": "The full EARS sentence"
+          },
+          "source": {
+            "enum": [
+              "request",
+              "inferred"
+            ],
+            "description": "request: from the request text. inferred: added by the model"
+          }
         }
-      }
-    },
-    "open_questions": {"type": "array", "maxItems": 3, "items": {"type": "string"}}
+      },
+      "description": "EARS lines: one testable behaviour each, with an ID that later steps use"
+    }
   }
 }

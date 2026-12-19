@@ -1,0 +1,226 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.0471305,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the author's email address come from? The Note has only AuthorId.",
+        "changes": "requirement",
+        "default_answer": "Add a lookup of the author's email by AuthorId through a new port (an interface the app calls to get the email)."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the email be a new automation slice that reacts to NoteCreated, like log-note-created?",
+        "changes": "target",
+        "default_answer": "Yes, add a new automation slice (send-note-created-email) that reacts to NoteCreated."
+      },
+      {
+        "id": "Q3",
+        "question": "How is the email sent: a real provider (SMTP or API), or a port with a fake or logging sender for now?",
+        "changes": "requirement",
+        "default_answer": "A port (IEmailSender) with a fake sender. No real provider yet."
+      }
+    ],
+    "assumptions": [
+      "The email goes out after NoteCreated is published, not inside the create-note handler.",
+      "If the email fails, the note stays created and the error is logged.",
+      "The email has a fixed short subject and body that include the note title.",
+      "The existing log-note-created slice stays unchanged.",
+      "No opt-out or user setting for emails is needed."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Add a lookup of the author's email by AuthorId through a new port (an interface the app calls to get the email).",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, add a new automation slice (send-note-created-email) that reacts to NoteCreated.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "A port (IEmailSender) with a fake sender. No real provider yet.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new automation slice that emails the author when a note is created, using ports for email lookup and sending.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "send-note-created-email",
+    "confidence": 0.85,
+    "actors": [
+      "author",
+      "NoteCreated event"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "AuthorId",
+      "Author email",
+      "IEmailSender",
+      "Author email lookup port"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "send-note-created-email slice",
+        "text": "When NoteCreated is published, the send-note-created-email slice shall send an email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "send-note-created-email slice",
+        "text": "When NoteCreated is handled, the send-note-created-email slice shall get the author's email address by AuthorId through the email lookup port.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "send-note-created-email slice",
+        "text": "The send-note-created-email slice shall send the email through the IEmailSender port.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "fake email sender",
+        "text": "The fake email sender shall be the IEmailSender implementation, with no real provider.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "send-note-created-email slice",
+        "text": "The send-note-created-email slice shall send an email with a fixed short subject and a body that includes the note title.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "send-note-created-email slice",
+        "text": "If the email fails to send, then the send-note-created-email slice shall log the error and leave the note created.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "log-note-created slice",
+        "text": "The log-note-created slice shall keep its current behaviour.",
+        "source": "request"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "send-note-created-email",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "send-note-created-email",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "lookup author email by AuthorId through the email lookup port",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "email, fixed short subject and body with note title",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "send email through IEmailSender port (fake sender, no real provider)",
+            "lines": [
+              "R1",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "email send failed",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log the send error, keep the note created",
+            "lines": [
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "lookup-author-email",
+          "does": "Gets the email address of an author by AuthorId through a port",
+          "needed_by": "send-note-created-email"
+        },
+        {
+          "name": "send-via-email-port",
+          "does": "Sends an email through the IEmailSender port, with a fake implementation that sends nothing real",
+          "needed_by": "send-note-created-email"
+        },
+        {
+          "name": "log-error",
+          "does": "Writes an error log line",
+          "needed_by": "send-note-created-email"
+        }
+      ],
+      "systems": [
+        {
+          "need": "Author email lookup by AuthorId",
+          "reason": "No catalog system has a feature that gives the email address of an author. Notes owns Author but has no such feature."
+        }
+      ]
+    }
+  },
+  "error": null
+}

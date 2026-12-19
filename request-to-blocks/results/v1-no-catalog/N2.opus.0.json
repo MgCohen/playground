@@ -1,0 +1,216 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.1049874,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How does a note get tags: when it is created, or with a new command on an existing note?",
+        "changes": "target",
+        "default_answer": "When it is created, as an optional Tags field on CreateNoteRequest"
+      },
+      {
+        "id": "Q2",
+        "question": "Does the list filter use one tag, or several tags?",
+        "changes": "requirement",
+        "default_answer": "One tag"
+      },
+      {
+        "id": "Q3",
+        "question": "Should tag matching ignore case?",
+        "changes": "requirement",
+        "default_answer": "Yes, ignore case"
+      }
+    ],
+    "assumptions": [
+      "Tags are plain text strings stored as a list on Note in the notebook capability.",
+      "The tag filter on list-notes is optional. With no tag, the list shows all notes of the author.",
+      "Empty tags and duplicate tags on one note are removed. There is no other limit on tags.",
+      "NoteCreated carries the tags. log-note-created does not change.",
+      "delete-note and ping do not change."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "When it is created, as an optional Tags field on CreateNoteRequest",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "One tag",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, ignore case",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let authors add optional tags to a note when they create it, and filter the list of notes by one tag, ignoring case.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "CreateNoteRequest",
+      "NoteCreated",
+      "NoteRepository",
+      "NoteStore"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest with a Tags list is handled, the create-note slice shall store the tags on the new Note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest without Tags is handled, the create-note slice shall create the Note with an empty tag list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has empty or duplicate tags, the create-note slice shall remove them before it stores the Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a Note is created, the create-note slice shall publish NoteCreated with the tags of the Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When an author lists notes with a tag filter, the list-notes slice shall return only the notes of the author that have that tag.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the list-notes slice compares the tag filter with the tags of a note, the list-notes slice shall ignore case.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When an author lists notes without a tag filter, the list-notes slice shall return all notes of the author.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R5",
+          "R6",
+          "R7"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "transform",
+            "arg": "tags of request: drop empty and duplicate tags; missing tags -> empty list",
+            "lines": [
+              "R2",
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "tags, note tags of new note",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "tag filter given",
+            "lines": [
+              "R5",
+              "R7"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, with tag equal to filter ignoring case, if filter given",
+            "lines": [
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "all notes of author, if no filter",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

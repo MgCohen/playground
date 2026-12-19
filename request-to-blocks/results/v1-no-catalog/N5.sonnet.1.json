@@ -1,0 +1,243 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.0438565,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the author's email address come from? The Note has only AuthorId, so there is no email field.",
+        "changes": "requirement",
+        "default_answer": "Look it up from an existing author/user source by AuthorId. Add a lookup port (interface) for it."
+      },
+      {
+        "id": "Q2",
+        "question": "Should this be a new automation slice that reacts to NoteCreated, like log-note-created?",
+        "changes": "target",
+        "default_answer": "Yes, add a new automation slice (send-note-created-email) that reacts to NoteCreated."
+      },
+      {
+        "id": "Q3",
+        "question": "What should the email say, and how is it sent (SMTP, provider, or a sender interface only)?",
+        "changes": "requirement",
+        "default_answer": "Short email with the note title. Add an email sender interface with a fake/log implementation. No real provider yet."
+      }
+    ],
+    "assumptions": [
+      "Send the email once for each NoteCreated event.",
+      "If sending fails, the note is still created. The failure is logged.",
+      "Existing slices (create-note, log-note-created) do not change.",
+      "No retry or opt-out setting is needed.",
+      "Email is sent to the note's author only."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Look it up from an existing author/user source by AuthorId. Add a lookup port (interface) for it.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, add a new automation slice (send-note-created-email) that reacts to NoteCreated.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Short email with the note title. Add an email sender interface with a fake/log implementation. No real provider yet.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new automation slice that emails the note's author when a note is created, using an author email lookup port and an email sender interface with a fake/log implementation.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "send-note-created-email",
+    "confidence": 0.9,
+    "actors": [
+      "NoteCreated event"
+    ],
+    "entities": [
+      "NoteCreated",
+      "Note",
+      "AuthorId",
+      "Author email address",
+      "Email message",
+      "IAuthorEmailLookup",
+      "IEmailSender"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "send-note-created-email slice",
+        "text": "When NoteCreated is published, the send-note-created-email slice shall send one email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "send-note-created-email slice",
+        "text": "The send-note-created-email slice shall look up the author's email address by AuthorId through a lookup port.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "send-note-created-email slice",
+        "text": "The send-note-created-email slice shall write a short email body that contains the note title.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "send-note-created-email slice",
+        "text": "The send-note-created-email slice shall send the email through an email sender interface that has a fake or log implementation.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "send-note-created-email slice",
+        "text": "If sending the email fails, then the send-note-created-email slice shall log the failure and leave the created note in place.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "send-note-created-email slice",
+        "text": "If no email address is found for the AuthorId, then the send-note-created-email slice shall log the problem and send no email.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only smtp-mailer is in use, and plain email to one person fits it."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "send-note-created-email",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "send-note-created-email",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author email of note, by AuthorId (lookup port)",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author email found",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log-message: no email for AuthorId, send no email",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note title -> short email body",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R1",
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "email send failed",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log-message: email send failure, keep note",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log-message",
+          "does": "Writes a log line for a problem or a failure",
+          "needed_by": "send-note-created-email"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

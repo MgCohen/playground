@@ -1,0 +1,181 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0361672,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the list stay stale: in the list-notes view (server side, e.g. cached or stored read model), or in a UI that shows the list?",
+        "changes": "target",
+        "default_answer": "In the list-notes view or its data: it still returns deleted notes after delete-note runs."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the deleted note vanish from the list at once, with no refresh?",
+        "changes": "requirement",
+        "default_answer": "Yes, the note must vanish at once after NoteDeleted."
+      }
+    ],
+    "assumptions": [
+      "The catalog has no UI module, so the fix is in the notebook capability or the list-notes slice.",
+      "The delete-note slice already removes the note from the repository.",
+      "No change to the DeleteNoteRequest or NoteDeleted messages is needed.",
+      "Existing behavior for not-found errors stays the same."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "In the list-notes view or its data: it still returns deleted notes after delete-note runs.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, the note must vanish at once after NoteDeleted.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Fix list-notes so a deleted note no longer appears in the list after NoteDeleted, with no refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "NoteDeleted",
+      "DeleteNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note has been deleted by delete-note, the list-notes slice shall not return that note in the next list of the author's notes.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When NoteDeleted is raised, the list-notes slice shall drop the deleted note from its data at once, with no refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall return only notes that exist in the NoteRepository.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "delete-note slice",
+        "text": "If the note to delete is not found, then the delete-note slice shall return the same not found error as today.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "drop-deleted-note",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, only notes in note repository",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "drop-deleted-note",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, list-notes data",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else same not found error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, note repository",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

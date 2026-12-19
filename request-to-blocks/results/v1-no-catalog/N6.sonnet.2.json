@@ -1,0 +1,327 @@
+{
+  "id": "N6",
+  "model": "sonnet",
+  "cost_usd": 0.0468516,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How is the reminder delivered (log line, email, push, or in-app list)?",
+        "changes": "requirement",
+        "default_answer": "A log line written by a new automation slice, like log-note-created."
+      },
+      {
+        "id": "Q2",
+        "question": "Is the due date optional, and can it be set on create and changed later?",
+        "changes": "change_type",
+        "default_answer": "Optional. Set on create-note, plus a new slice to change it later."
+      },
+      {
+        "id": "Q3",
+        "question": "Should the reminder fire at the start of the due date, or at a set time?",
+        "changes": "requirement",
+        "default_answer": "At the start of the due date (00:00 UTC)."
+      }
+    ],
+    "assumptions": [
+      "Due date is a date only, with no time of day or time zone.",
+      "Past due dates are rejected on create.",
+      "Deleting a note cancels its reminder.",
+      "The Note record in notebook gets a nullable DueDate field.",
+      "Each note sends one reminder only."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "A log line written by a new automation slice, like log-note-created.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Optional. Set on create-note, plus a new slice to change it later.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "At the start of the due date (00:00 UTC).",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an optional due date to notes, set on create or changed by a new slice, and write a one-time reminder log line at 00:00 UTC on the due date.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "actors": [
+      "user",
+      "scheduler"
+    ],
+    "entities": [
+      "Note",
+      "DueDate",
+      "CreateNoteRequest",
+      "NoteCreated",
+      "NoteDeleted",
+      "Reminder"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall have an optional DueDate field that holds a date only, with no time of day or time zone.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has a DueDate, the create-note slice shall store the DueDate on the new Note.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "create-note slice",
+        "text": "If the DueDate of a CreateNoteRequest is in the past, then the create-note slice shall reject the request.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "change-due-date slice",
+        "text": "When a user asks to change the DueDate of an existing Note, the change-due-date slice shall update the DueDate of that Note.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "remind-note-due automation slice",
+        "text": "When the time reaches 00:00 UTC on the DueDate of a Note, the remind-note-due automation slice shall write one reminder log line for that Note.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "remind-note-due automation slice",
+        "text": "The remind-note-due automation slice shall write only one reminder for each Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When a Note is deleted, the delete-note slice shall cancel the reminder of that Note.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "scheduler",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "schedule-at"
+        },
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "cancel-job"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "change-due-date",
+        "status": "new",
+        "lines": [
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "remind-note-due",
+        "status": "new",
+        "lines": [
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R7"
+        ]
+      },
+      {
+        "system": "scheduler",
+        "id": "schedule-at",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "scheduler",
+        "id": "cancel-job",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "due date not in the past",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "due date, note",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.schedule-at",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "change-due-date",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "due date not in the past",
+            "lines": []
+          },
+          {
+            "op": "transform",
+            "arg": "due date of note",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.cancel-job",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.schedule-at",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "remind-note-due",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "JobDue",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "note of job",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists and reminder not sent",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "write reminder log line",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, reminder sent",
+            "lines": [
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "call",
+            "arg": "scheduler.cancel-job",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "write-log-line",
+          "does": "Writes one line to the application log",
+          "needed_by": "remind-note-due"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

@@ -1,0 +1,212 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.10410459999999999,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Note has no body field. Should import keep only the title, or add a Body field to Note?",
+        "changes": "target",
+        "default_answer": "Keep only the title, taken from the first heading, or from the file name if there is no heading"
+      },
+      {
+        "id": "Q2",
+        "question": "Does one import request take one file or many files?",
+        "changes": "requirement",
+        "default_answer": "Many files in one request"
+      },
+      {
+        "id": "Q3",
+        "question": "If one file is invalid (for example, no title or a title that is too long), skip it or fail the whole import?",
+        "changes": "requirement",
+        "default_answer": "Skip it and report it in the result"
+      }
+    ],
+    "assumptions": [
+      "The change is a new command slice, import-notes, in the notebook module.",
+      "The request gives the AuthorId, and all imported notes belong to that author.",
+      "The request gives the Markdown file content as text. It does not read files from disk.",
+      "Imported titles use the same rules as create-note, and each imported note raises NoteCreated, so log-note-created also runs for it.",
+      "The import does not check for duplicates. A note with the same title is created again."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Keep only the title, taken from the first heading, or from the file name if there is no heading",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Many files in one request",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Skip it and report it in the result",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an import-notes command slice that creates notes for one author from many Markdown texts, using each file's first heading or file name as the title.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "import-notes",
+    "confidence": 0.7,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "ImportNotesRequest",
+      "Markdown file (file name, content text)",
+      "Note",
+      "AuthorId",
+      "Title",
+      "NoteCreated",
+      "Import result",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an ImportNotesRequest with an AuthorId and many Markdown files arrives, the ImportNotes handler shall create one Note for that author for each valid file.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When a Markdown file has a heading, the ImportNotes handler shall use the text of the first heading as the Note title.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When a Markdown file has no heading, the ImportNotes handler shall use the file name without its extension as the Note title.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a file gives an empty title or a title longer than the create-note maximum length, then the ImportNotes handler shall skip that file, report it in the import result, and still import the other files.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When the ImportNotes handler creates a Note, the ImportNotes handler shall raise NoteCreated for that Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an import finishes, the ImportNotes handler shall return a result that lists the created notes and the skipped files with their reasons.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotes handler",
+        "text": "The ImportNotes handler shall create a Note even when the author already has a Note with the same title.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "request has AuthorId and Markdown files",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "each file -> title from text of first heading",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "file with no heading -> title from file name without extension",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty and not longer than create-note max length; else skip file with reason",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "new note for author with title, notes (no same-title check)",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "created notes and skipped files with reasons -> import result",
+            "lines": [
+              "R4",
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

@@ -13,4 +13,4 @@ A sample VSA app. One feature module, Notebook. Each slice has a request or even
 | log-note-created | automation slice | Reacts to NoteCreated and writes a log line |
 | ping | capability | Health check |
 
-No other capability exists.
+No other capability exists in the app. Other systems (email, scheduler, files, search) are in the system catalog below.

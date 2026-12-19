@@ -1,0 +1,263 @@
+{
+  "id": "M1",
+  "model": "sonnet",
+  "cost_usd": 0.0487431,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Which push provider or channel should be used (e.g. FCM, APNs, a new INotificationSender port)?",
+        "changes": "requirement",
+        "default_answer": "Add a new notification sender port with a fake/log implementation; no real provider yet."
+      },
+      {
+        "id": "Q2",
+        "question": "NoteDeleted only has the note Id. May we add AuthorId to NoteDeleted (and DeleteNoteRequest) so we know who to notify?",
+        "changes": "requirement",
+        "default_answer": "Yes, add AuthorId to NoteDeleted, filled from the note before delete."
+      },
+      {
+        "id": "Q3",
+        "question": "Should this be a new automation slice that reacts to NoteDeleted, like log-note-created?",
+        "changes": "target",
+        "default_answer": "Yes, new automation slice notify-note-deleted; delete-note stays unchanged except for the event data."
+      }
+    ],
+    "assumptions": [
+      "Notification text is a short fixed message with the note title.",
+      "Push failure does not undo the delete.",
+      "No device token store exists, so the sender port takes the AuthorId and resolves the device itself.",
+      "No notification is sent when delete fails with not found."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Add a new notification sender port with a fake/log implementation; no real provider yet.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, add AuthorId to NoteDeleted, filled from the note before delete.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, new automation slice notify-note-deleted; delete-note stays unchanged except for the event data.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new automation slice that sends the author a push notification (through a new sender port with a fake/log implementation) when a note is deleted, and add AuthorId to NoteDeleted.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "notify-note-deleted",
+    "confidence": 0.85,
+    "actors": [
+      "Author",
+      "NoteDeleted event"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "AuthorId",
+      "INotificationSender",
+      "Notification"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "notify-note-deleted slice",
+        "text": "When NoteDeleted is published, the notify-note-deleted slice shall send a push notification to the author through the notification sender port.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "notify-note-deleted slice",
+        "text": "The notify-note-deleted slice shall use a short fixed message that contains the note title.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "INotificationSender",
+        "text": "The INotificationSender port shall take the AuthorId and the message, and shall resolve the device itself.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "fake notification sender",
+        "text": "The fake notification sender shall write a log line for each notification and shall not call a real provider.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When a note is deleted, the delete-note slice shall fill AuthorId of NoteDeleted from the note before the delete.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "delete-note slice",
+        "text": "If the note is not found, then the delete-note slice shall return the not found error and shall not publish NoteDeleted, so no notification is sent.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "notify-note-deleted slice",
+        "text": "If sending the push notification fails, then the notify-note-deleted slice shall keep the delete in place.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "notify-note-deleted",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "send-notification",
+        "status": "new",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "note by id",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not found error, no event",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, notes",
+            "lines": []
+          },
+          {
+            "op": "publish",
+            "arg": "NoteDeleted with AuthorId from the note",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "notify-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "short fixed message with note title",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "notes.send-notification",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "send failure is caught, delete stays",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "send-notification",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "AuthorId and message given",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "device of author",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "write-log-line",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "write-log-line",
+          "does": "Writes one log line for a notification, without calling a real provider",
+          "needed_by": "send-notification"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

@@ -1,0 +1,190 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.042046299999999995,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the list stay stale: in the list-notes view/presenter (cached or stored data), or in the delete-note slice (not removing the note from the repository)?",
+        "changes": "target",
+        "default_answer": "The list-notes view or NotebookPresenter keeps old data and is not updated after NoteDeleted."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the list update by itself right after a delete (react to NoteDeleted), or is a fix on the next read enough?",
+        "changes": "requirement",
+        "default_answer": "Update right after delete, by reacting to NoteDeleted."
+      }
+    ],
+    "assumptions": [
+      "This is a bug fix to existing behavior, not a new slice.",
+      "Delete-note already removes the note from the repository and emits NoteDeleted.",
+      "The fix covers only the notebook list, not other views.",
+      "No change to the DeleteNoteRequest or NoteDeleted message shape.",
+      "Tests will be added for the delete-then-list case."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "The list-notes view or NotebookPresenter keeps old data and is not updated after NoteDeleted.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Update right after delete, by reacting to NoteDeleted.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Deleted notes must disappear from the author's note list right after deletion, without a refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.8,
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NotebookPresenter",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes view",
+        "text": "When NoteDeleted is raised, the list-notes view shall remove the deleted note from the stored list data.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When NoteDeleted is raised, the NotebookPresenter shall drop the deleted note from its cached data.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "complex",
+        "subject": "list-notes view",
+        "text": "While a note was deleted, when an author lists notes without a refresh, the list-notes view shall not return the deleted note.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "list-notes view",
+        "text": "The list-notes view shall keep the notes that were not deleted in the list after a delete.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "remove-note-from-list",
+        "status": "new",
+        "lines": [
+          "R1"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "drop-cached-note",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "remove-note-from-list",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, stored list data",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "drop-cached-note",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, NotebookPresenter cached data",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted, from stored list data",
+            "lines": [
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "deleted note not in result, other notes kept",
+            "lines": [
+              "R3",
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

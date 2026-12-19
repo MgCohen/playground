@@ -6,6 +6,8 @@ A spike of the full playbook flow: one change request in, three levels out. The 
 
 ```
 request text
+  → clarify: claude -p, clarify/prompt.md, clarify/clarify.schema.json  → questions with default answers
+  → answers: the user, or the default answers (run.py uses the defaults)
   → stage 1: claude -p, stage1/prompt.md, stage1/spec.schema.json      (from request-to-spec, prompt v1)
   → spec: change type, target, EARS lines R1..Rn
   → stage 2: claude -p, stage2/prompt.md, stage2/blocks.schema.json
@@ -75,7 +77,22 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
-## Findings
+## Results (v1: with the clarify step)
+
+The spec has no questions: the clarify step asks them first, and the spec waits for the answers. `run.py` uses the default answers. The clarify step and stage 1 also read the system catalog.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| Code checks pass | 100% | 94% |
+| All gold tests pass | 64% | 70% |
+| Step recall | 97% | 97% |
+| Cost for each run (USD) | 0.116 | 0.048 |
+
+- The default answers make the scope wider than the labels. Example: P1 asks "send the email at once, or after the 10 seconds of undo?", and the default answer "after" adds the `scheduler`.
+- Without the system catalog (`results/v1-no-catalog`), the default answers add a new email port in place of `smtp-mailer`.
+- Next: give each sample fixed answers (facts), so that the labels and the answers agree.
+
+## Findings (v0)
 
 1. **The levels 1 and 2 are reliable.** Systems, links and the provider are correct in all runs. Code can check the provider rule, so the model only reads the catalog.
 2. **The variance is in side effects.** In 4 of 11 samples, Sonnet does not always give the same features. Example: N6 cancels the reminder job on delete in 3 of 4 runs. The model decides how far to follow a consequence.

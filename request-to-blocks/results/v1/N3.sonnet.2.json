@@ -1,0 +1,141 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0448388,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Is the stale list a bug in the list-notes slice (it should show the delete at once), or is the list held in a client or cache outside this app?",
+        "changes": "target",
+        "default_answer": "Bug in the list-notes slice or the notebook repository/store: the deleted note is still returned."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the fix make the list update at once after delete, with no manual refresh?",
+        "changes": "requirement",
+        "default_answer": "Yes, the list must not show a deleted note on the next read."
+      }
+    ],
+    "assumptions": [
+      "The delete itself works and the note is removed from the NoteRepository.",
+      "No new capability or system is needed; the fix stays in the notes app.",
+      "The fix does not change the DeleteNoteRequest or NoteDeleted contract.",
+      "Existing delete-note behavior (not found error) stays the same."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Bug in the list-notes slice or the notebook repository/store: the deleted note is still returned.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, the list must not show a deleted note on the next read.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Fix the list of notes so it does not return a note after it is deleted.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "NoteStore",
+      "NoteDeleted"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "complex",
+        "subject": "list-notes slice",
+        "text": "While a note has been deleted, when the author lists notes, the list-notes slice shall not return the deleted note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a delete of a note completes, the list-notes slice shall return the list without that note on the next read, with no manual refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "delete-note slice",
+        "text": "The delete-note slice shall keep the DeleteNoteRequest and NoteDeleted contract and the not found error unchanged.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R3"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted, from the note repository on every read",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "remove",
+            "arg": "note, notes (in the repository, before NoteDeleted)",
+            "lines": [
+              "R2",
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

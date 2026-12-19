@@ -223,6 +223,29 @@ select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .pre{white-space:pre-wrap}
 details.raw>summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4px 0}
 #runState,#saveState{font-size:13px;color:var(--muted)}
+
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
+.jt{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-x:auto}
+.jt ul{list-style:none;margin:0;padding:0 0 0 18px;display:block;border-left:1px dashed var(--line)}
+.jt>ul{padding-left:0;border:0}
+.jt li{margin:0}
+.jt li.shut>ul{display:none}
+.jt .tr{display:flex;align-items:center;gap:6px;min-height:30px;white-space:nowrap}
+.jt .tg{width:22px;height:22px;flex:none;border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0}
+.jt .tg::before{content:"\25BE"}.jt li.shut>.tr .tg::before{content:"\25B8"}.jt .tg.none::before{content:"\00B7"}
+.jt .k{font:600 13px var(--mono);color:var(--fg);background:none;border:0;padding:2px 4px;border-radius:4px;cursor:pointer}
+.jt .k em{font:400 11px var(--body);color:var(--muted);margin-left:6px;font-style:normal}
+.jt li.hit>.tr .k{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
+.jt .ty{font:12px var(--mono);color:var(--muted)}
+.jt .val{font:13px var(--mono);color:var(--ok);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60ch}
+.jt .v{font:500 11px var(--mono);font-style:normal;background:var(--accent-soft);color:var(--accent);border-radius:99px;padding:1px 7px}
+.jn{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;white-space:normal}
+.jn b{font-family:var(--mono);margin-right:6px}.jn .hint{color:var(--muted)}
+nav.subtabs small{font:600 10px var(--mono);color:var(--muted)}
+.qform{display:flex;flex-direction:column;gap:10px;background:var(--warn-soft);border-radius:8px;padding:12px}
+.qa{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.qa input{width:100%}
+.mm{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
 </style>
 </head><body>
 <div class="wrap">
@@ -236,8 +259,8 @@ details.raw>summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4p
 
   <section class="tab" data-p="shapes" hidden>
     <div class="card">
-      <div><div class="lbl">Flow</div><p>Request → spec (stage 1) → scope, provider, features and steps (stage 2) → code checks and gold tests.</p></div>
-      <div><div class="lbl">This tab</div><p>For each output: the template of the shape, and the real output of one run. Select another batch to see the output of your own runs.</p></div>
+      <div><div class="lbl">Flow</div><p>Request → questions → spec → level 1 scope → level 2 features → level 3 steps → code checks and gold tests.</p></div>
+      <div><div class="lbl">This tab</div><p>Levels explains the terms. Each other sub-tab gives the template of one output as a tree, and the real output of one run. Select a name in a tree to see its note and the matching parts. The text form is in the Text fold.</p></div>
     </div>
     <nav class="subtabs" id="subtabs" role="tablist"></nav>
     <section class="sub" id="shapeBody"></section>
@@ -245,9 +268,25 @@ details.raw>summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4p
 
   <section class="tab" data-p="flow" hidden>
     <div class="card">
-      <div><div class="lbl">This tab</div><p>The four steps of the flow. Edit the instructions and catalogs of steps 1 and 2. Each run keeps a copy of the text that it used.</p></div>
+      <div><div class="lbl">This tab</div><p>The six steps of the flow. Select a step in the graph to open it. Edit the instructions and catalogs of the model steps.</p></div>
       <p id="saveState"></p>
     </div>
+    <div class="mm" id="flowGraph" data-go="A:s1,B:s2,C:s3,D:s4,E:s5,F:s6"><div class="cap">Flow · the spec starts only when each question has an answer</div><div class="legend"><span><b style="--c:var(--accent)"></b>data</span><span><b style="--c:var(--muted);border-top-style:dashed"></b>input</span></div>
+<pre class="mermaid">flowchart LR
+  R["Request"] --> A["1 Clarify<br/>model"]
+  A --> B{"2 Answers<br/>you or default"}
+  B --> C["3 Spec<br/>model"]
+  C --> D["4 Blocks<br/>model"]
+  D --> E["5 Code checks"]
+  E --> F["6 Gold tests"]
+  CP[("Context pack")] -.-> A
+  CP -.-> C
+  SC[("System catalog")] -.-> A
+  SC -.-> C
+  SC -.-> D
+  SC -.-> E
+  PC[("Primitive catalog")] -.-> D
+  LB[("Labels")] -.-> F</pre></div>
     <div id="flowBody"></div>
   </section>
 
@@ -261,6 +300,7 @@ details.raw>summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4p
       <div class="row">
         <label>Model <select id="tier"><option value="default">Default</option><option value="complex">Complex</option></select></label>
         <label>Runs for each sample <select id="reps"><option>1</option><option>2</option><option>3</option></select></label>
+        <label>On questions <select id="qmode"><option value="default">Use default answers</option><option value="ask">Stop and ask me</option></select></label>
         <label>Batch name <input type="text" id="bname" placeholder="optional"></label>
       </div>
       <div class="row"><button class="btn" id="runBtn">Run</button><button class="btn alt" id="stopBtn" hidden>Stop</button><span id="runState"></span></div>
@@ -270,6 +310,45 @@ details.raw>summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4p
     <div class="fl" id="runList"></div>
   </section>
 </div>
+
+<template id="levelsTpl">
+  <div class="card"><h2>Three levels: each level answers one question</h2><p>The levels go from large to small. Each level uses the output of the level before it.</p>
+  <div class="mm"><pre class="mermaid">flowchart TB
+  SP["Spec: EARS lines R1..Rn"] --> L1
+  L1["Level 1 · Scope<br/>Which systems does the change touch?<br/>notes extends, smtp-mailer is called"] --> L2
+  L2["Level 2 · Features<br/>What does each system do?<br/>archive-note new, list-notes changed, send-email reused"] --> L3
+  L3["Level 3 · Steps<br/>How does each new or changed feature work?<br/>check, move, publish"]</pre></div></div>
+  <div class="card"><h2>Ontology: the terms and their relations</h2><p>The system catalog holds the left part. The flow writes the right part for each request.</p>
+  <div class="mm"><pre class="mermaid">flowchart LR
+  subgraph CAT [System catalog]
+    SYS[System] -->|owns| ENT[Entity]
+    SYS -->|publishes| EV[Event]
+    SYS -->|gives| FC[Catalog feature]
+  end
+  subgraph OUT [Output of the flow]
+    SC[Scope] -->|lists| TS[Touched system]
+    TS -->|calls through a link| FC
+    F[Feature] -->|covers| EARS[EARS line]
+    F -->|is made of| ST[Step]
+    ST -->|is one| PR[Primitive]
+  end
+  TS -.->|is a| SYS
+  F -.->|changed or reused| FC
+  ST -.->|on or publish| EV</pre></div></div>
+  <div class="card"><h2>Terms</h2><div class="tw"><table><thead><tr><th>Term</th><th>Meaning</th><th>Level</th><th>Example</th></tr></thead><tbody>
+  <tr><td>System</td><td>A part that owns its entities</td><td>Catalog, 1</td><td><code>notes</code>, <code>smtp-mailer</code></td></tr>
+  <tr><td>Tier</td><td>App, service or infrastructure</td><td>Catalog</td><td><code>smtp-mailer</code>: service</td></tr>
+  <tr><td>Entity</td><td>A thing that a system stores</td><td>Catalog</td><td><code>Note</code>, <code>Author</code></td></tr>
+  <tr><td>Event</td><td>A fact that a system publishes</td><td>Catalog, 3</td><td><code>NoteCreated</code></td></tr>
+  <tr><td>Link</td><td>One system calls a feature of another</td><td>1</td><td><code>notes</code> to <code>send-email</code></td></tr>
+  <tr><td>Provider</td><td>The system picked for a shared feature</td><td>1</td><td><code>smtp-mailer</code>: in_use</td></tr>
+  <tr><td>Feature</td><td>One behaviour of one system</td><td>2</td><td><code>archive-note</code>: new</td></tr>
+  <tr><td>EARS line</td><td>One testable behaviour of the spec</td><td>Spec, 2</td><td>R1: When the user archives</td></tr>
+  <tr><td>Step</td><td>One primitive and its argument</td><td>3</td><td><code>move: note, notes to archive</code></td></tr>
+  <tr><td>Primitive</td><td>A step kind from a fixed list</td><td>Catalog, 3</td><td><code>check</code>, <code>move</code></td></tr>
+  </tbody></table></div></div>
+</template>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
 <script src="app.js"></script>
 </body></html>
