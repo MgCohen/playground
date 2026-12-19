@@ -1,10 +1,11 @@
 """Run the full flow on each sample: request -> split -> for each change: clarify -> spec (stage 1) -> blocks (stage 2).
 
 The split step makes one change for each intent. The clarify step asks only about material gaps (OpenSpec rule), and
-records assumptions for minor gaps. The runner has no user: each sample gives its facts (samples/facts.json). A change
-with a question stops before the spec, and the run records it as "asks".
+records assumptions for minor gaps. Each sample gives its facts (samples/facts.json). If a change has questions, the
+test user (answer step, a fixed model for all runs) answers them from the sample answer sheet (samples/answers.json).
+With --no-answers, a change with a question stops before the spec, and the run records it as "asks" (v4, v5).
 
-Usage: python run.py --model sonnet --repeats 3 --out results/<name> [--only N1 P1]
+Usage: python run.py --model sonnet --repeats 3 --out results/<name> [--only N1 P1] [--answer-model sonnet]
 Each run writes results/<name>/<id>.<model>.<n>.json with the spec and the blocks.
 """
 import argparse, json, subprocess, pathlib
@@ -42,7 +43,18 @@ def context_text():
     return (ROOT / "stage1" / "notes-app.md").read_text() + "\n## System catalog\n\n" + (ROOT / "catalog" / "systems.yaml").read_text()
 
 
-def run_change(model, ch, facts, context, others):
+ANSWER_MODEL = "sonnet"  # the test user: one fixed model, so that each model under test gets the same answers
+ANSWER_SHEET = {}  # sample id -> answer sheet; empty = no test user (v4, v5 behaviour)
+
+
+def answer(sid, questions):
+    """The test user: answers each question from the sample answer sheet, or gives the recommended option."""
+    out, cost, err = claude(ANSWER_MODEL, ROOT / "answer" / "prompt.md", ROOT / "answer" / "answer.schema.json",
+                            f"QUESTIONS:\n{json.dumps(questions, indent=2)}\nANSWER SHEET:\n{ANSWER_SHEET[sid]}")
+    return (out or {}).get("answers"), cost, err
+
+
+def run_change(model, ch, facts, context, others, sid):
     """One change: clarify, then spec and blocks. A change with questions stops: the user must answer first."""
     clar, cost, err = claude(model, ROOT / "clarify" / "prompt.md", ROOT / "clarify" / "clarify.schema.json",
                              f"CONTEXT:\n{context}\nREQUEST:\n{ch['request']}\nFACTS:\n{facts or 'None.'}\nOTHER CHANGES:\n{others}")
@@ -50,10 +62,21 @@ def run_change(model, ch, facts, context, others):
     if not clar:
         return cost
     clar["facts"] = facts
+    lines = [f"Assumption: {a}" for a in clar["assumptions"]]
     if clar["questions"]:
-        ch["asks"] = True  # OpenSpec rule: a material gap goes to the user before the spec. The runner has no user.
-        return cost
-    answers = "\n".join(f"Assumption: {a}" for a in clar["assumptions"]) or "No questions."
+        # OpenSpec rule: a material gap goes to the user before the spec.
+        if sid not in ANSWER_SHEET:
+            ch["asks"] = True
+            return cost
+        got, ca, ea = answer(sid, clar["questions"])
+        cost += ca
+        ch["answers"] = got
+        if not got:
+            ch["error"] = ea or "no answers"
+            return cost
+        q = {x["id"]: x["question"] for x in clar["questions"]}
+        lines = [f"{a['id']}: {q.get(a['id'], '')} Answer: {a['answer']}" for a in got] + lines
+    answers = "\n".join(lines) or "No questions."
     out1, c1, e1 = claude(model, ROOT / "stage1" / "prompt.md", stage1_schema(),
                           f"CONTEXT:\n{context}\nREQUEST:\n{ch['request']}\nFACTS:\n{facts or 'None.'}\nOTHER CHANGES:\n{others}\nANSWERS:\n{answers}")
     cost += c1
@@ -80,7 +103,7 @@ def run_one(model, sid, out_file):
     changes = split["changes"] if split else []
     with ThreadPoolExecutor(3) as pool:
         cost += sum(pool.map(lambda ch: run_change(model, ch, ch.get("facts", ""), context, "\n".join(
-            f"- {o['title']}: {o['request']}" for o in changes if o is not ch) or "None."), changes))
+            f"- {o['title']}: {o['request']}" for o in changes if o is not ch) or "None.", sid), changes))
     out_file.write_text(json.dumps({"id": sid, "model": model, "cost_usd": cost, "split": bool(split),
                                     "changes": changes, "error": err}, indent=2))
 
@@ -91,7 +114,13 @@ def main():
     p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--out", required=True)
     p.add_argument("--only", nargs="*")
+    p.add_argument("--answer-model", default="sonnet")
+    p.add_argument("--no-answers", action="store_true")
     a = p.parse_args()
+    global ANSWER_MODEL
+    ANSWER_MODEL = a.answer_model
+    if not a.no_answers:
+        ANSWER_SHEET.update(json.loads((ROOT / "samples" / "answers.json").read_text()))
     out = ROOT / a.out
     out.mkdir(parents=True, exist_ok=True)
     ids = [l["id"] for l in json.loads((ROOT / "samples" / "labels.json").read_text())]

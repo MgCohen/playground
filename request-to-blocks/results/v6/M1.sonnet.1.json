@@ -1,0 +1,223 @@
+{
+  "id": "M1",
+  "model": "sonnet",
+  "cost_usd": 0.042672499999999995,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "notify-author-on-note-deleted",
+      "request": "Send the author a push notification when a note is deleted.",
+      "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Use notify-hub send-push. It is the only system with push, and it is not in use today, so the change adds it.",
+          "Add a new automation slice that reacts to NoteDeleted. It does not change delete-note.",
+          "The push goes to the devices of the author, found by the AuthorId on the event.",
+          "The push text is short and gives the note title if the event has it. Otherwise it is a general text that says a note was deleted.",
+          "If the push fails, the error is logged. The delete is not undone and there is no retry."
+        ],
+        "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId."
+      },
+      "spec": {
+        "summary": "Send a push notification to the author when a note is deleted, using notify-hub send-push.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author",
+          "NoteDeleted event"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted",
+          "Message",
+          "Channel"
+        ],
+        "capabilities": [
+          {
+            "id": "push-note-deleted",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "send-push",
+            "status": "new",
+            "system": "notify-hub"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "PushNoteDeleted handler",
+            "text": "When NoteDeleted is published, the PushNoteDeleted handler shall send one push notification to the devices of the author identified by AuthorId on the event.",
+            "source": "request",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R2",
+            "pattern": "complex",
+            "subject": "PushNoteDeleted handler",
+            "text": "While the NoteDeleted event has the note title, when the handler builds the push, the PushNoteDeleted handler shall include the note title in a short push text.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R3",
+            "pattern": "complex",
+            "subject": "PushNoteDeleted handler",
+            "text": "While the NoteDeleted event has no note title, when the handler builds the push, the PushNoteDeleted handler shall use a general short text that says a note was deleted.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "PushNoteDeleted handler",
+            "text": "If the push fails, then the PushNoteDeleted handler shall log the error and shall not retry or undo the delete.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "notify-hub send-push",
+            "text": "When the PushNoteDeleted handler sends a push, the notify-hub send-push feature shall deliver one push notification to the devices of the given user.",
+            "source": "inferred",
+            "capability": "send-push"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.7
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "notify-hub",
+              "role": "integration",
+              "change": "extend"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "notify-hub",
+              "uses": "send-push"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "push-note-deleted",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "system": "notify-hub",
+            "id": "send-push",
+            "status": "new",
+            "lines": [
+              "R5"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "push-note-deleted",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "event has note title",
+                "lines": [
+                  "R2",
+                  "R3"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "push text, with note title or general deleted text",
+                "lines": [
+                  "R2",
+                  "R3"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "notify-hub.send-push",
+                "lines": [
+                  "R1",
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "push failed: log error, no retry, no undo of delete",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "send-push",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "user and push text given",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "devices of user",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "message, push channel of user devices",
+                "lines": [
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

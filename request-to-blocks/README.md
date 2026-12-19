@@ -6,13 +6,13 @@ A spike of the full playbook flow: one change request in, three levels out. The 
 
 ```
 request text
-  → clarify: claude -p, clarify/prompt.md, clarify/clarify.schema.json  → questions with default answers
-  → answers: the user answers each question, or keeps it open (run.py keeps all open, with the facts of each sample)
-  → stage 1: claude -p, stage1/prompt.md, stage1/output.schema.json    (from request-to-spec, prompt v1)
-  → spec: change type, target, EARS lines R1..Rn
-  → stage 2: claude -p, stage2/prompt.md, stage2/blocks.schema.json
-             + catalog/systems.yaml + catalog/primitives.yaml
-  → blocks: scope, choose, features, compose, drafts
+  → split: claude -p, split/prompt.md → changes, one for each intent, each with its own facts
+  → for each change:
+      → clarify: clarify/prompt.md → questions (material gaps only) and assumptions (minor gaps)
+      → answers: the test user (answer/prompt.md, one fixed model) answers from samples/answers.json
+      → stage 1: stage1/prompt.md, stage1/output.schema.json → spec: capabilities, EARS lines R1..Rn
+      → stage 2: stage2/prompt.md, stage2/blocks.schema.json + catalog/systems.yaml + catalog/primitives.yaml
+      → blocks: scope, choose, features, compose, drafts
   → score.py: code checks (no labels), then gold tests (samples/labels.json)
 ```
 
@@ -76,6 +76,25 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 | Cost for each run (USD) | 0.096 | 0.031 |
 
 `results/v0/score.md` gives each run.
+
+## Results (v6: test user, same run count for each model)
+
+A fair comparison. No prompt change. (1) Opus also does 3 runs for each sample. (2) A test user answers the clarify questions: one fixed model (Sonnet) and a hand-written answer sheet for each sample (`samples/answers.json`, from the facts and the labels). So no change stops, and each model gets the same answers. (3) The split size is free in X samples too: each change goes to the part where it fits best.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| All gold tests pass (54 units each) | 91% | 87% |
+| Runs where all parts pass | 88% | 83% |
+| Changes that ask (answered by the test user) | 22 of 66 | 1 of 55 |
+| Split right (X samples) | 100% | 100% |
+| Cost for each run (USD) | 0.189 | 0.075 |
+
+- The v5 gap between the models came from the setup: Opus did 1 run for each sample, and its asked changes were not scored.
+- The test user answered 29 questions: 24 from the sheet, 5 with the recommended option.
+- Opus misses: N3 (4 runs) and P1. Sonnet misses: N8 links (2), M1 (2), N1, N3, N5.
+- N3: the spec says `list-notes` is modified, but stage 2 makes a new feature. Stage 2 does not read the spec capabilities.
+- Opus splits finer: 66 changes against 55.
+- With the new X scorer, v4 is Opus 91% / Sonnet 78%, and v5 is Opus 73% / Sonnet 92%.
 
 ## Results (v5: material gaps only, facts for each change, free split size)
 

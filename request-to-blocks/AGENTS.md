@@ -8,10 +8,11 @@ Read `README.md` first.
 |---|---|
 | `split/` | Request to changes: prompt and schema (one change for each intent) |
 | `clarify/` | Questions on material gaps, assumptions on minor gaps (OpenSpec rule) |
+| `answer/` | The test user: answers the clarify questions from the sample answer sheet (`samples/answers.json`), one fixed model |
 | `stage1/` | Request to spec: prompt, spec schema, call output schema (spec and confidence), Notes app context. From request-to-spec prompt v1 |
 | `stage2/` | Spec to blocks: prompt and blocks schema (scope, choose, features, compose, drafts) |
 | `catalog/` | System catalog, the template of one catalog entry (`system.schema.json`), and primitive catalog |
-| `samples/` | Requests (`requests/<id>.md`) and hand labels (`labels.json`) |
+| `samples/` | Requests (`requests/<id>.md`) and hand labels (`labels.json`), facts (`facts.json`), answer sheets (`answers.json`) |
 | `run.py`, `score.py` | Runner and scorer |
 | `results/<name>/` | One JSON file for each run, and `score.md` |
 | `lab/` | The lab page: `index.html`, `app.js`, `build_data.py`. `data.json` is built |

@@ -3,9 +3,9 @@
    Runs and edited config: db (configs/current, configs/<hash>, batches/<id>, runs/<id>). Model: sample. */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v5"};
+const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v6"};
 const KEYS = ["split_prompt", "clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
-const BASE = [{id: "v5", name: "v5 · repository runs, facts for each change, free split size", tier: "claude -p: opus 1, sonnet 3", at: 6, edited: []}, {id: "v4", name: "v4 · repository runs, split and OpenSpec rules", tier: "claude -p: opus 1, sonnet 3", at: 5, edited: []}, {id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
+const BASE = [{id: "v6", name: "v6 · repository runs, test user answers, 3 runs for each model", tier: "claude -p: opus 3, sonnet 3", at: 7, edited: []}, {id: "v5", name: "v5 · repository runs, facts for each change, free split size", tier: "claude -p: opus 1, sonnet 3", at: 6, edited: []}, {id: "v4", name: "v4 · repository runs, split and OpenSpec rules", tier: "claude -p: opus 1, sonnet 3", at: 5, edited: []}, {id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
 
 /* ---------- code colors and fit (from the house style) ---------- */
 const color = text => text.split("\n").map(line => {
@@ -133,8 +133,7 @@ function scoreRun(r) {
   const lab = r.cid ? (r.part ? labelOf(r.part) : null) : labelOf(r.sample); /* a change with no labelled part has no gold */
   return r._score = {fails, g: lab ? gold(lab, r.mergedBlocks || r.blocks) : null};
 }
-/* v4: one record for each change. Each labelled part of a sample takes the unused change with the most gold tests that pass (as score.py) */
-const sumGold = (lab, b) => Object.values(gold(lab, b).tests).filter(Boolean).length;
+/* v4: one record for each change. assignParts gives each change its part (as units() in score.py) */
 /* the split size is free: a sample without parts is scored on the merged blocks of all its changes (as merge() in score.py) */
 function mergeBlocks(bs) {
   const rank = {none: 0, extend: 1, change: 2, new: 3}, order = {reused: 0, changed: 1, new: 2};
@@ -148,14 +147,22 @@ function assignParts(runs) {
   const groups = {}; runs.filter(r => r.cid).forEach(r => (groups[r.rk] ||= []).push(r));
   Object.values(groups).forEach(g => { const lab = labelOf(g[0].sample); g.forEach(r => { delete r.part; delete r._score; delete r.mergedBlocks; delete r.unitHead; }); if (!lab) return;
     if (!lab.parts) { if (g.every(r => r.blocks && r.spec)) { const mb = g.length > 1 ? mergeBlocks(g.map(r => r.blocks)) : null; g.forEach((r, i) => { r.part = lab.id; r.unitHead = i === 0; if (mb) r.mergedBlocks = mb; }); } return; }
-    const left = g.filter(r => r.blocks && r.spec);
-    (lab.parts || [lab.id]).forEach(pid => { const pl = labelOf(pid); if (!pl || !left.length) return; left.sort((a, b) => sumGold(pl, b.blocks) - sumGold(pl, a.blocks)); if (sumGold(pl, left[0].blocks) >= 3) left.shift().part = pid; }); });
+    /* the split size is free in X samples too: try each assignment of changes to parts, keep the one with the most gold tests that pass (as units() in score.py) */
+    const left = g.filter(r => r.blocks && r.spec), parts = lab.parts.map(labelOf).filter(Boolean); let best = null, bestKey = null;
+    const n = Math.pow(parts.length, left.length);
+    for (let code = 0; code < n; code++) { let c = code; const pick = left.map(() => { const i = c % parts.length; c = Math.floor(c / parts.length); return i; });
+      const groups = parts.map((_, k) => left.filter((_, j) => pick[j] === k)); const key = [0, 0, 0];
+      groups.forEach((gr, k) => { if (!gr.length) return; const s = gold(parts[k], gr.length > 1 ? mergeBlocks(gr.map(r => r.blocks)) : gr[0].blocks);
+        key[0] += TESTS.filter(x => !INFO.includes(x) && s.tests[x]).length; key[1]++; key[2] += s.hit; });
+      if (!bestKey || key[0] > bestKey[0] || (key[0] === bestKey[0] && (key[1] > bestKey[1] || (key[1] === bestKey[1] && key[2] > bestKey[2])))) { best = groups; bestKey = key; } }
+    (best || []).forEach((gr, k) => { const mb = gr.length > 1 ? mergeBlocks(gr.map(r => r.blocks)) : null; gr.forEach((r, i) => { r.part = parts[k].id; r.unitHead = i === 0; if (mb) r.mergedBlocks = mb; }); });
+    g.coveredParts = (best || []).filter(gr => gr.length).length; });
   return groups;
 }
 function batchStats(runs) {
   const groups = assignParts(runs);
   const t = {runs: runs.filter(r => !r.cid).length + Object.keys(groups).length, err: 0, wait: 0, chk: 0, gN: 0, all: 0, hit: 0, tot: 0, ok: 0, gr: 0, split: 0}; const by = {};
-  Object.values(groups).forEach(g => { const lab = labelOf(g[0].sample); if (!lab) return; t.gr++; t.split += !lab.parts || g.length === lab.parts.length; });
+  Object.values(groups).forEach(g => { const lab = labelOf(g[0].sample); if (!lab) return; t.gr++; t.split += !lab.parts || g.coveredParts === lab.parts.length; });
   runs.forEach(r => { const s = scoreRun(r); if (s.waiting || s.asked) { t.wait++; return; } if (s.error) { t.err++; return; } t.ok++; t.chk += !s.fails.length;
     if (s.g && r.unitHead !== false) { t.gN++; t.all += goldPass(s.g); t.hit += s.g.hit; t.tot += s.g.tot; }
     (by[r.sample + "|" + r.model] ||= []).push(r); });
@@ -217,7 +224,7 @@ const SHAPES = [
 ];
 const specOnly = sp => { const {confidence, ...rest} = sp; return rest; }; /* runs before v3 kept confidence in the spec */
 const asPlain = n => n.kids ? Object.fromEntries(n.kids.map(k => [k.key, asPlain(k)])) : n.vals ? n.vals.join(" | ") : n.val !== undefined ? n.val : n.type;
-const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v5", "v4", "v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
+const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v6", "v5", "v4", "v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
 
 function renderShapes() {
   const sh = SHAPES.find(x => x.id === S.sub) || SHAPES[0];
@@ -240,11 +247,11 @@ $("#subtabs").addEventListener("click", e => { const b = e.target.closest("butto
 const FLOW = [
   {id: "s0", name: "Split", by: "Model", in: "Request, context pack, system catalog", out: "Changes: one for each intent", edit: [["split_prompt", "Instructions", "split/prompt.md"]]},
   {id: "s1", name: "Clarify", by: "Model", in: "One change, facts, other changes, context pack, system catalog", out: "Questions on material gaps, assumptions on minor gaps", edit: [["clarify_prompt", "Instructions", "clarify/prompt.md"]]},
-  {id: "s2", name: "Answers", by: "You", in: "Questions with options", out: "An answer for each question", list: ["The rule comes from OpenSpec: ask about each material gap before the spec. A minor gap gets a recorded assumption.", "The flow never answers a question itself. The change waits on the Runs tab: select an option or write your own answer.", "A recommended option is a hint from the context and the facts. It is not an answer.", "The repository runner has no user: a change with a question stops, and the score counts it as \"asks the user\"."]},
+  {id: "s2", name: "Answers", by: "You", in: "Questions with options", out: "An answer for each question", list: ["The rule comes from OpenSpec: ask about each material gap before the spec. A minor gap gets a recorded assumption.", "The flow never answers a question itself. The change waits on the Runs tab: select an option or write your own answer.", "A recommended option is a hint from the context and the facts. It is not an answer.", "The repository runner (from v6) has a test user: one fixed model answers from a hand-written answer sheet for each sample, or gives the recommended option. So each model under test gets the same answers. In v4 and v5, a change with a question stopped and was not scored."]},
   {id: "s3", name: "Spec", by: "Model", in: "One change, facts, answers, context pack, system catalog", out: "Spec: capabilities, change type, target, EARS lines", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
   {id: "s4", name: "Blocks", by: "Model", in: "Request, spec, both catalogs", out: "Scope, provider, features, steps, drafts", edit: [["stage2_prompt", "Instructions", "stage2/prompt.md"], ["systems", "System catalog", "catalog/systems.yaml"], ["primitives", "Primitive catalog", "catalog/primitives.yaml"]]},
   {id: "s5", name: "Code checks", by: "Code", in: "Spec, blocks, system catalog", out: "Failed checks", list: ["The output obeys the blocks schema.", "Each system, changed feature, reused feature and call is in the catalog.", "Each EARS line goes to a new or changed feature.", "Each new or changed feature has steps. A reused feature has none.", "Each call has a link, and each link has a call.", "Each on step has an event that a step or a catalog system publishes.", "Each provider choice obeys the rules. Code calculates in_use and preference again."]},
-  {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range. Shown for information only: it is not part of All gold, because the number of new features follows how finely the model cuts them.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform).", "Split size is free: the number of changes follows the size of the request. A sample with one intent is scored on the merged blocks of all its changes.", "A sample with parts (X1 to X3) must give one change for each part. Each part is scored on the change that matches it best."]},
+  {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range. Shown for information only: it is not part of All gold, because the number of new features follows how finely the model cuts them.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform).", "Split size is free: the number of changes follows the size of the request. A sample with one intent is scored on the merged blocks of all its changes.", "A sample with parts (X1 to X3): each change goes to the part where it fits best, and a part is scored on the merged blocks of its changes. Split right: each part gets at least one change."]},
 ];
 function renderFlow() {
   $("#flowBody").innerHTML = `<div class="fl">${FLOW.map((f, i) => `<details id="step-${f.id}"><summary><span class="id">${i + 1}</span><span class="tt"><b>${esc(f.name)}</b><small>${esc(f.by)} · ${esc(f.in)} → ${esc(f.out)}</small></span>${f.edit && f.edit.some(([k]) => S.cfg[k] !== S.repoCfg[k]) ? chip("warn", "edited") : ""}</summary><div class="body">
@@ -387,7 +394,7 @@ function questionsHTML(r) {
   const facts = c.facts ? `<p class="src">Facts: ${esc(c.facts)}</p>` : "";
   if (r.waiting) return `<div class="qform"><div class="lbl">Questions · the spec waits for your answers</div>${facts}${c.questions.map(q => `<fieldset class="qa"><legend><b>${esc(q.id)}</b> ${esc(q.question)}${q.why ? ` <span class="src">${esc(q.why)}</span>` : ""}</legend>${(q.options || []).map((o, i) => `<label class="opt"><input type="radio" name="q_${esc(r.id)}_${esc(q.id)}" value="${esc(o)}" ${o === q.recommended || (!q.recommended && !i) ? "checked" : ""}> ${esc(o)}${o === q.recommended ? " (recommended)" : ""}</label>`).join("")}<input type="text" data-q="${esc(q.id)}" placeholder="Or write your own answer"></fieldset>`).join("")}<button class="btn" data-answer="${esc(r.id)}" ${S.sample ? "" : "disabled"}>Continue with these answers</button></div>`;
   if (r.asked) return `<div><div class="lbl">Questions · the spec waits for the user</div>${facts}${table(["ID", "Question", "Options"], c.questions.map(q => [`<code>${esc(q.id)}</code>`, esc(q.question), esc((q.options || []).join(" | "))]))}</div>`;
-  const rows = c.questions.map(q => { const a = c.answers?.[q.id] || {}; const by = a.by || "default"; return [`<code>${esc(q.id)}</code>`, esc(q.question), by === "open" ? esc("Open: " + (q.options || []).join(" | ")) : esc(a.answer ?? q.default_answer), chip(by === "you" ? "ok" : by === "open" ? "warn" : "info", by)]; });
+  const rows = c.questions.map(q => { const tu = (r.answers || []).find(x => x.id === q.id); const a = c.answers?.[q.id] || (tu ? {answer: tu.answer, by: "test user"} : {}); const by = a.by || "default"; return [`<code>${esc(q.id)}</code>`, esc(q.question), by === "open" ? esc("Open: " + (q.options || []).join(" | ")) : esc(a.answer ?? q.default_answer), chip(by === "you" || by === "test user" ? "ok" : by === "open" ? "warn" : "info", by)]; });
   return `<div><div class="lbl">Questions · ${c.questions.length}</div>${facts}${rows.length ? table(["ID", "Question", "Answer", "By"], rows) : "<p>No questions.</p>"}${c.assumptions.length ? `<ul class="src">${c.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 function runItem(r) {

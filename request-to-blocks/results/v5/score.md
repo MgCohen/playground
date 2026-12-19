@@ -1,11 +1,11 @@
 # Score
 
-A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an X sample has one unit for each part, and a run of another sample is one unit: the merged output of all its changes (the split size is free). Split right counts X samples only.
+A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an X sample has one unit for each part, and a run of another sample is one unit: the merged output of all its changes. The split size is free: in an X sample, each change goes to the part where it fits best, and a part merges its changes. Split right counts X samples only: each part gets at least one change.
 
 | Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| opus | 14 | 18 | 11 | 100% | 64% | 91% | 91% | 100% | 64% | 100% | 82% | 100% | 6.0 | - | - | 0.0 | 93% | 10/23 | 29% | 0.161 |
-| sonnet | 42 | 54 | 52 | 92% | 92% | 100% | 98% | 100% | 94% | 100% | 88% | 97% | 7.4 | 9/14 | 2/14 | 0.0 | 100% | 2/55 | 86% | 0.069 |
+| opus | 14 | 18 | 11 | 100% | 73% | 100% | 100% | 100% | 73% | 100% | 82% | 100% | 6.0 | - | - | 0.0 | 86% | 10/23 | 36% | 0.161 |
+| sonnet | 42 | 54 | 52 | 92% | 92% | 100% | 98% | 100% | 94% | 100% | 88% | 97% | 7.4 | 9/14 | 2/14 | 0.0 | 98% | 2/55 | 86% | 0.069 |
 
 ## Units
 
@@ -24,8 +24,8 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | opus | M2 | new_feature | 0 | - | 1/1 (4) | - |
 | opus | N2 | extend | 0 | - | 3/3 (4) | - |
 | opus | N7 | refactor | 0 | new (info) | 3/3 (9) | draft primitive (side effect, not a fault) |
-| opus | N4 | new_feature | 0 | systems, links, changed | 1/1 (8) | draft primitive (side effect, not a fault) |
-| opus | N5 | asks the user | | | | |
+| opus | N4 | asks the user | | | | |
+| opus | N5 | new_feature | 0 | - | 3/3 (8) | draft primitive (side effect, not a fault) |
 | opus | N3 | bug_fix | 0 | changed | 1/1 (4) | - |
 | opus | M2 | new_feature | 0 | - | 1/1 (3) | - |
 | opus | N8 | asks the user | | | | |

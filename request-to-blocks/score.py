@@ -6,7 +6,7 @@ Two kinds of test:
 - checks: rules that code tests with no label (catalog IDs, line cover, calls, events, provider rule).
 - gold: compare with samples/labels.json (systems, links, provider, features, steps).
 """
-import json, sys, pathlib
+import itertools, json, sys, pathlib
 from collections import defaultdict, Counter
 import jsonschema, yaml
 
@@ -165,7 +165,7 @@ def merge(changes):
         compose += b["compose"]
     blocks = {"scope": {"systems": list(sys_.values()), "links": list(links.values())}, "choose": list(choose.values()),
               "features": list(feats.values()), "compose": compose, "drafts": {"primitives": [], "systems": []}}
-    return {**changes[0], "blocks": blocks, "merged": len(changes)}
+    return {**changes[0], "blocks": blocks, "merged": len(changes), "sources": changes}
 
 
 # Tests that are shown but not in "All gold": the number of new features depends on how finely the model cuts them,
@@ -174,8 +174,10 @@ INFO = {"new"}
 
 
 def units(r, lab, labels):
-    """The scored units of one run: (label, change) pairs. A v0 to v3 run is one unit. A v4 run has one unit for each
-    labelled part; each part takes the unused change with the most gold tests that pass (3 of 6 minimum). A part with no change is None."""
+    """The scored units of one run: (label, change) pairs. A v0 to v3 run is one unit. From v4, a sample without parts
+    is one unit: the merged output of all its changes. A sample with parts (X) has one unit for each part. The split
+    size is free there too: each change goes to one part, and a part merges its changes. The scorer tries each
+    assignment of changes to parts and keeps the one with the most gold tests that pass. A part with no change is None."""
     if "changes" not in r:
         return [(lab, r if r.get("blocks") else None)]
     if "parts" not in lab:
@@ -185,15 +187,19 @@ def units(r, lab, labels):
         return [(lab, merge(r["changes"]))]
     parts = [labels[p] for p in lab["parts"]]
     left = [c for c in r["changes"] if c.get("blocks")]
-    out = []
-    for pl in parts:
-        best = max(left, key=lambda c: sum(gold(pl, c["blocks"])[0].values()), default=None)
-        if best and sum(gold(pl, best["blocks"])[0].values()) < 3:
-            best = None  # less than half of the tests: another part's change, not this one (this part asked or failed)
-        if best:
-            left.remove(best)
-        out.append((pl, best))
-    return out
+    best, best_key = None, None
+    for pick in itertools.product(range(len(parts)), repeat=len(left)):
+        groups = [[c for c, i in zip(left, pick) if i == k] for k in range(len(parts))]
+        key = [0, 0, 0]
+        for pl, g in zip(parts, groups):
+            if g:
+                tests, (hit, _), _ = gold(pl, merge(g)["blocks"] if len(g) > 1 else g[0]["blocks"])
+                key[0] += sum(v for k, v in tests.items() if k not in INFO)
+                key[1] += 1
+                key[2] += hit
+        if best_key is None or key > best_key:
+            best, best_key = groups, key
+    return [(pl, (merge(g) if len(g) > 1 else g[0]) if g else None) for pl, g in zip(parts, best or [[] for _ in parts])]
 
 
 def main(folder):
@@ -217,10 +223,11 @@ def main(folder):
             v4 = "changes" in r
             if v4:
                 n_parts = len(lab.get("parts", [sid]))
-                t["split_ok"] += "parts" not in lab or len(r["changes"]) == n_parts
+                # Split right: each part of an X sample gets at least one change (from v6; v4 and v5 asked one change for each part)
+                t["split_ok"] += "parts" not in lab or all(c for _, c in units(r, lab, labels))
                 t["changes"] += len(r["changes"])
-                t["asks"] += sum(c.get("asks", False) for c in r["changes"])
-            run_ok = not v4 or "parts" not in lab or len(r["changes"]) == len(lab["parts"])
+                t["asks"] += sum(bool(c.get("asks") or c.get("answers")) for c in r["changes"])  # from v6 the test user answers
+            run_ok = True
             for pl, c in units(r, lab, labels):
                 t["units"] += 1
                 pid = pl["id"] if pl["id"] != sid else sid
@@ -230,7 +237,7 @@ def main(folder):
                     run_ok = False
                     rows.append(f"| {model} | {pid} | {'asks the user' if asked else 'error'} | | | | |")
                     continue
-                srcs = r["changes"] if c.get("merged") else [c]
+                srcs = c["sources"] if c.get("merged") else [c]
                 fails = [f for s in srcs for f in checks(s["spec"], s["blocks"], SCHEMA if "clarify" in s else SCHEMA_V0)]
                 real = [f for f in fails if not f.startswith("draft")]
                 t["checks_ok"] += not real
@@ -256,7 +263,7 @@ def main(folder):
         totals[model]["stable"] += len(sigs) == 1 and len(rs) > 1
         totals[model]["shape_stable"] += len(shapes) == 1 and len(rs) > 1
         totals[model]["multi"] += len(rs) > 1
-    out += ["A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an X sample has one unit for each part, and a run of another sample is one unit: the merged output of all its changes (the split size is free). Split right counts X samples only.", "",
+    out += ["A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an X sample has one unit for each part, and a run of another sample is one unit: the merged output of all its changes. The split size is free: in an X sample, each change goes to the part where it fits best, and a part merges its changes. Split right counts X samples only: each part gets at least one change.", "",
             "| Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |",
             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m, t in totals.items():
