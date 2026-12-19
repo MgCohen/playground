@@ -1,0 +1,329 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0523033,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Who is the author of the imported notes?",
+        "changes": "requirement",
+        "options": [
+          "One AuthorId given in the request",
+          "Taken from the user making the request",
+          "Taken from each file (e.g. front matter)"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What if a file has no heading, or the title is too long?",
+        "changes": "requirement",
+        "options": [
+          "Reject that file with an error",
+          "Use the file name as title",
+          "Skip the file and report it"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "If one file fails, what happens to the others?",
+        "changes": "requirement",
+        "options": [
+          "Import all valid files, report failures",
+          "Import nothing (all or none)"
+        ]
+      }
+    ],
+    "assumptions": [
+      "This is a new command slice in the notebook capability, named import-notes.",
+      "Each file creates a note with the same rules as create-note (title required, max length) and publishes NoteCreated.",
+      "The note body is not stored, because Note has only Id, Author and Title.",
+      "Only Markdown files (.md) are accepted.",
+      "The file-store system is not used, because files come in the request."
+    ],
+    "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an import-notes command slice that creates one note from each uploaded Markdown file, using the first heading as the title.",
+    "change_type": "extend",
+    "target": "notebook",
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteCreated",
+      "Markdown file"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When a user sends an import request with Markdown files, the ImportNotes handler shall create one note for each valid file.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotes handler",
+        "text": "The ImportNotes handler shall use the first heading of a file as the note title.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When a note is created from a file, the ImportNotes handler shall apply the create-note rules (title required, max length) and publish NoteCreated.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a file is not a .md file, then the ImportNotes handler shall not import that file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where the author is one AuthorId given in the request, the ImportNotes handler shall set that AuthorId on every imported note. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where the author is taken from the user making the request, the ImportNotes handler shall set that user as author of every imported note. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where the author is taken from each file, the ImportNotes handler shall read the author from the file front matter for each note. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a file has no heading or its title is too long, then the ImportNotes handler shall handle that file by the chosen option: reject it with an error, use the file name as title, or skip it and report it. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R9",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If one file fails, then the ImportNotes handler shall either import all valid files and report the failures, or import nothing, by the chosen option. (Q3)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.85
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8",
+          "R9"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting failure mode (import valid and report, or import nothing)",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "file name ends with .md, else not imported",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "file text -> title from first heading",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author source = one AuthorId in request",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author = AuthorId of request",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author source = user making the request",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author = requesting user",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author source = file front matter",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author = author from file front matter",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting bad title handling = use file name",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note title = file name, when no heading or title too long",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting bad title handling = reject with error or skip and report",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty, title within max length (create-note rules)",
+            "lines": [
+              "R3",
+              "R8"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting failure mode = import nothing: all files valid before any add",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note, notes (one for each valid file)",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "failed and skipped files -> report",
+            "lines": [
+              "R8",
+              "R9"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

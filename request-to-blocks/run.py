@@ -13,12 +13,19 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = pathlib.Path(__file__).parent
 
 
-def claude(model, prompt_file, schema_file, text):
-    """Call claude -p with a JSON schema. Return (structured output, cost, error)."""
+def stage1_schema():
+    """The stage 1 call schema: stage1/output.schema.json with the spec schema put in place of its $ref."""
+    out = json.loads((ROOT / "stage1" / "output.schema.json").read_text())
+    out["properties"]["spec"] = json.loads((ROOT / "stage1" / "spec.schema.json").read_text())
+    return json.dumps(out)
+
+
+def claude(model, prompt_file, schema, text):
+    """Call claude -p with a JSON schema (a file or a JSON string). Return (structured output, cost, error)."""
     proc = subprocess.run(
         ["claude", "-p", "--model", model,
          "--system-prompt-file", str(prompt_file),
-         "--json-schema", schema_file.read_text(),
+         "--json-schema", schema if isinstance(schema, str) else schema.read_text(),
          "--tools", "", "--strict-mcp-config", "--setting-sources", "",
          "--no-session-persistence", "--output-format", "json"],
         input=text, capture_output=True, text=True, timeout=900, cwd="/tmp")
@@ -49,12 +56,14 @@ def run_one(model, sid, out_file):
     facts = json.loads((ROOT / "samples" / "facts.json").read_text()).get(sid, "")
     clar, c0, e0 = claude(model, ROOT / "clarify" / "prompt.md", ROOT / "clarify" / "clarify.schema.json",
                           f"CONTEXT:\n{context}\nREQUEST:\n{request}\nFACTS:\n{facts or 'None.'}")
-    spec, c1, e1 = None, 0, None
+    spec, c1, e1, meta = None, 0, None, {}
     if clar:
         clar["facts"] = facts
         clar["answers"] = {q["id"]: {"by": "open"} for q in clar["questions"]}
-        spec, c1, e1 = claude(model, ROOT / "stage1" / "prompt.md", ROOT / "stage1" / "spec.schema.json",
+        out1, c1, e1 = claude(model, ROOT / "stage1" / "prompt.md", stage1_schema(),
                               f"CONTEXT:\n{context}\nREQUEST:\n{request}\nFACTS:\n{facts or 'None.'}\nANSWERS:\n{answers_text(clar)}")
+        # Only the spec goes to stage 2. The confidence is data about the call: it stays in the run record.
+        spec, meta["confidence"] = (out1["spec"], out1["confidence"]) if out1 else (None, None)
     blocks, c2, e2 = None, 0, None
     if spec:
         text = (f"REQUEST:\n{request}\nSPEC:\n{json.dumps(spec, indent=2)}\n"
@@ -63,7 +72,7 @@ def run_one(model, sid, out_file):
         blocks, c2, e2 = claude(model, ROOT / "stage2" / "prompt.md", ROOT / "stage2" / "blocks.schema.json", text)
     out_file.write_text(json.dumps({
         "id": sid, "model": model, "cost_usd": c0 + c1 + c2,
-        "clarify": clar, "spec": spec, "blocks": blocks, "error": e0 or e1 or e2}, indent=2))
+        "clarify": clar, "spec": spec, "stage1": meta, "blocks": blocks, "error": e0 or e1 or e2}, indent=2))
 
 
 def main():

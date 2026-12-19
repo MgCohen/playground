@@ -3,9 +3,9 @@
    Runs and edited config: db (configs/current, configs/<hash>, batches/<id>, runs/<id>). Model: sample. */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], sel: {sample: "P1", batch: "v2"}, busy: false, stop: false, openBatch: "v2"};
+const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v3"};
 const KEYS = ["clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
-const BASE = [{id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", edited: []}];
+const BASE = [{id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
 
 /* ---------- code colors and fit (from the house style) ---------- */
 const color = text => text.split("\n").map(line => {
@@ -174,52 +174,39 @@ document.addEventListener("click", e => {
   const bar = k.closest(".jt").querySelector(".jn"); bar.textContent = ""; const b = document.createElement("b"); b.textContent = p.replace(/^\$\.?/, "") || "root"; bar.append(b, " " + note);
 });
 
-/* ---------- Shapes tab ---------- */
+/* ---------- Shapes tab: the artifacts that a person writes or reads. Template and one filled example. ---------- */
 const sub = (sch, key) => key.split(".").reduce((s, k) => s.properties[k], sch);
+const EX = "P1"; /* the example sample */
 const SHAPES = [
   {id: "levels", name: "Levels"},
-  {id: "request", name: "Request", note: "Free text: one change. The input of the flow.", tpl: () => ({key: "request", path: "$.request", type: "string", note: "Free text, or an issue with a title and a body"}), inst: r => valueNode(r.request || labelOf(r.sample)?.request, "request", "$.request")},
-  {id: "questions", name: "Questions", note: "The clarify step reads the request and the facts, and asks only about the gaps that change the spec. Each question gets your answer, or stays open: then the spec and the blocks support each option.", tpl: () => { const n = schemaNode(S.data.schemas.clarify, "clarify", "$"); n.kids.unshift({key: "facts", path: "$.facts", type: "string", note: "Input: what the user already said. A sample fixture holds them for evals"}); n.kids.push({key: "answers", path: "$.answers", type: "object", note: "Added by the flow for each question: by you with an answer, or by open (no answer, support each option)", kids: [{key: "Q<n>", path: "$.answers.Q", type: "by: you | open, answer"}]}); return n; }, inst: r => r.clarify ? valueNode(r.clarify, "clarify", "$") : null},
-  {id: "spec", name: "Spec", note: "Stage 1: change type, target and EARS lines. No open questions: the questions step closed them.", tpl: () => schemaNode(S.data.schemas.spec, "spec", "$"), inst: r => r.spec && valueNode(r.spec, "spec", "$")},
-  {id: "scope", name: "Scope", level: 1, note: "Level 1: which systems the request touches, and the links between them.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "scope"), "scope", "$.scope"), inst: r => r.blocks && valueNode(r.blocks.scope, "scope", "$.scope")},
-  {id: "provider", name: "Provider", level: 1, note: "Level 1: one provider for each needed feature that two or more systems give.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "choose"), "choose", "$.choose"), inst: r => r.blocks && valueNode(r.blocks.choose, "choose", "$.choose")},
-  {id: "features", name: "Features", level: 2, note: "Level 2: what each system does for this request: new, changed or reused features.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "features"), "features", "$.features"), inst: r => r.blocks && valueNode(r.blocks.features, "features", "$.features")},
-  {id: "steps", name: "Steps", level: 3, note: "Level 3: how each new or changed feature works, as primitive steps.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "compose"), "compose", "$.compose"), inst: r => r.blocks && valueNode(r.blocks.compose, "compose", "$.compose")},
-  {id: "drafts", name: "Drafts", note: "Side effects: a draft primitive or a missing system, for a human to approve.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "drafts"), "drafts", "$.drafts"), inst: r => r.blocks && valueNode(r.blocks.drafts, "drafts", "$.drafts")},
-  {id: "catalogs", name: "Catalogs"},
+  {id: "system", name: "System", time: "config", made: "A person, at config time", read: "Clarify, spec and blocks steps", note: "One entry of the system catalog: what the system owns, publishes and gives.", tpl: () => schemaNode(S.data.schemas.system, "<system-id>", "$"), inst: () => { try { const c = catOf(S.cfg); return valueNode(c["smtp-mailer"], "smtp-mailer", "$"); } catch (e) { return null; } }, ex: "Example: the smtp-mailer entry of the catalog"},
+  {id: "request", name: "Request", time: "author", made: "A person, at authoring time", read: "Clarify and spec steps", note: "Free text: one change.", tpl: () => ({key: "request", path: "$.request", type: "string", note: "Free text, or an issue with a title and a body"}), inst: r => valueNode(labelOf(EX)?.request, "request", "$.request")},
+  {id: "spec", name: "Spec", time: "author", made: "Spec step", read: "Blocks step, and a person for review", note: "The change type, the target and the EARS lines. It has no open questions and no confidence: the run record keeps the confidence.", tpl: () => schemaNode(S.data.schemas.spec, "spec", "$"), inst: r => r.spec && valueNode(specOnly(r.spec), "spec", "$")},
+  {id: "scope", name: "Scope", level: 1, time: "author", made: "Blocks step", read: "Code checks, and a person for review", note: "Which systems the request touches, and the links between them.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "scope"), "scope", "$.scope"), inst: r => r.blocks && valueNode(r.blocks.scope, "scope", "$.scope")},
+  {id: "provider", name: "Provider", level: 1, time: "author", made: "Blocks step", read: "Code checks, and a person for review", note: "One provider for each needed feature that two or more systems give.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "choose"), "choose", "$.choose"), inst: r => r.blocks && valueNode(r.blocks.choose, "choose", "$.choose")},
+  {id: "features", name: "Features", level: 2, time: "author", made: "Blocks step", read: "Code checks, and a person for review", note: "What each system does for this request: new, changed or reused features.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "features"), "features", "$.features"), inst: r => r.blocks && valueNode(r.blocks.features, "features", "$.features")},
+  {id: "steps", name: "Steps", level: 3, time: "author", made: "Blocks step", read: "Code checks, and a person for review", note: "How each new or changed feature works, as primitive steps.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "compose"), "compose", "$.compose"), inst: r => r.blocks && valueNode(r.blocks.compose, "compose", "$.compose")},
+  {id: "drafts", name: "Drafts", time: "author", made: "Blocks step", read: "A person, to approve or refuse", note: "A step kind or a system that the catalogs do not have yet.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "drafts"), "drafts", "$.drafts"), inst: r => r.blocks && valueNode(r.blocks.drafts, "drafts", "$.drafts")},
 ];
-const strip = n => { if (!n) return n; const o = {...n}; delete o.path; return o; };
+const specOnly = sp => { const {confidence, ...rest} = sp; return rest; }; /* runs before v3 kept confidence in the spec */
 const asPlain = n => n.kids ? Object.fromEntries(n.kids.map(k => [k.key, asPlain(k)])) : n.vals ? n.vals.join(" | ") : n.val !== undefined ? n.val : n.type;
-const CAT_NOTES = {tier: "app, service or infrastructure", in_use: "true: the app uses this system today. The provider rule in_use reads it", entities: "The things that the system owns. A system is a part that owns its entities", events: "Events that the system publishes. An on step can start on them", features: "Behaviours that the system gives. Other systems call them with a link", when_to_use: "When this provider fits", avoid_when: "When this provider does not fit", preference: "Rank between equal providers. Lower wins"};
-const catNode = (v, key, path) => { const n = valueNode(v, key, path); const walk = x => { const k = x.path.split(".").pop(); if (CAT_NOTES[k]) x.note = CAT_NOTES[k]; (x.kids || []).forEach(walk); }; walk(n); return n; };
+const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
 
 function renderShapes() {
   const sh = SHAPES.find(x => x.id === S.sub) || SHAPES[0];
-  $("#subtabs").innerHTML = SHAPES.map(x => `<button role="tab" data-t="shapes-${x.id}" aria-selected="${x.id === sh.id}">${x.name}${x.level ? ` <small>L${x.level}</small>` : ""}</button>`).join("");
+  const btn = x => `<button role="tab" data-t="shapes-${x.id}" aria-selected="${x.id === sh.id}">${x.name}${x.level ? ` <small>L${x.level}</small>` : ""}</button>`;
+  $("#subtabs").innerHTML = btn(SHAPES[0]) + `<small style="align-self:center">Config</small>` + SHAPES.filter(x => x.time === "config").map(btn).join("") + `<small style="align-self:center">Authoring</small>` + SHAPES.filter(x => x.time === "author").map(btn).join("");
   if (sh.id === "levels") { $("#shapeBody").innerHTML = $("#levelsTpl").innerHTML; drawMermaid($("#shapeBody")); fitAll(); return; }
-  if (sh.id === "catalogs") {
-    let sys = {}, prim = {}; try { sys = jsyaml.load(S.cfg.systems); prim = jsyaml.load(S.cfg.primitives); } catch (e) {}
-    $("#shapeBody").innerHTML = `<div class="card pair"><h2>System catalog</h2><p>The ontology of systems: what each system owns, publishes and gives. Edit it on the Flow tab.</p>${tree(catNode(sys.systems || {}, "systems", "$.systems"), 1)}<details class="raw"><summary>Text</summary>${cb("systems.yaml", "YAML", S.cfg.systems)}</details></div>
-      <div class="card pair"><h2>Primitive catalog</h2><p>The fixed list of steps. A step outside the list becomes a draft.</p>${tree(valueNode(prim.primitives || {}, "primitives", "$.primitives"), 1)}<details class="raw"><summary>Text</summary>${cb("primitives.yaml", "YAML", S.cfg.primitives)}</details></div>`;
-    fitAll(); return;
-  }
-  const all = allRuns(); const runs = all.filter(r => r.batch === S.sel.batch && r.sample === S.sel.sample && !r.waiting);
-  const bOpts = [...BASE, ...S.batches].map(b => `<option value="${esc(b.id)}" ${b.id === S.sel.batch ? "selected" : ""}>${esc(b.name)}</option>`).join("");
-  const ids = [...new Set(all.filter(r => r.batch === S.sel.batch).map(r => r.sample))];
-  const sOpts = ids.map(i => `<option ${i === S.sel.sample ? "selected" : ""}>${esc(i)}</option>`).join("");
-  const r = runs.find(x => x.model === "sonnet") || runs[0];
-  const t = sh.tpl(); const inst = r ? sh.inst(r) : null;
-  $("#shapeBody").innerHTML = `<div class="pair">
-    <div class="card"><h2>Template${sh.level ? ` · level ${sh.level}` : ""}</h2><p>${esc(sh.note)}</p>${tree(t, 3)}<details class="raw"><summary>Text</summary>${cb(sh.id + ".template.yaml", "YAML", yml(asPlain(t)))}</details></div>
-    <div class="card"><h2>Instance</h2><div class="pick"><label>Batch <select id="selBatch">${bOpts}</select></label><label>Sample <select id="selSample">${sOpts}</select></label></div>
-      ${r ? `<p class="src">${esc(r.model)} · run ${(r.n ?? 0) + 1} · ${esc((r.request || labelOf(r.sample)?.request || "").split("\n")[0])}</p>` : ""}
-      ${inst ? tree(inst, 2) + `<details class="raw"><summary>Text</summary>${cb(`${r.sample}.${sh.id}.yaml`, "YAML", yml(asPlain(inst)))}</details>` : `<p class="src">No output of this shape for this sample in this batch.</p>`}</div></div>`;
+  const r = exampleRun(); const t = sh.tpl(); const inst = sh.inst(r || {});
+  const exLine = sh.ex || `Example: sample ${EX}, "${(labelOf(EX)?.request || "").split("\n")[0]}"`;
+  $("#shapeBody").innerHTML = `<div class="card"><h2>${esc(sh.name)}${sh.level ? ` · level ${sh.level}` : ""}</h2><p>${esc(sh.note)}</p>
+    ${table(["Made by", "Read by"], [[esc(sh.made), esc(sh.read)]])}</div>
+    <div class="pair">
+    <div class="card"><h2>Template</h2>${tree(t, 3)}<details class="raw"><summary>Text</summary>${cb(sh.id + ".template.yaml", "YAML", yml(asPlain(t)))}</details></div>
+    <div class="card"><h2>Example</h2><p class="src">${esc(exLine)}</p>
+      ${inst ? tree(inst, 2) + `<details class="raw"><summary>Text</summary>${cb(`${sh.id}.example.yaml`, "YAML", yml(asPlain(inst)))}</details>` : `<p class="src">No example yet.</p>`}</div></div>`;
   fitAll();
 }
-document.addEventListener("change", e => {
-  if (e.target.id === "selBatch") { S.sel.batch = e.target.value; const ids = allRuns().filter(r => r.batch === S.sel.batch).map(r => r.sample); if (!ids.includes(S.sel.sample)) S.sel.sample = ids[0]; renderShapes(); }
-  if (e.target.id === "selSample") { S.sel.sample = e.target.value; renderShapes(); }
-});
 $("#subtabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) location.hash = b.dataset.t; });
 
 /* ---------- Flow tab: graph, then steps with editable instructions ---------- */
@@ -258,12 +245,14 @@ async function ask(system, schema, input, tier, signal) {
   }
   throw {code: "schema", message: "no valid JSON after 2 tries", text: last};
 }
+const stage1Schema = () => { const o = JSON.parse(JSON.stringify(S.data.schemas.stage1_out)); o.properties.spec = S.data.schemas.spec; return o; };
 const context = cfg => `${cfg.stage1_context}\n## System catalog\n\n${cfg.systems}`;
 const ansOf = (c, q) => { const a = c.answers?.[q.id]; return a?.by === "you" ? a.answer : a?.by === "open" ? "OPEN: support each option: " + (q.options || []).join(" | ") : (a?.answer ?? q.default_answer); };
 const answersText = c => [...c.questions.map(q => `${q.id} ${q.question} -> ${ansOf(c, q)}`), ...c.assumptions.map(a => `Assumption: ${a}`)].join("\n") || "No questions.";
 async function clarify(r, cfg, tier, signal) { r.clarify = (await ask(cfg.clarify_prompt, S.data.schemas.clarify, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}`, tier, signal)).value; r.clarify.facts = r.facts || ""; r.clarify.answers = {}; }
 async function finish(r, cfg, tier, signal) {
-  r.spec = (await ask(cfg.stage1_prompt, S.data.schemas.spec, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}\nANSWERS:\n${answersText(r.clarify)}`, tier, signal)).value;
+  const out1 = (await ask(cfg.stage1_prompt, stage1Schema(), `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}\nANSWERS:\n${answersText(r.clarify)}`, tier, signal)).value;
+  r.spec = out1.spec; r.stage1 = {confidence: out1.confidence}; /* only the spec goes to the blocks step */
   const b = await ask(cfg.stage2_prompt, S.data.schemas.blocks, `REQUEST:\n${r.request}\nSPEC:\n${JSON.stringify(r.spec, null, 2)}\nSYSTEM CATALOG:\n${cfg.systems}\nPRIMITIVE CATALOG:\n${cfg.primitives}`, tier, signal);
   r.blocks = b.value; r.modelApplied = b.model;
 }
@@ -273,7 +262,23 @@ async function saveRun(r) { if (!S.db) return; try { const {_score, ...doc} = r;
 function renderRunForm() {
   $("#samplePick").innerHTML = S.data.samples.map(s => `<label class="ck"><input type="checkbox" value="${esc(s.id)}" ${["P1", "M1", "N6"].includes(s.id) ? "checked" : ""}> <b>${esc(s.id)}</b> <span>${esc(s.request.split("\n")[0])}</span></label>`).join("");
   $("#runState").textContent = S.sample ? "" : "Runs need the model and the database. Open this page in Claude to run.";
-  $("#runBtn").disabled = !S.sample;
+  $("#runBtn").disabled = !S.sample || S.busy; optLine();
+}
+function optLine() {
+  const n = document.querySelectorAll("#samplePick input:checked").length + ($("#ownReq").value.trim() ? 1 : 0);
+  const q = $("#qmode").value === "ask" ? "stop and ask me on questions" : "keep questions open";
+  $("#optLine").textContent = `${n} sample${n === 1 ? "" : "s"} · ${$("#tier").selectedOptions[0].text} model · ${$("#reps").value} run${$("#reps").value === "1" ? "" : "s"} each · ${q}`;
+}
+$("#optDd").addEventListener("change", optLine); $("#optDd").addEventListener("input", optLine);
+/* progress of the running batch: one share bar, with a count for each state */
+function showProg(jobsN) {
+  const rs = S.runs.filter(r => r.batch === S.openBatch); const c = {pass: 0, miss: 0, fail: 0, wait: 0};
+  rs.forEach(r => { const s = scoreRun(r); if (s.waiting) c.wait++; else if (s.error) c.fail++; else if (!s.fails.length && (!s.g || Object.values(s.g.tests).every(Boolean))) c.pass++; else c.miss++; });
+  const todo = Math.max(jobsN - rs.length, 0); const sec = Math.round((Date.now() - S.t0) / 1000);
+  const parts = [["pass", c.pass, "var(--ok)", "all pass"], ["miss", c.miss, "var(--warn)", "check fail or gold miss"], ["fail", c.fail, "var(--bad)", "error"], ["wait", c.wait, "var(--accent)", "waits for you"], ["todo", todo, "var(--line)", "to do"]];
+  $("#prog").hidden = false;
+  $("#progBar").innerHTML = parts.filter(x => x[1]).map(x => `<i style="flex:${x[1]};background:${x[2]}"></i>`).join("");
+  $("#progTally").innerHTML = parts.map(x => `<span><i style="background:${x[2]}"></i>${x[3]} ${x[1]}</span>`).join("") + `<span>${sec} s</span>`;
 }
 $("#allBtn").addEventListener("click", () => { const c = [...document.querySelectorAll("#samplePick input")]; const on = c.some(x => !x.checked); c.forEach(x => x.checked = on); });
 $("#runBtn").addEventListener("click", startBatch);
@@ -294,7 +299,8 @@ async function startBatch() {
   if (S.db) { try { await S.db.doc("configs/" + cid).set(cfg); await S.db.doc("batches/" + batch.id).set(batch); } catch (e) {} }
   S.batches.unshift(batch); S.openBatch = batch.id;
   const jobs = jobs0.flatMap(j => Array.from({length: reps}, (_, n) => ({...j, n})));
-  let done = 0; const prog = () => $("#runState").textContent = `${done} of ${jobs.length} runs done${S.stop ? " · stopped" : ""}`; prog(); renderRuns();
+  const total = jobs.length; let done = 0; S.t0 = Date.now(); $("#optDd").open = false;
+  const prog = () => { $("#runState").textContent = `${done} of ${total} runs done${S.stop ? " · stopped" : ""}`; showProg(total); }; prog(); renderRuns();
   const worker = async () => {
     while (jobs.length && !S.stop) {
       const j = jobs.shift();
@@ -325,12 +331,16 @@ const ord = id => { const i = S.data.samples.findIndex(s => s.id === id); return
 const TESTS = ["systems", "links", "provider", "changed", "reused", "new"];
 function renderRuns() {
   const all = allRuns(); const bl = [...S.batches, ...BASE];
-  const rows = bl.map(b => { const rs = all.filter(r => r.batch === b.id); const t = batchStats(rs);
+  const st = Object.fromEntries(bl.map(b => [b.id, batchStats(all.filter(r => r.batch === b.id))]));
+  const rows = bl.map(b => { const t = st[b.id];
     return [`<button class="lnk" data-open="${esc(b.id)}">${esc(b.name)}</button>`, esc(b.tier), `<span class="num">${t.runs}${t.err ? ` (${t.err} failed)` : ""}${t.wait ? ` (${t.wait} wait)` : ""}</span>`, `<span class="num">${pct(t.chk, t.ok)}</span>`, `<span class="num">${pct(t.all, t.gN)}</span>`, `<span class="num">${pct(t.hit, t.tot)}</span>`, `<span class="num">${t.multi ? t.shapeSame + "/" + t.multi : "-"}</span>`, b.edited.length ? chip("warn", b.edited.length + " edited") : chip("ok", "repository")]; });
   $("#batchTable").innerHTML = table(["Batch", "Model", "Runs", "Checks pass", "All gold", "Step recall", "Same levels", "Config"], rows);
-  const b = bl.find(x => x.id === S.openBatch) || bl[0];
+  $("#trend").innerHTML = bl.slice().sort((x, y) => (x.at || 0) - (y.at || 0)).map(b => { const t = st[b.id]; const v = t.gN ? Math.round(100 * t.all / t.gN) : 0;
+    return `<div class="bar"><button class="lnk" data-open="${esc(b.id)}" style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.id === S.openBatch ? "▸ " : ""}${esc(b.name.split(" · ")[0])}</button><i style="width:${Math.max(v, 1)}%"></i><span class="num">${t.gN ? v + "%" : "-"}</span></div>`; }).join("");
+  const b = bl.find(x => x.id === S.openBatch) || bl[0]; const t = st[b.id];
   const rs = all.filter(r => r.batch === b.id).sort((x, y) => ord(x.sample) - ord(y.sample) || String(x.model).localeCompare(y.model) || x.n - y.n);
-  $("#batchHead").textContent = `${b.name} · ${rs.length} runs`;
+  $("#batchHead").textContent = b.name;
+  $("#batchStats").innerHTML = [[t.runs, "runs"], [pct(t.chk, t.ok), "checks pass"], [pct(t.all, t.gN), "all gold tests pass"], [pct(t.hit, t.tot), "gold steps found"]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
   $("#runList").innerHTML = rs.map(runItem).join("") || `<p class="src">No runs yet.</p>`;
   fitAll();
 }
@@ -357,14 +367,14 @@ function runItem(r) {
   return `<details>${head(` · ${esc(sp.change_type)} → ${esc(sp.target)}`, cchip + gchip)}<div class="body">
     <div><div class="lbl">Request</div><p class="pre">${esc(req)}</p></div>
     ${questionsHTML(r)}
-    <div><div class="lbl">Spec · ${sp.requirements.length} EARS lines</div>${table(["ID", "Line"], sp.requirements.map(q => [`<code>${esc(q.id)}</code>`, esc(q.text)]))}</div>
+    <div><div class="lbl">Spec · ${sp.requirements.length} EARS lines${(r.stage1?.confidence ?? sp.confidence) != null ? ` · confidence ${r.stage1?.confidence ?? sp.confidence}` : ""}</div>${table(["ID", "Line"], sp.requirements.map(q => [`<code>${esc(q.id)}</code>`, esc(q.text)]))}</div>
     <div><div class="lbl">Level 1 · scope and provider</div>${cb("scope.yaml", "YAML", scope)}</div>
     <div><div class="lbl">Level 2 · features</div>${table(["System", "Feature", "Status", "Lines"], feats)}</div>
     <div><div class="lbl">Level 3 · steps</div>${cb("compose.yaml", "YAML", stepsText(b))}</div>
     ${b.drafts.primitives.length || b.drafts.systems.length ? `<div><div class="lbl">Drafts</div>${cb("drafts.yaml", "YAML", yml(b.drafts))}</div>` : ""}
     <div><div class="lbl">Checks</div>${s.fails.length ? `<ul>${s.fails.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : "<p>All checks pass.</p>"}</div>
     ${s.g ? `<div><div class="lbl">Gold tests · steps ${s.g.hit} of ${s.g.tot} found, ${s.g.nOps} given</div><p>${TESTS.map(k => chip(s.g.tests[k] ? "ok" : "bad", k)).join(" ")}</p></div>` : ""}
-    <details class="raw"><summary>Full JSON output</summary>${cb(r.id + ".json", "JSON", JSON.stringify({clarify: r.clarify, spec: sp, blocks: b}, null, 2))}</details>
+    <details class="raw"><summary>Full JSON output</summary>${cb(r.id + ".json", "JSON", JSON.stringify({clarify: r.clarify, spec: sp, stage1: r.stage1, blocks: b}, null, 2))}</details>
   </div></details>`;
 }
 

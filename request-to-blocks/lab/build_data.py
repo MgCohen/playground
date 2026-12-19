@@ -1,4 +1,4 @@
-"""Write lab/data.json from the repository files: config, schemas, samples, labels and the v0 runs.
+"""Write lab/data.json from the repository files: config, schemas, samples, labels and the baseline runs (v0 to v3).
 
 Usage: python lab/build_data.py   (then publish lab/index.html, lab/app.js and lab/data.json)
 """
@@ -12,10 +12,11 @@ data = {
                "primitives": rd("catalog/primitives.yaml")},
     "schemas": {"clarify": json.loads(rd("clarify/clarify.schema.json")), "spec": json.loads(rd("stage1/spec.schema.json")),
                 "blocks": json.loads(rd("stage2/blocks.schema.json")), "blocks_v0": json.loads(rd("prompts/blocks-v0.schema.json")),
-                "spec_v0": json.loads(rd("prompts/spec-v0.schema.json"))},
+                "spec_v0": json.loads(rd("prompts/spec-v0.schema.json")),
+                "stage1_out": json.loads(rd("stage1/output.schema.json")), "system": json.loads(rd("catalog/system.schema.json"))},
     "facts": json.loads(rd("samples/facts.json")),
     "samples": [{**l, "request": rd(f"samples/requests/{l['id']}.md").strip()} for l in json.loads(rd("samples/labels.json"))],
     "baseline": [{**json.loads(pathlib.Path(f).read_text()), "n": int(f.split(".")[-2]), "batch": v}
-                 for v in ("v0", "v1", "v2") for f in sorted(glob.glob(str(ROOT / f"results/{v}/*.json")))],
+                 for v in ("v0", "v1", "v2", "v3") for f in sorted(glob.glob(str(ROOT / f"results/{v}/*.json")))],
 }
 (ROOT / "lab" / "data.json").write_text(json.dumps(data, separators=(",", ":")))

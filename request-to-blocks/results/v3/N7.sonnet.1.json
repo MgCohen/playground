@@ -1,0 +1,311 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.04520830000000001,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Should the read model also be filled from existing notes at startup?",
+        "changes": "requirement",
+        "options": [
+          "No, starts empty and fills from new events only",
+          "Yes, load once from the note repository at startup"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "Should the read model keep the same output as today (Id, Author, Title)?",
+        "changes": "requirement",
+        "options": [
+          "Yes, same fields",
+          "No, add or remove fields"
+        ]
+      }
+    ],
+    "assumptions": [
+      "The read model lives inside the Notebook module, with one projection handler for NoteCreated and one for NoteDeleted.",
+      "ListNotes still filters by author and returns the same result shape.",
+      "No new events are added. NoteCreated and NoteDeleted carry enough data (Id, Author, Title).",
+      "In-memory data is lost on restart, which is accepted.",
+      "The read model is safe for concurrent access."
+    ],
+    "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make ListNotes read from its own in-memory read model, filled from NoteCreated and NoteDeleted events, and not from the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "actors": [
+      "Author",
+      "ListNotes handler"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteCreated",
+      "NoteDeleted",
+      "NotesReadModel"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes handler",
+        "text": "The ListNotes handler shall read notes from its own in-memory read model and not from the NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "NoteCreated projection handler",
+        "text": "When NoteCreated is published, the NoteCreated projection handler shall add the note (Id, Author, Title) to the read model.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "NoteDeleted projection handler",
+        "text": "When NoteDeleted is published, the NoteDeleted projection handler shall remove the note from the read model.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes handler",
+        "text": "When an author asks for a list, the ListNotes handler shall return only the notes of that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "read model",
+        "text": "The read model shall be safe for concurrent access.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "read model",
+        "text": "Where startup loading is not used, the read model shall start empty and fill from new events only. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "read model",
+        "text": "Where startup loading is used, the read model shall load all existing notes once from the NoteRepository at startup. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "ListNotes handler",
+        "text": "Where the output stays the same, the ListNotes handler shall return Id, Author and Title for each note. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R9",
+        "pattern": "optional",
+        "subject": "ListNotes handler",
+        "text": "Where the output fields change, the ListNotes handler shall return the changed set of fields for each note. (Q2)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.85
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R4",
+          "R5",
+          "R8",
+          "R9"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-created",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-deleted",
+        "status": "new",
+        "lines": [
+          "R3",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "load-notes-read-model",
+        "status": "new",
+        "lines": [
+          "R6",
+          "R7"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, from notes read model",
+            "lines": [
+              "R1",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting: output fields stay the same",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note -> Id, Author, Title",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting: output fields changed",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note -> changed set of fields",
+            "lines": [
+              "R9"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note (Id, Author, Title), notes read model (concurrency safe)",
+            "lines": [
+              "R2",
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, notes read model (concurrency safe)",
+            "lines": [
+              "R3",
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "load-notes-read-model",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting: startup loading is not used",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting: startup loading is used",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "read all notes from NoteRepository once at startup",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "notes, notes read model (concurrency safe)",
+            "lines": [
+              "R7",
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "read-all-notes-from-repository",
+          "does": "Reads all existing notes from the NoteRepository once at startup. The read primitive needs a filter, and this is a one-time startup step.",
+          "needed_by": "load-notes-read-model"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

@@ -6,9 +6,9 @@ Read `README.md` first.
 
 | Path | Content |
 |---|---|
-| `stage1/` | Request to spec: prompt, spec schema, Notes app context. A copy of request-to-spec prompt v1 |
+| `stage1/` | Request to spec: prompt, spec schema, call output schema (spec and confidence), Notes app context. From request-to-spec prompt v1 |
 | `stage2/` | Spec to blocks: prompt and blocks schema (scope, choose, features, compose, drafts) |
-| `catalog/` | System catalog and primitive catalog |
+| `catalog/` | System catalog, the template of one catalog entry (`system.schema.json`), and primitive catalog |
 | `samples/` | Requests (`requests/<id>.md`) and hand labels (`labels.json`) |
 | `run.py`, `score.py` | Runner and scorer |
 | `results/<name>/` | One JSON file for each run, and `score.md` |

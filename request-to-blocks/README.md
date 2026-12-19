@@ -8,7 +8,7 @@ A spike of the full playbook flow: one change request in, three levels out. The 
 request text
   → clarify: claude -p, clarify/prompt.md, clarify/clarify.schema.json  → questions with default answers
   → answers: the user answers each question, or keeps it open (run.py keeps all open, with the facts of each sample)
-  → stage 1: claude -p, stage1/prompt.md, stage1/spec.schema.json      (from request-to-spec, prompt v1)
+  → stage 1: claude -p, stage1/prompt.md, stage1/output.schema.json    (from request-to-spec, prompt v1)
   → spec: change type, target, EARS lines R1..Rn
   → stage 2: claude -p, stage2/prompt.md, stage2/blocks.schema.json
              + catalog/systems.yaml + catalog/primitives.yaml
@@ -76,6 +76,20 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 | Cost for each run (USD) | 0.096 | 0.031 |
 
 `results/v0/score.md` gives each run.
+
+## Results (v3: confidence out of the spec)
+
+The spec holds only the change. The stage 1 call returns `{spec, confidence}` (`stage1/output.schema.json`). Only the spec goes to stage 2. The run record keeps the confidence in `stage1`. A catalog entry also has a template now: `catalog/system.schema.json`.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| Code checks pass | 100% | 97% |
+| All gold tests pass | 64% | 67% |
+| Systems and links | 100% | 100% |
+| Step recall | 100% | 100% |
+| Cost for each run (USD) | 0.121 | 0.053 |
+
+- No loss against v2: the move of the confidence does not change the output.
 
 ## Results (v2: facts, and open points)
 
