@@ -1,0 +1,25 @@
+# AppHost
+
+Read `README.md` first. The plan is the Claude Doc "AppHost: analysis and spike plan" (https://claude.ai/artifact/Jzfr5sivM1wZuSxzEUQtQb). The findings are in `docs/findings.md`.
+
+## Status
+
+Spike. After the spike: domain model, then a move to its own repo. `vsa-template` and Umpire will consume it.
+
+## Rules
+
+- `App` has the lifecycle and one `SendAsync` that forwards to the host. It has no routing.
+- The base `AppHost` holds all routing. A host subclass adds only its transport: it never calls the converter or the bus.
+- A library needs no reference to AppHost. A descriptor binds it.
+- Each default is a choice: register it with `TryAdd` after the app steps. The container (`WithContainer`) and the scope (`SendAsync(..., scope)`) are choices too.
+- One copy of each shared piece in `src/AppHosting/`: the command line parser, the name rule, the binder, the JSON forms, the error map, the stop signals. A host does not repeat them.
+- Keep the concepts and names of `vsa-template` unless the findings say why.
+
+## Stack
+
+C# on .NET 10, Microsoft.Extensions.DependencyInjection abstractions, ASP.NET Core minimal API, ModelContextProtocol 2.x, NUnit.
+
+## Before you report a change
+
+1. Run `dotnet test --solution AppHost.slnx`. All tests must pass.
+2. Keep `README.md` and `docs/findings.md` current.
