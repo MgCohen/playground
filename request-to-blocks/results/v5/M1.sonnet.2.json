@@ -1,0 +1,196 @@
+{
+  "id": "M1",
+  "model": "sonnet",
+  "cost_usd": 0.046780499999999996,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "notify-author-on-note-deleted",
+      "request": "Send the author a push notification when a note is deleted.",
+      "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Use notify-hub send-push. It is the only system with push, and it is not in use today, so the app starts to use it.",
+          "The AuthorId from NoteDeleted is the user ID that notify-hub uses to find the devices.",
+          "A new automation slice in Notebook reacts to NoteDeleted, like log-note-created does for NoteCreated.",
+          "The push text is short and fixed, for example 'Your note was deleted'. It can include the note title if the event has it.",
+          "If the author has no devices or the push fails, the error is logged. The delete still succeeds and there is no retry."
+        ],
+        "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId."
+      },
+      "spec": {
+        "summary": "Send a push notification to the note author through notify-hub when a note is deleted.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author",
+          "NoteDeleted event"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted",
+          "Message",
+          "Channel"
+        ],
+        "capabilities": [
+          {
+            "id": "notify-note-deleted",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "send-push",
+            "status": "modified",
+            "system": "notify-hub"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "NotifyNoteDeleted slice",
+            "text": "When NoteDeleted is published, the NotifyNoteDeleted slice shall send a push notification to the author through notify-hub send-push.",
+            "source": "request",
+            "capability": "notify-note-deleted"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "NotifyNoteDeleted slice",
+            "text": "The NotifyNoteDeleted slice shall use the AuthorId from NoteDeleted as the user ID of the push.",
+            "source": "request",
+            "capability": "notify-note-deleted"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "NotifyNoteDeleted slice",
+            "text": "The NotifyNoteDeleted slice shall send a short fixed text such as 'Your note was deleted'.",
+            "source": "inferred",
+            "capability": "notify-note-deleted"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "NotifyNoteDeleted slice",
+            "text": "If the author has no devices or the push fails, then the NotifyNoteDeleted slice shall log the error and shall not retry.",
+            "source": "inferred",
+            "capability": "notify-note-deleted"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "NotifyNoteDeleted slice",
+            "text": "If the push fails, then the delete-note slice shall still complete the delete.",
+            "source": "inferred",
+            "capability": "notify-note-deleted"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "notify-hub",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "notify-hub",
+              "uses": "send-push"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "notify-note-deleted",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "system": "notify-hub",
+            "id": "send-push",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "notify-note-deleted",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "push text = fixed text 'Your note was deleted'",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "notify-hub.send-push",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "push failed or author has no devices",
+                "lines": [
+                  "R4",
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "error, log (no retry; delete stays done)",
+                "lines": [
+                  "R4",
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

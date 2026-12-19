@@ -77,6 +77,24 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
+## Results (v5: material gaps only, facts for each change, free split size)
+
+Three user decisions on v4. (1) A gap is material only if it changes the scope or the main behaviour; each edge case becomes a recorded assumption. (2) The split step gives each change only its own facts. (3) The split size is free: it follows the size of the request. A sample with one intent is scored on the merged output of all its changes. X1 to X3 still need one change for each part.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| Changes that ask the user | 10 of 23 | 2 of 55 |
+| All gold tests pass, units that went through | 45% (11 units) | 81% (52 units) |
+| Systems | 91% | 100% |
+| Runs where all parts pass | 21% | 71% |
+| Split right (X samples) | 93% | 100% |
+| Cost for each run (USD) | 0.161 | 0.069 |
+
+- Sonnet: almost no questions, and the gold result is near v0 again.
+- Opus still asks in 43% of its changes, about real but small scope points ("does the list show the tags?").
+- 8 of 15 gold misses are N7: the fact "at start it loads the notes from the repository" adds a third new feature, and the label accepts 0 to 2.
+- P1 gives 1, 2 or 3 changes. Its merged output passes.
+
 ## Results (v4: split, and the OpenSpec rules)
 
 The flow now starts with a split step: one change for each intent (`split/`). The clarify step uses the OpenSpec rule: it asks about each material gap before the spec, and records an assumption for a minor gap. It never keeps a question open. The spec lists the capabilities (new or modified) before the EARS lines. Three new samples (X1 to X3) have more than one intent. Their labels are the labels of their parts. A change that asks stops: the runner has no user.

@@ -15,6 +15,7 @@ An intent is one outcome that the user wants. A change has one intent. Use these
 - Different intents: each part can be done and shipped alone, or the parts have different kinds of work (for example a feature and a refactor, or a bug fix and a feature). Make one change for each.
 - One intent can touch many capabilities and many systems. That is not a reason to split. Example: "archive a note and email the author" is one change.
 - Do not split one behaviour into its steps.
+- The number of changes follows the size of the request. A short request is often one change. A large request can give many changes. There is no fixed maximum.
 
 ## 2. Write each change
 - `title`: a short name for the outcome, kebab-case, for the durable behaviour (for example `archive-notes`), not for the work.

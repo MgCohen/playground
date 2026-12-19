@@ -142,12 +142,43 @@ def signature(b):
             tuple(sorted(s["op"] for c in b["compose"] for s in c["steps"])))
 
 
+def merge(changes):
+    """One change from many: the union of systems, links, provider choices, features and steps. For gold tests only."""
+    if len(changes) == 1:
+        return changes[0]
+    rank = {"none": 0, "extend": 1, "change": 2, "new": 3}
+    sys_, links, choose, feats, compose = {}, {}, {}, {}, []
+    order = {"reused": 0, "changed": 1, "new": 2}
+    for c in changes:
+        b = c["blocks"]
+        for s in b["scope"]["systems"]:
+            if s["id"] not in sys_ or rank.get(s["change"], 0) > rank.get(sys_[s["id"]]["change"], 0):
+                sys_[s["id"]] = s
+        for l in b["scope"]["links"]:
+            links[(l["from"], l["to"], l["uses"])] = l
+        for x in b["choose"]:
+            choose.setdefault(x["feature"], x)
+        for f in b["features"]:
+            k = (f["system"], f["id"])
+            if k not in feats or order[f["status"]] > order[feats[k]["status"]]:
+                feats[k] = f
+        compose += b["compose"]
+    blocks = {"scope": {"systems": list(sys_.values()), "links": list(links.values())}, "choose": list(choose.values()),
+              "features": list(feats.values()), "compose": compose, "drafts": {"primitives": [], "systems": []}}
+    return {**changes[0], "blocks": blocks, "merged": len(changes)}
+
+
 def units(r, lab, labels):
     """The scored units of one run: (label, change) pairs. A v0 to v3 run is one unit. A v4 run has one unit for each
     labelled part; each part takes the unused change with the most gold tests that pass (3 of 6 minimum). A part with no change is None."""
     if "changes" not in r:
         return [(lab, r if r.get("blocks") else None)]
-    parts = [labels[p] for p in lab.get("parts", [lab["id"]])]
+    if "parts" not in lab:
+        # The split size is free (user decision): score the merged output of all changes against the full label.
+        if not r["changes"] or not all(c.get("blocks") for c in r["changes"]):
+            return [(lab, None)]
+        return [(lab, merge(r["changes"]))]
+    parts = [labels[p] for p in lab["parts"]]
     left = [c for c in r["changes"] if c.get("blocks")]
     out = []
     for pl in parts:
@@ -181,10 +212,10 @@ def main(folder):
             v4 = "changes" in r
             if v4:
                 n_parts = len(lab.get("parts", [sid]))
-                t["split_ok"] += len(r["changes"]) == n_parts
+                t["split_ok"] += "parts" not in lab or len(r["changes"]) == n_parts
                 t["changes"] += len(r["changes"])
                 t["asks"] += sum(c.get("asks", False) for c in r["changes"])
-            run_ok = not v4 or len(r["changes"]) == len(lab.get("parts", [sid]))
+            run_ok = not v4 or "parts" not in lab or len(r["changes"]) == len(lab["parts"])
             for pl, c in units(r, lab, labels):
                 t["units"] += 1
                 pid = pl["id"] if pl["id"] != sid else sid
@@ -194,7 +225,8 @@ def main(folder):
                     run_ok = False
                     rows.append(f"| {model} | {pid} | {'asks the user' if asked else 'error'} | | | | |")
                     continue
-                fails = checks(c["spec"], c["blocks"], SCHEMA if "clarify" in c else SCHEMA_V0)
+                srcs = r["changes"] if c.get("merged") else [c]
+                fails = [f for s in srcs for f in checks(s["spec"], s["blocks"], SCHEMA if "clarify" in s else SCHEMA_V0)]
                 real = [f for f in fails if not f.startswith("draft")]
                 t["checks_ok"] += not real
                 g, (hit, tot), n_ops = gold(pl, c["blocks"])
@@ -218,7 +250,7 @@ def main(folder):
         totals[model]["stable"] += len(sigs) == 1 and len(rs) > 1
         totals[model]["shape_stable"] += len(shapes) == 1 and len(rs) > 1
         totals[model]["multi"] += len(rs) > 1
-    out += ["A unit is one labelled change. A v0 to v3 run is one unit. A v4 run of an X sample has one unit for each part.", "",
+    out += ["A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an X sample has one unit for each part, and a run of another sample is one unit: the merged output of all its changes (the split size is free). Split right counts X samples only.", "",
             "| Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |",
             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m, t in totals.items():

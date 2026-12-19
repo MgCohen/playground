@@ -1,11 +1,11 @@
 # Score
 
-A unit is one labelled change. A v0 to v3 run is one unit. A v4 run of an X sample has one unit for each part.
+A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an X sample has one unit for each part, and a run of another sample is one unit: the merged output of all its changes (the split size is free). Split right counts X samples only.
 
 | Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| opus | 14 | 18 | 11 | 100% | 73% | 91% | 100% | 100% | 91% | 100% | 91% | 100% | 6.6 | - | - | 0.0 | 86% | 8/20 | 36% | 0.152 |
-| sonnet | 42 | 54 | 41 | 90% | 61% | 78% | 90% | 100% | 85% | 95% | 93% | 95% | 7.2 | 4/14 | 0/14 | 0.0 | 93% | 13/57 | 43% | 0.064 |
+| opus | 14 | 18 | 11 | 100% | 73% | 91% | 100% | 100% | 91% | 100% | 91% | 100% | 6.6 | - | - | 0.0 | 100% | 8/20 | 36% | 0.152 |
+| sonnet | 42 | 54 | 41 | 90% | 61% | 78% | 90% | 100% | 85% | 95% | 93% | 97% | 7.5 | 4/14 | 0/14 | 0.0 | 100% | 13/57 | 48% | 0.064 |
 
 ## Units
 
@@ -54,8 +54,8 @@ A unit is one labelled change. A v0 to v3 run is one unit. A v4 run of an X samp
 | sonnet | N8 | asks the user | | | | |
 | sonnet | N8 | asks the user | | | | |
 | sonnet | P1 | asks the user | | | | |
-| sonnet | P1 | extend | 0 | - | 8/9 (10) | draft primitive (side effect, not a fault) |
-| sonnet | P1 | extend | 0 | - | 8/9 (12) | draft primitive (side effect, not a fault) |
+| sonnet | P1 | extend | 0 | - | 9/9 (16) | draft primitive (side effect, not a fault) |
+| sonnet | P1 | extend | 0 | - | 9/9 (18) | draft primitive (side effect, not a fault) |
 | sonnet | M1 | extend | 0 | systems, changed, reused | 3/3 (8) | draft primitive (side effect, not a fault) |
 | sonnet | M1 | new_feature | 0 | - | 2/3 (4) | - |
 | sonnet | M1 | extend | 0 | systems, changed, reused | 3/3 (7) | draft primitive (side effect, not a fault) |
