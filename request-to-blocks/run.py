@@ -76,10 +76,10 @@ def run_one(model, sid, out_file):
     context = context_text()
     facts = json.loads((ROOT / "samples" / "facts.json").read_text()).get(sid, "")
     split, cost, err = claude(model, ROOT / "split" / "prompt.md", ROOT / "split" / "split.schema.json",
-                              f"CONTEXT:\n{context}\nREQUEST:\n{request}")
+                              f"CONTEXT:\n{context}\nREQUEST:\n{request}\nFACTS:\n{facts or 'None.'}")
     changes = split["changes"] if split else []
     with ThreadPoolExecutor(3) as pool:
-        cost += sum(pool.map(lambda ch: run_change(model, ch, facts, context, "\n".join(
+        cost += sum(pool.map(lambda ch: run_change(model, ch, ch.get("facts", ""), context, "\n".join(
             f"- {o['title']}: {o['request']}" for o in changes if o is not ch) or "None."), changes))
     out_file.write_text(json.dumps({"id": sid, "model": model, "cost_usd": cost, "split": bool(split),
                                     "changes": changes, "error": err}, indent=2))
