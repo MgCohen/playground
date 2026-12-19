@@ -47,7 +47,7 @@ Code checks need no label:
 - Each `on` step has an event that a step or a catalog system publishes.
 - Each provider choice obeys the rules `forced_by`, `in_use`, `preference`. Code calculates `in_use` and `preference` again.
 
-Gold tests use `samples/labels.json`: systems, links, provider, changed features, reused features, count of new features, and step recall. A gold step can accept alternatives (`move|transform`).
+Gold tests use `samples/labels.json`: systems, links, provider, changed features, reused features, count of new features, and step recall. "All gold" uses the first five tests. The count of new features is shown for information only (user decision, 2026-12-19): the number of new features follows how finely the model cuts them, as the number of changes does. A gold step can accept alternatives (`move|transform`).
 
 ## Samples
 
@@ -84,18 +84,22 @@ Three user decisions on v4. (1) A gap is material only if it changes the scope o
 | Test | Opus | Sonnet |
 |---|---|---|
 | Changes that ask the user | 10 of 23 | 2 of 55 |
-| All gold tests pass, units that went through | 45% (11 units) | 81% (52 units) |
+| All gold tests pass, units that went through | 64% (11 units) | 92% (52 units) |
 | Systems | 91% | 100% |
-| Runs where all parts pass | 21% | 71% |
+| Runs where all parts pass | 29% | 86% |
 | Split right (X samples) | 93% | 100% |
 | Cost for each run (USD) | 0.161 | 0.069 |
 
 - Sonnet: almost no questions, and the gold result is near v0 again.
 - Opus still asks in 43% of its changes, about real but small scope points ("does the list show the tags?").
-- 8 of 15 gold misses are N7: the fact "at start it loads the notes from the repository" adds a third new feature, and the label accepts 0 to 2.
+- The count of new features is now for information only (user decision). Before that change: Opus 45%, Sonnet 81%. 8 of 15 misses were N7, with a third new feature.
+- Asking does not make a unit fail: a change that asks is not scored. Opus has 11 scored units only, so one miss is 9 points.
+- N3 misses (3 runs): stage 1 marks `list-notes` as modified, but stage 2 makes a new feature with the same steps. Stage 2 does not read the spec capabilities.
 - P1 gives 1, 2 or 3 changes. Its merged output passes.
 
 ## Results (v4: split, and the OpenSpec rules)
+
+The "All gold" figures in the sections for v0 to v4 include the count of new features. `results/<name>/score.md` has the figures without it: v0 91/97%, v1 64/73%, v2 73/73%, v3 82/79%, v4 82/68% (Opus/Sonnet).
 
 The flow now starts with a split step: one change for each intent (`split/`). The clarify step uses the OpenSpec rule: it asks about each material gap before the spec, and records an assumption for a minor gap. It never keeps a question open. The spec lists the capabilities (new or modified) before the EARS lines. Three new samples (X1 to X3) have more than one intent. Their labels are the labels of their parts. A change that asks stops: the runner has no user.
 

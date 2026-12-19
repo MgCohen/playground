@@ -157,7 +157,7 @@ function batchStats(runs) {
   const t = {runs: runs.filter(r => !r.cid).length + Object.keys(groups).length, err: 0, wait: 0, chk: 0, gN: 0, all: 0, hit: 0, tot: 0, ok: 0, gr: 0, split: 0}; const by = {};
   Object.values(groups).forEach(g => { const lab = labelOf(g[0].sample); if (!lab) return; t.gr++; t.split += !lab.parts || g.length === lab.parts.length; });
   runs.forEach(r => { const s = scoreRun(r); if (s.waiting || s.asked) { t.wait++; return; } if (s.error) { t.err++; return; } t.ok++; t.chk += !s.fails.length;
-    if (s.g && r.unitHead !== false) { t.gN++; t.all += Object.values(s.g.tests).every(Boolean); t.hit += s.g.hit; t.tot += s.g.tot; }
+    if (s.g && r.unitHead !== false) { t.gN++; t.all += goldPass(s.g); t.hit += s.g.hit; t.tot += s.g.tot; }
     (by[r.sample + "|" + r.model] ||= []).push(r); });
   const multi = Object.values(by).filter(a => a.length > 1);
   t.shapeSame = multi.filter(a => new Set(a.map(r => shape(r.blocks))).size === 1).length; t.multi = multi.length; return t;
@@ -244,7 +244,7 @@ const FLOW = [
   {id: "s3", name: "Spec", by: "Model", in: "One change, facts, answers, context pack, system catalog", out: "Spec: capabilities, change type, target, EARS lines", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
   {id: "s4", name: "Blocks", by: "Model", in: "Request, spec, both catalogs", out: "Scope, provider, features, steps, drafts", edit: [["stage2_prompt", "Instructions", "stage2/prompt.md"], ["systems", "System catalog", "catalog/systems.yaml"], ["primitives", "Primitive catalog", "catalog/primitives.yaml"]]},
   {id: "s5", name: "Code checks", by: "Code", in: "Spec, blocks, system catalog", out: "Failed checks", list: ["The output obeys the blocks schema.", "Each system, changed feature, reused feature and call is in the catalog.", "Each EARS line goes to a new or changed feature.", "Each new or changed feature has steps. A reused feature has none.", "Each call has a link, and each link has a call.", "Each on step has an event that a step or a catalog system publishes.", "Each provider choice obeys the rules. Code calculates in_use and preference again."]},
-  {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform).", "Split size is free: the number of changes follows the size of the request. A sample with one intent is scored on the merged blocks of all its changes.", "A sample with parts (X1 to X3) must give one change for each part. Each part is scored on the change that matches it best."]},
+  {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range. Shown for information only: it is not part of All gold, because the number of new features follows how finely the model cuts them.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform).", "Split size is free: the number of changes follows the size of the request. A sample with one intent is scored on the merged blocks of all its changes.", "A sample with parts (X1 to X3) must give one change for each part. Each part is scored on the change that matches it best."]},
 ];
 function renderFlow() {
   $("#flowBody").innerHTML = `<div class="fl">${FLOW.map((f, i) => `<details id="step-${f.id}"><summary><span class="id">${i + 1}</span><span class="tt"><b>${esc(f.name)}</b><small>${esc(f.by)} · ${esc(f.in)} → ${esc(f.out)}</small></span>${f.edit && f.edit.some(([k]) => S.cfg[k] !== S.repoCfg[k]) ? chip("warn", "edited") : ""}</summary><div class="body">
@@ -300,7 +300,7 @@ $("#optDd").addEventListener("change", optLine); $("#optDd").addEventListener("i
 /* progress of the running batch: one share bar, with a count for each state */
 function showProg(jobsN) {
   const rs = S.runs.filter(r => r.batch === S.openBatch); assignParts(rs); const c = {pass: 0, miss: 0, fail: 0, wait: 0};
-  rs.forEach(r => { const s = scoreRun(r); if (s.waiting) c.wait++; else if (s.error) c.fail++; else if (!s.fails.length && (!s.g || Object.values(s.g.tests).every(Boolean))) c.pass++; else c.miss++; });
+  rs.forEach(r => { const s = scoreRun(r); if (s.waiting) c.wait++; else if (s.error) c.fail++; else if (!s.fails.length && (!s.g || goldPass(s.g))) c.pass++; else c.miss++; });
   const todo = Math.max(jobsN - new Set(rs.map(r => r.rk)).size, 0); const sec = Math.round((Date.now() - S.t0) / 1000);
   const parts = [["pass", c.pass, "var(--ok)", "all pass"], ["miss", c.miss, "var(--warn)", "check fail or gold miss"], ["fail", c.fail, "var(--bad)", "error"], ["wait", c.wait, "var(--accent)", "waits for you"], ["todo", todo, "var(--line)", "runs to do"]];
   $("#prog").hidden = false;
@@ -363,6 +363,8 @@ document.addEventListener("click", async e => {
 
 const ord = id => { const i = S.data.samples.findIndex(s => s.id === id); return i < 0 ? 999 : i; };
 const TESTS = ["systems", "links", "provider", "changed", "reused", "new"];
+const INFO = ["new"];
+function goldPass(g) { return TESTS.every(k => INFO.includes(k) || g.tests[k]); } /* shown, not in "All gold": the number of new features depends on how finely the model cuts them */
 function renderRuns() {
   const all = allRuns(); const bl = [...S.batches, ...BASE];
   const st = Object.fromEntries(bl.map(b => [b.id, batchStats(all.filter(r => r.batch === b.id))]));
@@ -395,7 +397,7 @@ function runItem(r) {
   if (r.asked) return `<details>${head(" · asks the user", chip("warn", "asks the user"))}<div class="body"><p class="pre">${esc(req)}</p>${questionsHTML(r)}</div></details>`;
   if (s.waiting) return `<details open>${head(" · waits for answers", chip("warn", "waits for you"))}<div class="body"><p class="pre">${esc(req)}</p>${questionsHTML(r)}</div></details>`;
   if (s.error) return `<details>${head("", chip("bad", "error"))}<div class="body"><p class="pre">${esc(req)}</p><p>${esc(s.error)}</p>${questionsHTML(r)}</div></details>`;
-  const miss = s.g ? TESTS.filter(k => !s.g.tests[k]) : null;
+  const miss = s.g ? TESTS.filter(k => !s.g.tests[k] && !INFO.includes(k)) : null;
   const mg = r.mergedBlocks ? " (all changes)" : "";
   const gchip = !s.g ? chip("info", r.cid ? "no labelled part" : "no labels") : miss.length ? chip("warn", miss.length + " gold miss" + mg) : chip("ok", "gold pass" + mg);
   const cchip = s.fails.length ? chip("bad", s.fails.length + " check fail") : chip("ok", "checks pass");

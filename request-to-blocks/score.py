@@ -168,6 +168,11 @@ def merge(changes):
     return {**changes[0], "blocks": blocks, "merged": len(changes)}
 
 
+# Tests that are shown but not in "All gold": the number of new features depends on how finely the model cuts them,
+# like the number of changes (user decision, 2026-12-19).
+INFO = {"new"}
+
+
 def units(r, lab, labels):
     """The scored units of one run: (label, change) pairs. A v0 to v3 run is one unit. A v4 run has one unit for each
     labelled part; each part takes the unused change with the most gold tests that pass (3 of 6 minimum). A part with no change is None."""
@@ -232,15 +237,16 @@ def main(folder):
                 g, (hit, tot), n_ops = gold(pl, c["blocks"])
                 for k, v in g.items():
                     t[k] += v
-                t["all_gold"] += all(g.values())
-                run_ok = run_ok and all(g.values())
+                passed = all(v for k, v in g.items() if k not in INFO)
+                t["all_gold"] += passed
+                run_ok = run_ok and passed
                 t["hit"] += hit
                 t["tot"] += tot
                 t["ops"] += n_ops
                 if pl["id"] == sid:
                     sigs.add(signature(c["blocks"]))
                     shapes.add(shape(c["blocks"]))
-                miss = ", ".join(k for k, v in g.items() if not v) or "-"
+                miss = ", ".join(k + (" (info)" if k in INFO else "") for k, v in g.items() if not v) or "-"
                 nq = len((c.get("clarify") or {}).get("questions", []))
                 t["questions"] += nq
                 rows.append(f"| {model} | {pid} | {c['spec']['change_type']} | {nq} | {miss} | {hit}/{tot} ({n_ops}) | "

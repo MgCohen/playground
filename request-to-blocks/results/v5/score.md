@@ -4,8 +4,8 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 
 | Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| opus | 14 | 18 | 11 | 100% | 45% | 91% | 91% | 100% | 64% | 100% | 82% | 100% | 6.0 | - | - | 0.0 | 93% | 10/23 | 21% | 0.161 |
-| sonnet | 42 | 54 | 52 | 92% | 81% | 100% | 98% | 100% | 94% | 100% | 88% | 97% | 7.4 | 9/14 | 2/14 | 0.0 | 100% | 2/55 | 71% | 0.069 |
+| opus | 14 | 18 | 11 | 100% | 64% | 91% | 91% | 100% | 64% | 100% | 82% | 100% | 6.0 | - | - | 0.0 | 93% | 10/23 | 29% | 0.161 |
+| sonnet | 42 | 54 | 52 | 92% | 92% | 100% | 98% | 100% | 94% | 100% | 88% | 97% | 7.4 | 9/14 | 2/14 | 0.0 | 100% | 2/55 | 86% | 0.069 |
 
 ## Units
 
@@ -17,13 +17,13 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | opus | N4 | change_behaviour | 0 | - | 1/1 (1) | - |
 | opus | N5 | asks the user | | | | |
 | opus | N6 | asks the user | | | | |
-| opus | N7 | refactor | 0 | new | 3/3 (9) | draft primitive (side effect, not a fault) |
+| opus | N7 | refactor | 0 | new (info) | 3/3 (9) | draft primitive (side effect, not a fault) |
 | opus | N8 | asks the user | | | | |
 | opus | P1 | asks the user | | | | |
 | opus | M1 | new_feature | 0 | changed | 3/3 (10) | draft primitive (side effect, not a fault) |
 | opus | M2 | new_feature | 0 | - | 1/1 (4) | - |
 | opus | N2 | extend | 0 | - | 3/3 (4) | - |
-| opus | N7 | refactor | 0 | new | 3/3 (9) | draft primitive (side effect, not a fault) |
+| opus | N7 | refactor | 0 | new (info) | 3/3 (9) | draft primitive (side effect, not a fault) |
 | opus | N4 | new_feature | 0 | systems, links, changed | 1/1 (8) | draft primitive (side effect, not a fault) |
 | opus | N5 | asks the user | | | | |
 | opus | N3 | bug_fix | 0 | changed | 1/1 (4) | - |
@@ -47,9 +47,9 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | sonnet | N6 | extend | 0 | - | 3/3 (13) | - |
 | sonnet | N6 | extend | 0 | - | 3/3 (11) | - |
 | sonnet | N6 | extend | 0 | - | 3/3 (14) | - |
-| sonnet | N7 | refactor | 0 | new | 3/3 (9) | draft primitive (side effect, not a fault) |
-| sonnet | N7 | refactor | 0 | new | 3/3 (8) | draft primitive (side effect, not a fault) |
-| sonnet | N7 | refactor | 0 | new | 3/3 (11) | on with no publisher: AppStarted |
+| sonnet | N7 | refactor | 0 | new (info) | 3/3 (9) | draft primitive (side effect, not a fault) |
+| sonnet | N7 | refactor | 0 | new (info) | 3/3 (8) | draft primitive (side effect, not a fault) |
+| sonnet | N7 | refactor | 0 | new (info) | 3/3 (11) | on with no publisher: AppStarted |
 | sonnet | N8 | new_feature | 0 | - | 3/3 (10) | call with no link: notes.create-note |
 | sonnet | N8 | new_feature | 0 | links | 2/3 (9) | - |
 | sonnet | N8 | extend | 0 | - | 3/3 (8) | - |
@@ -63,11 +63,11 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | sonnet | M2 | extend | 0 | - | 1/1 (4) | - |
 | sonnet | M2 | extend | 0 | - | 1/1 (3) | - |
 | sonnet | N2 | extend | 0 | - | 3/3 (10) | - |
-| sonnet | N7 | refactor | 0 | new | 3/3 (8) | - |
+| sonnet | N7 | refactor | 0 | new (info) | 3/3 (8) | - |
 | sonnet | N2 | extend | 0 | - | 3/3 (9) | - |
-| sonnet | N7 | refactor | 0 | new | 3/3 (12) | draft primitive (side effect, not a fault) |
+| sonnet | N7 | refactor | 0 | new (info) | 3/3 (12) | draft primitive (side effect, not a fault) |
 | sonnet | N2 | extend | 0 | - | 3/3 (10) | call not in catalog: notes.normalize-tag; call not in catalog: notes.normalize-tag |
-| sonnet | N7 | refactor | 0 | new | 3/3 (8) | - |
+| sonnet | N7 | refactor | 0 | new (info) | 3/3 (8) | - |
 | sonnet | N4 | change_behaviour | 0 | - | 1/1 (5) | - |
 | sonnet | N5 | extend | 0 | changed | 3/3 (8) | draft primitive (side effect, not a fault) |
 | sonnet | N4 | change_behaviour | 0 | - | 1/1 (4) | - |
