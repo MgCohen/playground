@@ -1,0 +1,54 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.006179,
+  "spec": {
+    "summary": "Make the ListNotes slice read from its own read model instead of the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ListNotes read model"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall read notes from its own read model.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall not depend on NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a list request for an author is made, the list-notes slice shall return the same notes of that author as before.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes read model",
+        "text": "When NoteCreated or NoteDeleted happens, the list-notes read model shall be updated to match.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How should the read model be kept up to date: by events (NoteCreated, NoteDeleted) or by another way?"
+    ]
+  },
+  "error": null
+}

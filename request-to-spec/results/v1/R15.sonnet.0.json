@@ -1,0 +1,65 @@
+{
+  "id": "R15",
+  "model": "sonnet",
+  "cost_usd": 0.0145434,
+  "spec": {
+    "summary": "Make a Sessions row in Notion automatically for each Claude Code session that works on a Workflow item.",
+    "change_type": "extend",
+    "target": "core-hooks",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "Claude Code session",
+      "agent"
+    ],
+    "entities": [
+      "Sessions database",
+      "Sessions row",
+      "Workflow item",
+      "Stop hook"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "core hook",
+        "text": "When a Claude Code session that works on a Workflow item ends, the core hook shall create one Sessions row with Name, Agent, Date, Link and Outcome.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "core hook",
+        "text": "The core hook shall accept a Sessions row without Learnings and without relations.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "core hook",
+        "text": "If the session did not work on a Workflow item, then the core hook shall not create a Sessions row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "core hook",
+        "text": "If the session already wrote a Sessions row, then the core hook shall not create a second row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "core hook",
+        "text": "If the Sessions database cannot be written, then the core hook shall not block the session from ending.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Which option is chosen: a Stop hook in the core plugin, or a step in the status automation (MgCohen/runner)?",
+      "How does the hook know that a session works on a Workflow item (for example a Notion item link in the prompt)?",
+      "How is Outcome set when the session ends with no explicit result?"
+    ]
+  },
+  "error": null
+}

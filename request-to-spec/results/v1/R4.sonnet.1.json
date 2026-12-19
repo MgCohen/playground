@@ -1,0 +1,73 @@
+{
+  "id": "R4",
+  "model": "sonnet",
+  "cost_usd": 0.0201374,
+  "spec": {
+    "summary": "Add parallel execution to more Engine.Tests classes where docs/testing.md allows it, starting from the trunk, and measure the CI gain on 4 cores.",
+    "change_type": "chore",
+    "target": "engine-tests",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "developer",
+      "CI"
+    ],
+    "entities": [
+      "Engine.Tests",
+      "ParallelizableAttribute",
+      "docs/testing.md",
+      "PR 731",
+      "issue 732",
+      "CI run"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests",
+        "text": "The Engine.Tests project shall mark a test class with [Parallelizable(ParallelScope.Self)] only where docs/testing.md permits it.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests",
+        "text": "The Engine.Tests project shall take the 59 files of PR 731 only as candidates, and the work shall start from the trunk.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "Engine.Tests",
+        "text": "When the full local test set runs, the Engine.Tests project shall pass all tests.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ci",
+        "text": "When the worker measures the gain, the ci workflow shall run once before the change and once after it on 4 cores.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "PR text",
+        "text": "The PR text shall give the CI time before the change and the CI time after the change.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "Engine.Tests",
+        "text": "If a candidate class shares state such as files, folders or static data in a way docs/testing.md forbids, then the Engine.Tests project shall keep that class not parallel.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should classes that fail or turn flaky in parallel be left out, or be fixed so they can run in parallel?"
+    ]
+  },
+  "error": null
+}

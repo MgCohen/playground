@@ -1,0 +1,65 @@
+{
+  "id": "R2",
+  "model": "sonnet",
+  "cost_usd": 0.021702600000000002,
+  "spec": {
+    "summary": "Fix the engine so one incremental build writes the final State/Definitions files after a type moves between assemblies, and add a test.",
+    "change_type": "bug_fix",
+    "target": "engine-build",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI"
+    ],
+    "entities": [
+      "State/Definitions",
+      "DefinitionFile.Of",
+      "Umpire.Vsa.Definition.dll",
+      "Umpire.Vsa.dll",
+      "ICommand",
+      "definitions folder"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine",
+        "text": "When a public type moves between two framework assemblies and one incremental build runs with UmpireRunEngine=true, the engine shall write the final State/Definitions files for the engine block and the tool block.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "engine",
+        "text": "When the engine runs a second build with no code change, the engine shall write State/Definitions files that are equal to the files of the first build.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "DefinitionFile.Of",
+        "text": "The DefinitionFile.Of method shall read the definition DLL and the Umpire.Vsa DLL from the current build, not from an old copy.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "engine",
+        "text": "If the engine finds only an old copy of a definition DLL, then the engine shall not write State/Definitions files from it.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests",
+        "text": "The Engine.Tests project shall have a test that moves a public type between two assemblies, runs one incremental build, and checks the State/Definitions files.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Is the cause confirmed? The report says it is from a code read and not verified. Is it an old DLL copy, or a build order issue?"
+    ]
+  },
+  "error": null
+}

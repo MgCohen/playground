@@ -1,0 +1,72 @@
+{
+  "id": "R5",
+  "model": "opus",
+  "cost_usd": 0.06078800000000001,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files that still name the old Composition concept and assembly: have the build write them again, or delete them if no check reads them.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.75,
+    "status": "ready",
+    "actors": [
+      "developer",
+      "reviewer",
+      "engine build (MSBuild hook)"
+    ],
+    "entities": [
+      "src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+      "tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+      "concept Composition",
+      "part Kernel:Composition",
+      "src/packs/Vsa/State/",
+      "src/tooling/State/",
+      "pull request 735"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "complex",
+        "subject": "engine build",
+        "text": "While a check reads src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json, when the engine project builds, the engine build shall write that file again with the current concept, part and assembly name.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "complex",
+        "subject": "engine build",
+        "text": "While a check reads tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json, when the Notes fixture builds, the engine build shall write that file again with the current concept, part and assembly name.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "repository",
+        "text": "If no check reads one of the two stale PackDefinition state files, then the repository shall not contain that file.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "pull request description",
+        "text": "The pull request description shall state for each of the two files whether it was rewritten or deleted, with the evidence.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "PackDefinition state file",
+        "text": "The PackDefinition state file shall not contain the concept Composition or the part Kernel:Composition.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "engine build",
+        "text": "When the build runs on a clean checkout, the engine build shall leave no git diff in the PackDefinition state files.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

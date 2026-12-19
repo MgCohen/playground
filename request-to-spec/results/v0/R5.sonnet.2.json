@@ -1,0 +1,65 @@
+{
+  "id": "R5",
+  "model": "sonnet",
+  "cost_usd": 0.016556,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files by making their build write them again, or by deleting them if no check reads them.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "engine build",
+      "reviewer",
+      "pull request author"
+    ],
+    "entities": [
+      "Umpire.Kernels.PackDefinition.definition.json",
+      "Composition concept",
+      "Kernel:Composition part",
+      "src/engine/State/Definitions",
+      "tests/Fixtures/Notes/State/Definitions"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "engine-state file src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The engine-state file src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json shall be either rewritten by its build or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "engine-state file tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The engine-state file tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json shall be either rewritten by its build or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "engine-build",
+        "text": "If a PackDefinition state file is kept, then the engine-build shall write it without the concept Composition, the part Kernel:Composition and the old assembly name.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "engine-tests",
+        "text": "If a PackDefinition state file is deleted, then the engine-tests and the rules-tests shall pass with no check reading that file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "pull request",
+        "text": "The pull request shall say which choice was made for each file, with the evidence.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Why does no build write these two files today? Is their build step missing or are they orphaned?"
+    ]
+  },
+  "error": null
+}

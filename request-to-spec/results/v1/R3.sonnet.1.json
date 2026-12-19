@@ -1,0 +1,68 @@
+{
+  "id": "R3",
+  "model": "sonnet",
+  "cost_usd": 0.0163554,
+  "spec": {
+    "summary": "Make BinReader find the NuGet package folder from values given by the build (NuGetPackageRoot and fallback folders), and use the environment only when the build gives none.",
+    "change_type": "bug_fix",
+    "target": "engine-facts",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "engine",
+      "MSBuild hook",
+      "BinReader"
+    ],
+    "entities": [
+      "BinReader.PackageFolder",
+      "SourceFolder",
+      "NuGetPackageRoot",
+      "NuGet fallback folders",
+      "NUGET_PACKAGES",
+      "nuget.config",
+      "RestorePackagesPath",
+      "DLL source list"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine hook",
+        "text": "When the build runs the engine, the engine hook shall accept the value of $(NuGetPackageRoot) and the NuGet fallback folders as a new argument.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives a package folder value, the BinReader shall use the given package root and fallback folders to find package sources.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives no package folder value, the BinReader shall use NUGET_PACKAGES and then ~/.nuget/packages.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "SourceFolder",
+        "text": "When the package folder is neither NUGET_PACKAGES nor the default and the build gives it, the SourceFolder shall give the project folder.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When a DLL source path is inside a fallback folder, the BinReader shall treat it as a package source and remove it from the source list.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should the new engine argument be added in engine-build (Entries) and the MSBuild targets as part of this task, or as a separate task?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,48 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0115114,
+  "spec": {
+    "summary": "Deleted notes must not show in the notes list after deletion, without a refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "NoteDeleted",
+      "DeleteNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted, the list-notes slice shall no longer return that note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the list-notes slice is read right after NoteDeleted, the list-notes slice shall return the current notes without a refresh.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall return only notes that exist in the NoteRepository.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where is the stale list kept: a cache or read model in list-notes, or the presenter or UI?"
+    ]
+  },
+  "error": null
+}

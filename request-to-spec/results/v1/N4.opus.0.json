@@ -1,0 +1,57 @@
+{
+  "id": "N4",
+  "model": "opus",
+  "cost_usd": 0.0312828,
+  "spec": {
+    "summary": "Deleting a note must require an explicit confirmation before the note is removed.",
+    "change_type": "change_behaviour",
+    "target": "delete-note",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "DeleteNoteRequest",
+      "NoteDeleted",
+      "NoteRepository",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "DeleteNoteRequest handler",
+        "text": "When a DeleteNoteRequest arrives without a confirmation, the DeleteNoteRequest handler shall ask for a confirmation and not delete the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "DeleteNoteRequest handler",
+        "text": "When a DeleteNoteRequest arrives with a confirmation, the DeleteNoteRequest handler shall delete the note and publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "DeleteNoteRequest handler",
+        "text": "If the author declines the confirmation, then the DeleteNoteRequest handler shall keep the note and shall not publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "DeleteNoteRequest handler",
+        "text": "If the note with the given Id does not exist, then the DeleteNoteRequest handler shall return the not found error without asking for a confirmation.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where should the confirmation happen: in the UI (NotebookPresenter) or as a flag on DeleteNoteRequest (for example Confirmed = true)?",
+      "Should the confirmation prompt show the note title?"
+    ]
+  },
+  "error": null
+}

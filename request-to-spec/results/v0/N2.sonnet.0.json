@@ -1,0 +1,64 @@
+{
+  "id": "N2",
+  "model": "sonnet",
+  "cost_usd": 0.012796000000000002,
+  "spec": {
+    "summary": "Notes get tags, and the list of notes can be filtered by a tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.6,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "NoteRepository",
+      "CreateNoteRequest",
+      "ListNotes"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold a set of tags.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CreateNoteRequest",
+        "text": "When an author creates a note with tags, the CreateNoteRequest shall store the tags on the new note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes",
+        "text": "When an author lists notes with a tag, the list-notes slice shall return only the notes of that author that have the tag.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes",
+        "text": "When an author lists notes without a tag, the list-notes slice shall return all notes of that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "CreateNoteRequest",
+        "text": "If a tag is empty or too long, then the CreateNoteRequest shall reject the request with a validation error.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Can tags be added or removed on an existing note, or only set when the note is created?",
+      "Should the filter accept one tag or many tags?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,65 @@
+{
+  "id": "N5",
+  "model": "opus",
+  "cost_usd": 0.030896,
+  "spec": {
+    "summary": "Send an email to the author when a note is created.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-note-created",
+    "confidence": 0.75,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "Author",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "EmailNoteCreated handler",
+        "text": "When NoteCreated is published, the EmailNoteCreated handler shall send one email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "EmailNoteCreated handler",
+        "text": "The EmailNoteCreated handler shall include the note title in the email.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "EmailNoteCreated handler",
+        "text": "If the author has no email address, then the EmailNoteCreated handler shall skip the email and log a warning.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "EmailNoteCreated handler",
+        "text": "If sending the email fails, then the EmailNoteCreated handler shall log the error and shall not undo the note creation.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "EmailNoteCreated handler",
+        "text": "The EmailNoteCreated handler shall send email through an email sender interface that tests can replace.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where does the author's email address come from? Note only has an Author, and no author or user store is in the catalog.",
+      "Which email provider or sender should be used, and does one already exist?",
+      "What should the email say (subject and body)?"
+    ]
+  },
+  "error": null
+}

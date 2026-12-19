@@ -1,0 +1,77 @@
+{
+  "id": "R9",
+  "model": "sonnet",
+  "cost_usd": 0.0162374,
+  "spec": {
+    "summary": "Rename paths and files that say \"Web Awesome\" or \"vendor\", and write a decision record before any system names (wa-*, --wa-*, wa-theme-*, skill names) change.",
+    "change_type": "refactor",
+    "target": "vendor",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "maintainer",
+      "apps that use the design system"
+    ],
+    "entities": [
+      "vendor-webawesome.mjs",
+      "vsa/vendor/webawesome/",
+      "packages/webawesome/",
+      "wa-* names",
+      "--wa-* tokens",
+      "wa-theme-* names",
+      "skill names",
+      "decision record 0001",
+      "INVENTORY.md"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "vendor-webawesome.mjs",
+        "text": "The vendor-webawesome.mjs script shall have a new name that does not say \"webawesome\" or \"vendor\".",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "vendor",
+        "text": "The vendor module shall keep the Web Awesome source in renamed paths in place of vsa/vendor/webawesome/ and packages/webawesome/.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "build-scripts",
+        "text": "When a path is renamed, the build-scripts shall use the new path in check, build-artifact, export, screenshots and the vendor script.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ci",
+        "text": "When a path is renamed, the ci workflows shall use the new path and still pass.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "decisions",
+        "text": "If a system name (wa-*, --wa-*, wa-theme-* or a skill name) is to be renamed, then the decisions module shall hold decision record 0001 before the rename starts.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "docs",
+        "text": "The docs shall use the new names and paths and have no old path left.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "What are the new names for the paths and files?",
+      "Are system names (wa-*, --wa-*, skills) renamed now, or does only decision record 0001 get written now?",
+      "Is the target vendor or build-scripts? Which part owns most of the change?"
+    ]
+  },
+  "error": null
+}

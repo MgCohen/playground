@@ -1,0 +1,64 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.0127334,
+  "spec": {
+    "summary": "Make the list-notes slice read from its own read model instead of the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "ListNotes",
+      "Note",
+      "NoteRepository",
+      "NoteCreated",
+      "NoteDeleted",
+      "read model"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read notes from its own read model.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall not depend on NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall return the same notes of an author as before the change.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteCreated is published, the ListNotes read model shall add the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteDeleted is published, the ListNotes read model shall remove the note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How should the read model be filled: from NoteCreated and NoteDeleted events, or from a projection of existing data?"
+    ]
+  },
+  "error": null
+}

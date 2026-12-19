@@ -1,0 +1,57 @@
+{
+  "id": "N4",
+  "model": "opus",
+  "cost_usd": 0.03256,
+  "spec": {
+    "summary": "Deleting a note must ask for a confirmation before the note is removed.",
+    "change_type": "change_behaviour",
+    "target": "delete-note",
+    "confidence": 0.8,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "DeleteNoteRequest",
+      "NoteDeleted",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "DeleteNote handler",
+        "text": "When a DeleteNoteRequest is received without a confirmation, the DeleteNote handler shall ask for a confirmation and shall not delete the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "DeleteNote handler",
+        "text": "When a DeleteNoteRequest is received with a confirmation, the DeleteNote handler shall delete the note and publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "DeleteNote handler",
+        "text": "If the confirmation is refused, then the DeleteNote handler shall keep the note and shall not publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "DeleteNote handler",
+        "text": "If the note does not exist, then the DeleteNote handler shall return the not found error without asking for a confirmation.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where is the confirmation asked: in the UI or presenter before the request is sent, or in the DeleteNoteRequest itself (for example a Confirmed flag or a two-step flow)?",
+      "Does every delete need a confirmation, or only some cases (for example from certain clients)?",
+      "What does the user see when asked: a fixed message, or one that shows the note title?"
+    ]
+  },
+  "error": null
+}

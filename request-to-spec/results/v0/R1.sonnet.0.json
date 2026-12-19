@@ -1,0 +1,61 @@
+{
+  "id": "R1",
+  "model": "sonnet",
+  "cost_usd": 0.015114,
+  "spec": {
+    "summary": "Find and fix why the Lit presenter runs two times in the flaky LampUnitTests test on trunk CI.",
+    "change_type": "bug_fix",
+    "target": "kernel-messages",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "developer",
+      "CI"
+    ],
+    "entities": [
+      "LampUnitTests",
+      "Lit",
+      "presenter",
+      "handler",
+      "behaviour",
+      "AddTypesOf",
+      "Umpire.Messages",
+      "RecordEvents"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "message bus",
+        "text": "When a message of type Lit is sent, the message bus shall run the presenter of Lit one time.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "message bus",
+        "text": "The message bus shall register each handler, presenter and behaviour one time, even when AddTypesOf and open descriptors find the same type.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "message bus",
+        "text": "The message bus shall run registered handlers and presenters in a fixed order.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "LampUnitTests",
+        "text": "When the each-handler hook test runs around RecordEvents, the LampUnitTests shall log presenter:RED one time and pass on every run.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Does the double run come from the bus (kernel-messages) or from the test setup in rules-tests?",
+      "Can the failure be reproduced on Linux, for example by running the test many times?"
+    ]
+  },
+  "error": null
+}

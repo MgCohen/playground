@@ -1,0 +1,62 @@
+{
+  "id": "R5",
+  "model": "sonnet",
+  "cost_usd": 0.015126,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files by making the build rewrite them, or delete them if no check reads them.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "engine build",
+      "reviewer"
+    ],
+    "entities": [
+      "Umpire.Kernels.PackDefinition.definition.json",
+      "Composition concept",
+      "Kernel:Composition part",
+      "src/engine/State/Definitions",
+      "tests/Fixtures/Notes/State/Definitions"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "engine-state",
+        "text": "The engine-state PackDefinition file in src/engine/State/Definitions shall be either rewritten by its build or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "engine-state",
+        "text": "The engine-state PackDefinition file in tests/Fixtures/Notes/State/Definitions shall be either rewritten by its build or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "state",
+        "subject": "engine-build",
+        "text": "While a PackDefinition state file is kept, the engine-build shall write it each build with no `Composition` concept, no `Kernel:Composition` part and no old assembly name.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "engine-state",
+        "text": "If no check reads a stale PackDefinition state file, then the file shall be deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "pull request",
+        "text": "The pull request shall state, with evidence, whether each file was rewritten or deleted.",
+        "source": "request"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

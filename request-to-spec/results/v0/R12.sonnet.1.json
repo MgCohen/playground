@@ -1,0 +1,91 @@
+{
+  "id": "R12",
+  "model": "sonnet",
+  "cost_usd": 0.011581000000000001,
+  "spec": {
+    "summary": "Let agent tools ask the user questions during a call, using MCP elicitation, through manifest options (confirm, ask) and a stdout/stdin line protocol.",
+    "change_type": "extend",
+    "target": "agent-tools-server",
+    "confidence": 0.9,
+    "status": "ready",
+    "actors": [
+      "agent",
+      "user",
+      "tool author",
+      "MCP client (Claude Code)"
+    ],
+    "entities": [
+      "tool.toml manifest",
+      "confirm",
+      "ask",
+      "elicitation/create",
+      "initialize capabilities",
+      "tool stdin pipe",
+      "check command"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the client did not declare the elicitation capability in initialize, then the agent-tools-server shall return an isError result that says elicitation is not supported, when a tool needs to ask the user.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When a tool has a confirm message, the agent-tools-server shall send an elicitation request with that message (with inputs filled in) before it runs the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the user does not accept the confirm dialog, then the agent-tools-server shall not run the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When an input has ask = true and the agent gives no value, the agent-tools-server shall ask the user for the value through elicitation.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "check command",
+        "text": "When a manifest has an invalid confirm or ask setting, the check command shall report an error.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When a tool writes an ask JSON line on stdout, the agent-tools-server shall send elicitation/create to the client and write the answer as one JSON line to the private stdin pipe of the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "state",
+        "subject": "agent-tools-server",
+        "text": "While it waits for an elicitation answer, the agent-tools-server shall continue to answer other requests such as ping.",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the user does not answer before the timeout, then the agent-tools-server shall stop waiting and send the tool a cancel answer.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "What is the default timeout for the user's answer, and can a manifest change it?",
+      "If the user declines or cancels a Level 2 question, should the tool still run and get the action, or should the server stop it?",
+      "Should ask = true on an input also work when the client has no elicitation support, for example by failing at call time only?"
+    ]
+  },
+  "error": null
+}

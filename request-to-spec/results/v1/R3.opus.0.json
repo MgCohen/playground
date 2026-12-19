@@ -1,0 +1,67 @@
+{
+  "id": "R3",
+  "model": "opus",
+  "cost_usd": 0.0445252,
+  "spec": {
+    "summary": "BinReader must find the NuGet package folder from the build ($(NuGetPackageRoot) and fallback folders), not only from NUGET_PACKAGES and the default, so SourceFolder gives the project folder.",
+    "change_type": "bug_fix",
+    "target": "engine-facts",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "Engine build hook",
+      "MSBuild"
+    ],
+    "entities": [
+      "BinReader",
+      "PackageFolder",
+      "SourceFolder",
+      "NuGetPackageRoot",
+      "NuGet fallback folders",
+      "NUGET_PACKAGES",
+      "nuget.config globalPackagesFolder",
+      "RestorePackagesPath"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When the package folder is neither NUGET_PACKAGES nor the default ~/.nuget/packages, the BinReader shall give the project folder as SourceFolder.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "engine build hook",
+        "text": "When the engine runs from the MSBuild hook, the engine build hook shall pass the value of $(NuGetPackageRoot) and the NuGet fallback folders to the engine.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives a package root, the BinReader shall use it as the package folder before NUGET_PACKAGES and the default.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "BinReader",
+        "text": "If the build gives no package root, then the BinReader shall use NUGET_PACKAGES, then ~/.nuget/packages.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "BinReader",
+        "text": "The BinReader shall remove sources under the package folder and under each fallback folder from the source list of a DLL.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "The new hook argument touches engine-build too. Should that be its own task, as the request says, or part of this fix?"
+    ]
+  },
+  "error": null
+}

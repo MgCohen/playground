@@ -1,0 +1,55 @@
+{
+  "id": "R6",
+  "model": "sonnet",
+  "cost_usd": 0.013394,
+  "spec": {
+    "summary": "Fix the llms.txt build step on Windows by turning the absolute path into a file URL before import().",
+    "change_type": "bug_fix",
+    "target": "build-scripts",
+    "confidence": 0.9,
+    "status": "ready",
+    "actors": [
+      "developer on Windows"
+    ],
+    "entities": [
+      "llms.txt",
+      "import()",
+      "pathToFileURL",
+      "vendor-webawesome.mjs"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "llms.txt build step",
+        "text": "When the build runs on Windows, the llms.txt build step shall complete without an ESM loader error.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "llms.txt build step",
+        "text": "The llms.txt build step shall convert the absolute path to a file:// URL with pathToFileURL() before it calls import().",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "llms.txt build step",
+        "text": "When the build runs on Linux or macOS, the llms.txt build step shall produce the same llms.txt output as before.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "vendor-webawesome.mjs",
+        "text": "If the llms.txt step fails, then vendor-webawesome.mjs shall report the error instead of ignoring it.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should vendor-webawesome.mjs stop ignoring the llms.txt error, or keep ignoring it?"
+    ]
+  },
+  "error": null
+}

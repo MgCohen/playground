@@ -1,0 +1,74 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.0306268,
+  "spec": {
+    "summary": "Add tags to notes and let the note list be filtered by tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.75,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "NoteRepository",
+      "NoteStore",
+      "CreateNoteRequest",
+      "NoteCreated",
+      "list-notes"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold a set of tags.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has tags, the create-note slice shall store the tags on the new Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the list is requested with a tag, the list-notes slice shall return only the notes of the author that have that tag.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the list is requested with no tag, the list-notes slice shall return all notes of the author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "create-note slice",
+        "text": "If a tag is empty, then the create-note slice shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "NoteRepository",
+        "text": "The NoteRepository shall save and load the tags of each Note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Are tags set only at create time, or is a new slice needed to add or remove tags on an existing note?",
+      "Can the list filter by more than one tag, and if yes, must a note match all tags or any tag?",
+      "Are there rules for tags: max length, max count, case-insensitive match?"
+    ]
+  },
+  "error": null
+}

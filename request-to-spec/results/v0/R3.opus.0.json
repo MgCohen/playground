@@ -1,0 +1,67 @@
+{
+  "id": "R3",
+  "model": "opus",
+  "cost_usd": 0.051264000000000004,
+  "spec": {
+    "summary": "BinReader must find the NuGet package folder from the build value ($(NuGetPackageRoot) and fallback folders), not only from NUGET_PACKAGES and the default, so that SourceFolder gives the project folder.",
+    "change_type": "bug_fix",
+    "target": "engine-facts",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "MSBuild engine hook",
+      "Umpire engine",
+      "developer with a custom NuGet layout"
+    ],
+    "entities": [
+      "BinReader",
+      "BinReader.PackageFolder",
+      "SourceFolder",
+      "NuGetPackageRoot",
+      "NuGet fallback folders",
+      "NUGET_PACKAGES",
+      "globalPackagesFolder",
+      "RestorePackagesPath",
+      "engine hook argument"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the package folder is neither NUGET_PACKAGES nor the default ~/.nuget/packages, the BinReader shall give the project folder as SourceFolder of a DLL.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "engine hook",
+        "text": "When the build runs the engine, the engine hook shall pass the value of $(NuGetPackageRoot) and the NuGet fallback folders to the engine.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When the build gives a package root, the BinReader shall use that value as the package folder instead of the environment.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When the build gives fallback folders, the BinReader shall remove sources under those folders from the source list of a DLL.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "BinReader",
+        "text": "If the build gives no package root, then the BinReader shall use NUGET_PACKAGES, then ~/.nuget/packages.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

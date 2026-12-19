@@ -1,0 +1,78 @@
+{
+  "id": "R7",
+  "model": "opus",
+  "cost_usd": 0.0326388,
+  "spec": {
+    "summary": "Add a GitHub workflow that runs the vsa/ check, build and screenshot scripts on each PR to main and keeps the screenshots as an artifact.",
+    "change_type": "chore",
+    "target": "ci",
+    "confidence": 0.9,
+    "status": "ready",
+    "actors": [
+      "PR author",
+      "GitHub Actions"
+    ],
+    "entities": [
+      ".github/workflows/vsa.yml",
+      "hydration_tests.yml",
+      "vsa/scripts/check.mjs",
+      "vsa/scripts/build-artifact.mjs",
+      "vsa/scripts/screenshots.mjs",
+      "screenshots artifact",
+      "pull request"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "vsa workflow",
+        "text": "When a pull request targets main, the vsa workflow shall run on ubuntu-24.04.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "vsa workflow",
+        "text": "When the vsa workflow runs, the vsa workflow shall run node vsa/scripts/check.mjs, node vsa/scripts/build-artifact.mjs and node vsa/scripts/screenshots.mjs.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "vsa workflow",
+        "text": "When screenshots.mjs ends, the vsa workflow shall upload the screenshots as a workflow artifact.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "vsa workflow",
+        "text": "If a pull request breaks a vsa/ rule, then the vsa workflow shall fail.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "vsa workflow",
+        "text": "If the vsa build fails, then the vsa workflow shall fail.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "vsa workflow",
+        "text": "If the page fails to render in screenshots.mjs, then the vsa workflow shall fail.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "vsa workflow",
+        "text": "If an earlier step fails, then the vsa workflow shall still upload any screenshots that exist.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

@@ -1,0 +1,69 @@
+{
+  "id": "R4",
+  "model": "sonnet",
+  "cost_usd": 0.0194474,
+  "spec": {
+    "summary": "Add parallel execution to more Engine.Tests classes where docs/testing.md allows it, starting from the trunk, and measure the CI gain on 4 cores.",
+    "change_type": "chore",
+    "target": "engine-tests",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI"
+    ],
+    "entities": [
+      "Engine.Tests",
+      "Parallelizable attribute",
+      "docs/testing.md",
+      "PR 731",
+      "issue 732"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests",
+        "text": "The Engine.Tests project shall mark a test class with [Parallelizable(ParallelScope.Self)] only when docs/testing.md permits it.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests",
+        "text": "The Engine.Tests project shall use the 59 listed files only as candidates, starting from the trunk.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests",
+        "text": "The full local test set of Engine.Tests shall pass.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "worker",
+        "text": "When the change is ready, the worker shall run CI once before the change and once after it on 4 cores.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "worker",
+        "text": "When the PR is written, the worker shall give both CI times in the PR text.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "Engine.Tests",
+        "text": "If a candidate class shares state that docs/testing.md does not allow in parallel, then Engine.Tests shall keep that class without the parallel attribute.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

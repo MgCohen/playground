@@ -1,0 +1,60 @@
+{
+  "id": "R1",
+  "model": "sonnet",
+  "cost_usd": 0.015464,
+  "spec": {
+    "summary": "Find and fix why the Lit presenter runs two times in the flaky LampUnitTests test on trunk CI.",
+    "change_type": "bug_fix",
+    "target": "kernel-messages",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "developer",
+      "CI"
+    ],
+    "entities": [
+      "LampUnitTests",
+      "Lit",
+      "presenter",
+      "handler",
+      "behaviour",
+      "AddTypesOf",
+      "Umpire.Messages",
+      "RecordEvents"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "Message bus",
+        "text": "When a message of type Lit is sent, the Message bus shall run the presenter of Lit exactly one time.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Message bus",
+        "text": "The Message bus shall register each handler, presenter and behaviour one time, even when it is found by more than one path (AddTypesOf and open descriptors).",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "LampUnitTests",
+        "text": "The LampUnitTests test In_a_unit_test_an_each_handler_hook_runs_around_RecordEvents_and_the_record_holds_the_changed_message shall pass in every CI run, with the log holding 3 lines and one presenter:RED line.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "Message bus",
+        "text": "The Message bus shall run handlers and presenters in a fixed order.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the cause a double registration from merges 804 and 805, or a shared state between tests that run in parallel?"
+    ]
+  },
+  "error": null
+}

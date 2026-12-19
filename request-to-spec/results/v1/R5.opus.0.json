@@ -1,0 +1,73 @@
+{
+  "id": "R5",
+  "model": "opus",
+  "cost_usd": 0.0573892,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files that still name the old Composition concept and assembly: have their build write them again, or delete them if no check reads them.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.75,
+    "status": "ready",
+    "actors": [
+      "developer",
+      "reviewer of pull request 735",
+      "engine build (MSBuild hook)"
+    ],
+    "entities": [
+      "Umpire.Kernels.PackDefinition.definition.json",
+      "src/engine/State/Definitions",
+      "tests/Fixtures/Notes/State/Definitions",
+      "concept Composition",
+      "part Kernel:Composition",
+      "old assembly name"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "PackDefinition state file in src/engine/State/Definitions",
+        "text": "The PackDefinition state file in src/engine/State/Definitions shall not hold the concept Composition, the part Kernel:Composition, or the old assembly name.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "PackDefinition state file in tests/Fixtures/Notes/State/Definitions",
+        "text": "The PackDefinition state file in tests/Fixtures/Notes/State/Definitions shall not hold the concept Composition, the part Kernel:Composition, or the old assembly name.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "engine-build",
+        "text": "When the build of the owning project runs, the engine-build shall write each kept PackDefinition state file again.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "pull request",
+        "text": "If no check reads one of the two stale PackDefinition state files, then the pull request shall delete that file.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "pull request description",
+        "text": "The pull request description shall state for each of the two files whether it was written again or deleted, with the evidence.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "kept PackDefinition state file",
+        "text": "The kept PackDefinition state file shall match the content of the current file in src/packs/Vsa/State and src/tooling/State for the concept, part and assembly name.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Why did the build stop writing these two files after commit 704541e2? If the build has a fault, should this be a bug_fix in engine-build instead of a state clean-up?"
+    ]
+  },
+  "error": null
+}

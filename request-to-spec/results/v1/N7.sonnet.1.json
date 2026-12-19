@@ -1,0 +1,64 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.0127234,
+  "spec": {
+    "summary": "Make the list-notes slice read from its own read model instead of the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ListNotes",
+      "NoteCreated",
+      "NoteDeleted",
+      "read model"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read notes from its own read model.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall not depend on NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall return the same notes for an author as before the change.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteCreated is raised, the ListNotes read model shall add the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteDeleted is raised, the ListNotes read model shall remove the note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should the read model be updated from NoteCreated and NoteDeleted events, or be a database view or table?"
+    ]
+  },
+  "error": null
+}

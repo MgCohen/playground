@@ -1,0 +1,73 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.032864,
+  "spec": {
+    "summary": "Let notes carry tags and let the notes list of an author be filtered by one tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "NoteRepository",
+      "CreateNoteRequest",
+      "NoteCreated",
+      "list-notes"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold a list of tags.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest with tags is handled, the create-note slice shall store the tags on the new Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has no tags, the create-note slice shall create the Note with an empty tag list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the notes of an author are listed with a tag filter, the list-notes slice shall return only the notes of that author that have the tag.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the notes of an author are listed without a tag filter, the list-notes slice shall return all notes of that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When no note of the author has the filter tag, the list-notes slice shall return an empty list.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How are tags set: only in CreateNoteRequest, or also by a new command to add or remove tags on an existing note?",
+      "Are there rules for a tag (empty, max length, case, duplicates)?",
+      "Must the list filter by one tag only, or by several tags (all or any)?"
+    ]
+  },
+  "error": null
+}

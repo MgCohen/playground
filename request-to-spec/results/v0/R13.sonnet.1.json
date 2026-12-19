@@ -1,0 +1,70 @@
+{
+  "id": "R13",
+  "model": "sonnet",
+  "cost_usd": 0.0081671,
+  "spec": {
+    "summary": "Fix notion-context so synced block references show the original's content and code block captions are kept.",
+    "change_type": "bug_fix",
+    "target": "notion-context",
+    "confidence": 0.95,
+    "status": "ready",
+    "actors": [
+      "notion-context reader user",
+      "BodyReader"
+    ],
+    "entities": [
+      "BodyReader",
+      "synced_block",
+      "synced_from.block_id",
+      "code block",
+      "caption",
+      "fake client"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader reads a synced_block that has synced_from, the BodyReader shall read and render the children of synced_from.block_id.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "BodyReader",
+        "text": "If the original block of a synced reference is not shared with the integration, then the BodyReader shall write one line that says the original is not shared.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader reads a code block that has a caption, the BodyReader shall write the caption on the line under the closing fence.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader reads a synced_block that is an original (no synced_from), the BodyReader shall render its own children.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "notion-context tests",
+        "text": "The notion-context tests shall use the fake client to cover a synced reference, an original, and a code block with a caption.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader reads a code block with no caption, the BodyReader shall write no extra line after the closing fence.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

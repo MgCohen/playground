@@ -1,0 +1,65 @@
+{
+  "id": "N1",
+  "model": "sonnet",
+  "cost_usd": 0.014231399999999998,
+  "spec": {
+    "summary": "Let users archive a note and undo the archive (unarchive).",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "user"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ArchiveNoteRequest",
+      "UnarchiveNoteRequest",
+      "NoteArchived",
+      "NoteUnarchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "When a user sends ArchiveNoteRequest with the Id of an existing note, the ArchiveNoteRequest handler shall mark the note as archived and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "UnarchiveNoteRequest handler",
+        "text": "When a user sends UnarchiveNoteRequest with the Id of an archived note, the UnarchiveNoteRequest handler shall mark the note as not archived and publish NoteUnarchived.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "If the note Id does not exist, then the ArchiveNoteRequest handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "UnarchiveNoteRequest handler",
+        "text": "If the note Id does not exist, then the UnarchiveNoteRequest handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "state",
+        "subject": "list-notes slice",
+        "text": "While a note is archived, the list-notes slice shall not list the note in the default list of its author.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should archived notes be hidden from the default list, and can users list archived notes?",
+      "Should archiving an already archived note (or undoing a note that is not archived) be an error or do nothing?"
+    ]
+  },
+  "error": null
+}

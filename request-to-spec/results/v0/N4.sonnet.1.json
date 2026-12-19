@@ -1,0 +1,48 @@
+{
+  "id": "N4",
+  "model": "sonnet",
+  "cost_usd": 0.012184,
+  "spec": {
+    "summary": "Deleting a note must require a confirmation from the user first.",
+    "change_type": "change_behaviour",
+    "target": "delete-note",
+    "confidence": 0.8,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "DeleteNoteRequest",
+      "NoteDeleted"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When a DeleteNoteRequest arrives without a confirmation, the delete-note slice shall not delete the note and shall ask for a confirmation.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When a DeleteNoteRequest arrives with a confirmation, the delete-note slice shall delete the note and publish NoteDeleted.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "delete-note slice",
+        "text": "If the confirmation is declined, then the delete-note slice shall keep the note and publish no NoteDeleted.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the confirmation given: a flag on DeleteNoteRequest (for example Confirmed), or a two-step flow with a token?",
+      "Is there a UI or presenter prompt (NotebookPresenter), or only the request/handler?"
+    ]
+  },
+  "error": null
+}

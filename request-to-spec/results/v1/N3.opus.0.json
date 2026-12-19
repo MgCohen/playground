@@ -1,0 +1,57 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.0280948,
+  "spec": {
+    "summary": "Fix the notes list so a deleted note disappears from it right away, without a manual refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "DeleteNoteRequest",
+      "NoteRepository",
+      "NoteStore",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a NoteDeleted event occurs, the list-notes slice shall remove the deleted note from the author's list without a manual refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the notes of an author are listed after a delete, the list-notes slice shall not return the deleted note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When a note is deleted, the NotebookPresenter shall show the updated list of notes.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "list-notes slice",
+        "text": "If the delete fails with a not found error, then the list-notes slice shall keep the current list unchanged.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the stale data in the UI (NotebookPresenter does not reload) or in a cached read model of list-notes?"
+    ]
+  },
+  "error": null
+}

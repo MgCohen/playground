@@ -1,0 +1,64 @@
+{
+  "id": "R5",
+  "model": "sonnet",
+  "cost_usd": 0.0166574,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files by making their build write them again, or delete them if no check reads them, and state the choice with evidence in the pull request.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "maintainer",
+      "engine build",
+      "pull request reviewer"
+    ],
+    "entities": [
+      "Umpire.Kernels.PackDefinition.definition.json",
+      "src/engine/State/Definitions",
+      "tests/Fixtures/Notes/State/Definitions",
+      "Composition concept",
+      "Kernel:Composition part",
+      "PackDefinition"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "engine-state file src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The engine-state file src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json shall either be written by its build with current content or be deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "engine-state file tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The engine-state file tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json shall either be written by its build with current content or be deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "engine-state file",
+        "text": "If a kept PackDefinition state file is written by its build, then the engine-state file shall not hold the concept Composition, the part Kernel:Composition or the old assembly name.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "engine-tests",
+        "text": "If a PackDefinition state file is deleted, then the engine-tests and rules-tests shall still pass because no check reads the file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "pull request",
+        "text": "The pull request shall say for each file whether it was rewritten or deleted, with the evidence.",
+        "source": "request"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

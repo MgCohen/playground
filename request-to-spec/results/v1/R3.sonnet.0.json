@@ -1,0 +1,68 @@
+{
+  "id": "R3",
+  "model": "sonnet",
+  "cost_usd": 0.0164854,
+  "spec": {
+    "summary": "Make BinReader find the NuGet package folder from values the build passes (NuGetPackageRoot and fallback folders), and use the environment only as a fallback.",
+    "change_type": "bug_fix",
+    "target": "engine-facts",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "engine",
+      "MSBuild hook",
+      "BinReader"
+    ],
+    "entities": [
+      "BinReader.PackageFolder",
+      "SourceFolder",
+      "NuGetPackageRoot",
+      "NuGet fallback folders",
+      "NUGET_PACKAGES",
+      "nuget.config globalPackagesFolder",
+      "RestorePackagesPath",
+      "DLL source list"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "MSBuild hook",
+        "text": "When the build runs the engine, the MSBuild hook shall pass the value of $(NuGetPackageRoot) and the NuGet fallback folders as a new engine argument.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives a package folder value, the BinReader shall use the given package folder and the fallback folders to find package sources.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives no package folder value, the BinReader shall use NUGET_PACKAGES, then ~/.nuget/packages.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When a DLL source is in a package folder that is neither NUGET_PACKAGES nor the default, the BinReader shall remove it from the source list so that SourceFolder gives the project folder.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When a DLL source is in a NuGet fallback folder, the BinReader shall treat it as a package source.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should the new engine argument be one value with a separator for the fallback folders, or two arguments?"
+    ]
+  },
+  "error": null
+}

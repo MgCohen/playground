@@ -1,0 +1,47 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0115114,
+  "spec": {
+    "summary": "Deleted notes must disappear from the author's note list right after deletion, without a refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.6,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted, the list-notes slice shall not return that note in the list of its author.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall show the current state of the repository without a manual refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When a note is deleted, the delete-note slice shall publish NoteDeleted after the note is removed from the repository.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where is the list shown (UI, cache or read model)? The cause may be a stale cache or a missing NoteDeleted handler."
+    ]
+  },
+  "error": null
+}

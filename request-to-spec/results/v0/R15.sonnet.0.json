@@ -1,0 +1,66 @@
+{
+  "id": "R15",
+  "model": "sonnet",
+  "cost_usd": 0.014422,
+  "spec": {
+    "summary": "Make each Claude Code session on a Workflow item write one Sessions row in Notion automatically, without relying on the agent.",
+    "change_type": "decision",
+    "target": "core-hooks",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "Claude Code session",
+      "agent",
+      "Notion Sessions database"
+    ],
+    "entities": [
+      "Sessions row",
+      "Name",
+      "Agent",
+      "Date",
+      "Link",
+      "Outcome",
+      "Learnings",
+      "Relations",
+      "Workflow item",
+      "Stop hook",
+      "status automation"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "Stop hook",
+        "text": "When a Claude Code session that works on a Workflow item ends, the Stop hook shall create one Sessions row with Name, Agent, Date, Link and Outcome.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Stop hook",
+        "text": "The Stop hook shall treat Learnings and relations as optional fields of the Sessions row.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "Stop hook",
+        "text": "If a Sessions row already exists for the session, then the Stop hook shall not create a second row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "Stop hook",
+        "text": "If the session does not work on a Workflow item, then the Stop hook shall not create a Sessions row.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Which option is chosen: a Stop hook in the core plugin, or a step in the runner status automation?",
+      "How does a session know which Workflow item it works on (for example a pointer, env variable or branch name)?",
+      "Does the agent that follows the Workflow guide still write its own row, or does the automation replace it?"
+    ]
+  },
+  "error": null
+}

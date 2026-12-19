@@ -1,0 +1,59 @@
+{
+  "id": "R15",
+  "model": "sonnet",
+  "cost_usd": 0.014362,
+  "spec": {
+    "summary": "Make each Claude Code session on a Workflow item write one Sessions row in Notion automatically, without relying on the agent to follow the Workflow guide.",
+    "change_type": "decision",
+    "target": "core-hooks",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "Claude Code session",
+      "agent",
+      "Notion workflow user"
+    ],
+    "entities": [
+      "Sessions database",
+      "Sessions row",
+      "Workflow item",
+      "Stop hook",
+      "status automation"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "core-hooks Stop hook",
+        "text": "When a Claude Code session that works on a Workflow item ends, the core-hooks Stop hook shall create one Sessions row with Name, Agent, Date, Link and Outcome.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Sessions row",
+        "text": "The Sessions row shall accept Learnings and relations as optional fields.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "core-hooks Stop hook",
+        "text": "If a Sessions row already exists for the session, then the core-hooks Stop hook shall not create a second row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "core-hooks Stop hook",
+        "text": "If the session does not work on a Workflow item, then the core-hooks Stop hook shall not create a Sessions row.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Which option is chosen: a Stop hook in the core plugin, or a step in the status automation (MgCohen/runner)?",
+      "How does a session know which Workflow item it works on, and how is Outcome set when no agent writes it?"
+    ]
+  },
+  "error": null
+}

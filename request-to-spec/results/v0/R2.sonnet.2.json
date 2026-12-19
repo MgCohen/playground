@@ -1,0 +1,59 @@
+{
+  "id": "R2",
+  "model": "sonnet",
+  "cost_usd": 0.015870000000000002,
+  "spec": {
+    "summary": "Fix the engine so one incremental build writes the final State/Definitions files after a type moves between assemblies.",
+    "change_type": "bug_fix",
+    "target": "engine-build",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI",
+      "engine"
+    ],
+    "entities": [
+      "State/Definitions",
+      "DefinitionFile.Of",
+      "Umpire.Vsa.Definition.dll",
+      "Umpire.Vsa.dll",
+      "ICommand",
+      "--definitions folder"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine-build",
+        "text": "When a public type has moved between two framework assemblies and one incremental build runs with UmpireRunEngine=true, the engine-build shall write the final State/Definitions files for the engine block and the tool block.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "DefinitionFile.Of",
+        "text": "When DefinitionFile.Of reads a definition DLL, the DefinitionFile.Of shall use the DLL built in the current build and not an old copy.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "engine-build",
+        "text": "When a second engine build runs with no code change after the first, the engine-build shall leave the State/Definitions files unchanged.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "engine-tests",
+        "text": "The engine-tests shall include a test that moves a public type between two assemblies, builds once, and checks that State/Definitions equals the result of a second build.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Is the probable cause (old DLL copy loaded in the first run) confirmed? It is from a code read only."
+    ]
+  },
+  "error": null
+}

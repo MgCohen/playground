@@ -1,0 +1,91 @@
+{
+  "id": "R12",
+  "model": "sonnet",
+  "cost_usd": 0.0210434,
+  "spec": {
+    "summary": "Let agent tools ask the user questions through MCP elicitation, using manifest options (confirm, ask) and a line protocol on a private stdin pipe.",
+    "change_type": "extend",
+    "target": "agent-tools-server",
+    "confidence": 0.9,
+    "status": "ready",
+    "actors": [
+      "agent",
+      "user",
+      "tool author",
+      "MCP client (Claude Code)"
+    ],
+    "entities": [
+      "tool.toml manifest",
+      "confirm",
+      "ask",
+      "elicitation/create",
+      "initialize",
+      "elicitation capability",
+      "private stdin pipe",
+      "JSON line protocol"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the client did not declare the elicitation capability in initialize, then the agent-tools-server shall return an isError result that says elicitation is not supported.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When a tool has a confirm message and is called, the agent-tools-server shall send an elicitation/create yes/no request before it runs the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the user does not accept a confirm request, then the agent-tools-server shall not run the tool and shall return a result that says the user declined or cancelled.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When an input has ask = true and the agent gives no value, the agent-tools-server shall ask the user for the value with elicitation/create.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When a tool writes a JSON line with agent_tools set to ask on stdout, the agent-tools-server shall send elicitation/create with the message and fields, and shall write the answer as a JSON line on the tool's private stdin pipe.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "state",
+        "subject": "agent-tools-server",
+        "text": "While it waits for an elicitation answer, the agent-tools-server shall continue to answer other requests such as ping.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the user gives no answer before the timeout, then the agent-tools-server shall send a cancel answer to the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "event",
+        "subject": "check command",
+        "text": "When check reads a manifest, the check command shall report an error for an invalid confirm or ask setting.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "What is the default timeout for the user's answer, and can a manifest change it?",
+      "Should a tool that never asks keep stdin closed, or always get the private pipe?"
+    ]
+  },
+  "error": null
+}

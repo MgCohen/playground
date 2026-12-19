@@ -1,0 +1,71 @@
+{
+  "id": "R15",
+  "model": "sonnet",
+  "cost_usd": 0.0150534,
+  "spec": {
+    "summary": "Make a Sessions row in Notion automatically for each Claude Code session that works on a Workflow item.",
+    "change_type": "extend",
+    "target": "core-hooks",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "Claude Code session",
+      "agent"
+    ],
+    "entities": [
+      "Sessions database",
+      "Sessions row",
+      "Workflow item",
+      "Name",
+      "Agent",
+      "Date",
+      "Link",
+      "Outcome",
+      "Learnings",
+      "relations"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "Stop hook",
+        "text": "When a Claude Code session that works on a Workflow item ends, the Stop hook shall create one Sessions row with Name, Agent, Date, Link and Outcome.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Stop hook",
+        "text": "The Stop hook shall leave Learnings and relations optional in the Sessions row.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "Stop hook",
+        "text": "If the session did not work on a Workflow item, then the Stop hook shall not create a Sessions row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "Stop hook",
+        "text": "If a Sessions row already exists for the session, then the Stop hook shall not create a second row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "Stop hook",
+        "text": "If the Sessions database cannot be reached, then the Stop hook shall not block the session from ending.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Which option: a Stop hook in core, or a step in the status automation (MgCohen/runner)? Cloud sessions started by the runner may not run local hooks.",
+      "How does the hook know a session works on a Workflow item, and how is Outcome set?",
+      "What if an agent already writes a Sessions row by the Workflow guide: skip or update it?"
+    ]
+  },
+  "error": null
+}

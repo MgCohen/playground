@@ -1,0 +1,73 @@
+{
+  "id": "N6",
+  "model": "opus",
+  "cost_usd": 0.031644,
+  "spec": {
+    "summary": "Let a note have an optional due date, and remind the author on that date.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "Author (user)",
+      "Reminder scheduler"
+    ],
+    "entities": [
+      "Note",
+      "DueDate",
+      "Reminder",
+      "NoteRepository",
+      "CreateNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall have an optional due date.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CreateNote handler",
+        "text": "When a CreateNoteRequest has a due date, the CreateNote handler shall store the due date on the Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "CreateNote handler",
+        "text": "If the due date is not a valid date, then the CreateNote handler shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "Reminder slice",
+        "text": "When the due date of a Note is reached, the Reminder slice shall send a reminder to the author of the Note.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "Reminder slice",
+        "text": "If a Note is deleted before its due date, then the Reminder slice shall not send a reminder for that Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "Reminder slice",
+        "text": "The Reminder slice shall send at most one reminder per Note and due date.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How should the author get the reminder (email, in-app, log line)? No notification capability exists today.",
+      "Is the due date set only at create time, or can the author set or change it later on an existing note?",
+      "Is the due date a day or a date and time, and in which time zone should the reminder fire?"
+    ]
+  },
+  "error": null
+}

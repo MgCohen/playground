@@ -1,0 +1,68 @@
+{
+  "id": "R11",
+  "model": "sonnet",
+  "cost_usd": 0.0078039,
+  "spec": {
+    "summary": "Idea: let two unrelated sessions or groups bind a named channel once, then tell, ask and read it on demand with a log.",
+    "change_type": "decision",
+    "target": "orch-core",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "user",
+      "session",
+      "root session"
+    ],
+    "entities": [
+      "channel",
+      "session",
+      "session group",
+      "channel log",
+      "event stream",
+      "message"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When the user binds a named channel between two sessions or groups, the orch-core shall store the binding so both sides know the other side exists.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "orch-cli",
+        "text": "When a session asks to tell, ask, show the latest message of, or read the full log of a channel, the orch-cli shall run that action on the channel.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When a side sends a direct message on a channel, the orch-core shall notify only the receiving side.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "orch-store",
+        "text": "The orch-store shall keep a log for each channel that a side can read on demand.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "orch-core",
+        "text": "The orch-core shall keep a channel binding after a restart.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is a channel a stream in the event store with its own log?",
+      "Who can bind or unbind a channel: the user only, or a root session too?",
+      "Does a channel connect two sessions, two groups, or more than two, and how does it continue when a session is archived and replaced?"
+    ]
+  },
+  "error": null
+}
