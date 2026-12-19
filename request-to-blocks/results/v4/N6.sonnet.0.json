@@ -1,0 +1,65 @@
+{
+  "id": "N6",
+  "model": "sonnet",
+  "cost_usd": 0.0287602,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "note-due-date-reminders",
+      "request": "A note can have a due date, and the user gets a reminder on that date.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "In which time zone is the 9:00 reminder time?",
+            "why": "This sets the exact time the scheduler stores and when the author gets the email.",
+            "options": [
+              "Server time zone (UTC)",
+              "Author's time zone",
+              "One fixed app time zone"
+            ],
+            "recommended": ""
+          },
+          {
+            "id": "Q2",
+            "question": "What happens if the due date is in the past when the note is created?",
+            "why": "This changes the create-note validation and the behaviour that users see.",
+            "options": [
+              "Reject with a validation error",
+              "Accept the note, send no reminder",
+              "Accept the note, send the reminder at once"
+            ],
+            "recommended": "Reject with a validation error"
+          },
+          {
+            "id": "Q3",
+            "question": "What happens if the due date is today and it is already after 9:00?",
+            "why": "This decides if a same-day reminder is sent, skipped or refused.",
+            "options": [
+              "Reject with a validation error",
+              "Accept the note, send no reminder",
+              "Send the reminder at once"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "Reminder is scheduled with the scheduler system (schedule-at, JobDue). A deleted note cancels its job with cancel-job.",
+          "The email is sent with smtp-mailer send-email (plain email, preference 1, already in use).",
+          "The author's Email is read when the reminder is sent, not when the note is created.",
+          "The due date cannot be changed after creation, because this change only covers setting it at creation.",
+          "Existing notes have no due date and get no reminder."
+        ],
+        "facts": "The due date is set when the note is created. The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

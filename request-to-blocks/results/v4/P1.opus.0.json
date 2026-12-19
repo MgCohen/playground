@@ -1,0 +1,254 @@
+{
+  "id": "P1",
+  "model": "opus",
+  "cost_usd": 0.18719560000000002,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "archive-notes",
+      "request": "Let users archive a note. Archived notes leave the notes list and show in an archive list. Email the author when a note is archived.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can a user restore an archived note from the archive list after the 10-second undo window?",
+            "why": "A restore action adds a new command, a new event and more acceptance tests to this change.",
+            "options": [
+              "No, archive is final after undo window",
+              "Yes, add a restore action"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "The email goes through smtp-mailer send-email (in use, plain email to one person) to Author.Email.",
+          "A new ArchiveNoteRequest(Id) gives a NoteArchived event; a missing note returns a not found error, like delete-note.",
+          "Archiving a note that is already archived returns an error and sends no email.",
+          "The archive list shows the archived notes of one author, like list-notes, and list-notes leaves out archived notes.",
+          "Note gets an archived flag (and time). Delete-note still works on archived notes."
+        ],
+        "facts": "Send the email at once when the note is archived. Undo is possible only in the first 10 seconds. An undo sends no email. The Author entity has an Email field."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "undo-note-archive",
+      "request": "Let users undo an archive of a note for 10 seconds after they archive it.",
+      "depends_on": [
+        "C1"
+      ],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The server enforces the 10-second limit. It compares the archive time saved on the note with the current time. No scheduler is needed.",
+          "An undo after 10 seconds, or on a note that is not archived, fails with an error. A missing note gives the same not found error as delete-note.",
+          "After an undo, the note leaves the archive list and shows again in the notes list, with no data changed.",
+          "Only the author of the note can undo its archive.",
+          "An undo publishes a NoteUnarchived event. Nothing else reacts to it in this change."
+        ],
+        "facts": "Send the email at once when the note is archived. Undo is possible only in the first 10 seconds. An undo sends no email. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "Let the author undo the archive of a note within 10 seconds after archiving it.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "undo-archive-note",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteUnarchived"
+        ],
+        "capabilities": [
+          {
+            "id": "undo-archive-note",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "UndoArchiveNote handler",
+            "text": "When the author sends an UndoArchiveNoteRequest(Id) within 10 seconds of the archive time saved on the note, the UndoArchiveNote handler shall mark the note as not archived with no other data changed.",
+            "source": "request",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "UndoArchiveNote handler",
+            "text": "When an undo of an archive succeeds, the UndoArchiveNote handler shall publish a NoteUnarchived event.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "UndoArchiveNote handler",
+            "text": "When an undo of an archive succeeds, the UndoArchiveNote handler shall send no email.",
+            "source": "request",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "UndoArchiveNote handler",
+            "text": "If more than 10 seconds have passed since the archive time saved on the note, then the UndoArchiveNote handler shall reject the undo with an error.",
+            "source": "request",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "UndoArchiveNote handler",
+            "text": "If the note is not archived, then the UndoArchiveNote handler shall reject the undo with an error.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "UndoArchiveNote handler",
+            "text": "If no note with the given Id exists, then the UndoArchiveNote handler shall return the same not found error as delete-note.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "UndoArchiveNote handler",
+            "text": "If the requester is not the author of the note, then the UndoArchiveNote handler shall reject the undo with an error.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R8",
+            "pattern": "event",
+            "subject": "ListNotes view",
+            "text": "When an undo of an archive succeeds, the ListNotes view shall show the note again and the archive list shall no longer show it.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "undo-archive-note",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "undo-archive-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "UndoArchiveNoteRequest has Id",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "note by Id",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists, else same not found error as delete-note",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "requester is author of note",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note is archived",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "now is within 10 seconds of note archive time",
+                "lines": [
+                  "R4",
+                  "R1"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "note, set archived to false, no other data changed",
+                "lines": [
+                  "R1",
+                  "R8"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteUnarchived",
+                "lines": [
+                  "R2",
+                  "R3"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

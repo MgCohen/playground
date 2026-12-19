@@ -1,0 +1,102 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Spec v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "change_type",
+    "target",
+    "actors",
+    "entities",
+    "requirements"
+  ],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "One sentence: what the request wants"
+    },
+    "change_type": {
+      "enum": [
+        "new_feature",
+        "extend",
+        "change_behaviour",
+        "bug_fix",
+        "refactor",
+        "chore",
+        "decision"
+      ],
+      "description": "The kind of change. Ordered rules in the stage 1 instructions"
+    },
+    "target": {
+      "type": "string",
+      "description": "One capability ID from the context pack, or new"
+    },
+    "new_name": {
+      "type": "string",
+      "description": "Only when target is new: a short name"
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Who starts the behaviour"
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The data that the request names"
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "pattern",
+          "subject",
+          "text",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^R[0-9]+$",
+            "description": "R1, R2, ..."
+          },
+          "pattern": {
+            "enum": [
+              "event",
+              "state",
+              "unwanted",
+              "optional",
+              "ubiquitous",
+              "complex"
+            ],
+            "description": "The EARS form of the line"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The part before \"shall\""
+          },
+          "text": {
+            "type": "string",
+            "description": "The full EARS sentence"
+          },
+          "source": {
+            "enum": [
+              "request",
+              "inferred"
+            ],
+            "description": "request: from the request text. inferred: added by the model"
+          }
+        }
+      },
+      "description": "EARS lines: one testable behaviour each, with an ID that later steps use"
+    }
+  }
+}

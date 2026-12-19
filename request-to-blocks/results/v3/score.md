@@ -1,13 +1,15 @@
 # Score
 
-| Model | Runs | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per run | Same levels 1-2 | Same steps | Questions/run | Cost/run |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| opus | 11 | 100% | 64% | 100% | 100% | 100% | 82% | 100% | 82% | 100% | 16.0 | - | - | 2.0 | 0.121 |
-| sonnet | 33 | 97% | 67% | 100% | 100% | 100% | 79% | 100% | 88% | 100% | 15.6 | 4/11 | 0/11 | 1.8 | 0.053 |
+A unit is one labelled change. A v0 to v3 run is one unit. A v4 run of an X sample has one unit for each part.
 
-## Runs
+| Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| opus | 11 | 11 | 11 | 100% | 64% | 100% | 100% | 100% | 82% | 100% | 82% | 100% | 16.0 | - | - | 2.0 | - | - | 64% | 0.121 |
+| sonnet | 33 | 33 | 33 | 97% | 67% | 100% | 100% | 100% | 79% | 100% | 88% | 100% | 15.6 | 4/11 | 0/11 | 1.8 | - | - | 67% | 0.053 |
 
-| Model | Sample | Change type | Questions | Gold misses | Steps hit/gold (out) | Checks failed |
+## Units
+
+| Model | Sample or part | Change type | Questions | Gold misses | Steps hit/gold (out) | Checks failed |
 |---|---|---|---|---|---|---|
 | opus | N1 | extend | 2 | - | 5/5 (19) | - |
 | opus | N2 | extend | 3 | - | 3/3 (21) | - |

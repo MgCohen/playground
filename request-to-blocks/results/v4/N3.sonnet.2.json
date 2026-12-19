@@ -1,0 +1,136 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0528884,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-notes-hide-deleted",
+      "request": "Deleted notes stay in the list until a refresh.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The change is in the list-notes slice only. It reacts to NoteDeleted and removes that note from the list.",
+          "The delete-note slice and the NoteDeleted event stay as they are.",
+          "The list updates right after the delete, with no page refresh. The user who deleted the note sees this.",
+          "If the deleted note is not in the list, the event is ignored without an error.",
+          "No other system from the catalog is used."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "The list of notes must remove a deleted note right after the delete, by reacting to the NoteDeleted event.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "User"
+        ],
+        "entities": [
+          "Note",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When NoteDeleted is published, the list-notes slice shall remove that note from the list.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When a user deletes a note, the list-notes slice shall show the list without that note with no page refresh.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "list-notes slice",
+            "text": "If NoteDeleted names a note that is not in the list, then the list-notes slice shall ignore the event without an error.",
+            "source": "request",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "deleted note is in the list",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, notes list",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

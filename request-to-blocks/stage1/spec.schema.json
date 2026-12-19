@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Spec v2",
+  "title": "Spec v3",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -9,6 +9,7 @@
     "target",
     "actors",
     "entities",
+    "capabilities",
     "requirements"
   ],
   "properties": {
@@ -36,6 +37,36 @@
       "type": "string",
       "description": "Only when target is new: a short name"
     },
+    "capabilities": {
+      "type": "array",
+      "description": "The capabilities that the change adds or modifies (OpenSpec proposal, section Capabilities)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "system"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Existing capability ID, or a new kebab-case name"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "modified"
+            ],
+            "description": "new: not in the catalog. modified: in the catalog, and its visible behaviour changes"
+          },
+          "system": {
+            "type": "string",
+            "description": "The system that owns it"
+          }
+        }
+      }
+    },
     "actors": {
       "type": "array",
       "items": {
@@ -60,7 +91,8 @@
           "pattern",
           "subject",
           "text",
-          "source"
+          "source",
+          "capability"
         ],
         "properties": {
           "id": {
@@ -93,6 +125,10 @@
               "inferred"
             ],
             "description": "request: from the request text. inferred: added by the model"
+          },
+          "capability": {
+            "type": "string",
+            "description": "The capability of this line, from capabilities"
           }
         }
       },

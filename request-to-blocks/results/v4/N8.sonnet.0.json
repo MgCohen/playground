@@ -1,0 +1,63 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0271442,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-notes-from-markdown",
+      "request": "Import notes from Markdown files.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Should the note keep the Markdown text, or only the title?",
+            "why": "Note has only Id, Author and Title. Keeping the text means adding a body to Note, which changes the scope and the compatibility.",
+            "options": [
+              "Title only, text is dropped",
+              "Add a body field to Note and store the text"
+            ],
+            "recommended": "Title only, text is dropped"
+          },
+          {
+            "id": "Q2",
+            "question": "What happens when a heading is longer than the max title length?",
+            "why": "It changes what the user sees and what the acceptance test checks.",
+            "options": [
+              "Skip that file and report it",
+              "Cut the title to the max length",
+              "Reject the whole import"
+            ],
+            "recommended": "Skip that file and report it"
+          },
+          {
+            "id": "Q3",
+            "question": "What does the import response show?",
+            "why": "Skipped files are part of the visible result, so the response shape must be known.",
+            "options": [
+              "Count of created notes only",
+              "Created count and list of skipped files with reason"
+            ],
+            "recommended": "Created count and list of skipped files with reason"
+          }
+        ],
+        "assumptions": [
+          "Each imported note raises NoteCreated, so log-note-created also runs for it.",
+          "The first heading is the first line that starts with # (any level).",
+          "One bad file does not stop the other files. Notes already made stay.",
+          "Files that are not Markdown (.md) are skipped like files with no heading.",
+          "No check for duplicate titles; the same title can be imported twice."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

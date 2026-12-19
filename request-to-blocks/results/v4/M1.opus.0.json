@@ -1,0 +1,52 @@
+{
+  "id": "M1",
+  "model": "opus",
+  "cost_usd": 0.0558204,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "notify-author-on-note-deleted",
+      "request": "Send the author a push notification when a note is deleted.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can the app start using notify-hub (send-push) for this?",
+            "why": "Only notify-hub sends push messages, and the app does not use it yet, so this adds a new system.",
+            "options": [
+              "Yes, add notify-hub",
+              "No, drop the push"
+            ],
+            "recommended": "Yes, add notify-hub"
+          },
+          {
+            "id": "Q2",
+            "question": "Should the push text include the title of the deleted note?",
+            "why": "With the title, NoteDeleted must also carry Title, which changes the event's contract. Without it, the event stays as it is.",
+            "options": [
+              "Yes, add Title to NoteDeleted",
+              "No, a generic text only"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "The push is sent by a new automation slice that reacts to NoteDeleted, like log-note-created does.",
+          "The push is sent after the delete. If the push fails, the delete still succeeds, and the failure is logged.",
+          "The push goes to all devices of the author (AuthorId), as notify-hub send-push does.",
+          "The author gets the push even when the author deleted the note.",
+          "Nothing retries a failed push, and there is no setting to turn the push off."
+        ],
+        "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

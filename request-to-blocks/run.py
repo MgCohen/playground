@@ -1,8 +1,8 @@
-"""Run the full flow on each sample: request -> clarify -> spec (stage 1) -> scope, features, compose (stage 2).
+"""Run the full flow on each sample: request -> split -> for each change: clarify -> spec (stage 1) -> blocks (stage 2).
 
-The clarify step asks the questions that change the spec, and gives options. The runner has no user: each sample gives
-its facts (samples/facts.json), and each question that the facts do not close stays OPEN. Stage 1 and stage 2 then
-support each option of an open question.
+The split step makes one change for each intent. The clarify step asks only about material gaps (OpenSpec rule), and
+records assumptions for minor gaps. The runner has no user: each sample gives its facts (samples/facts.json). A change
+with a question stops before the spec, and the run records it as "asks".
 
 Usage: python run.py --model sonnet --repeats 3 --out results/<name> [--only N1 P1]
 Each run writes results/<name>/<id>.<model>.<n>.json with the spec and the blocks.
@@ -37,42 +37,52 @@ def claude(model, prompt_file, schema, text):
     return data.get("structured_output"), data.get("total_cost_usd") or 0, err
 
 
-def answers_text(clar):
-    """The questions with their answers, and the assumptions, as plain lines."""
-    def ans(q):
-        a = clar["answers"][q["id"]]
-        return a["answer"] if a["by"] == "you" else "OPEN: support each option: " + " | ".join(q["options"])
-    lines = [f"{q['id']} {q['question']} -> {ans(q)}" for q in clar["questions"]]
-    lines += [f"Assumption: {a}" for a in clar["assumptions"]]
-    return "\n".join(lines) or "No questions."
+def context_text():
+    """The app catalog and the system catalog: the CONTEXT of the split, clarify and spec steps."""
+    return (ROOT / "stage1" / "notes-app.md").read_text() + "\n## System catalog\n\n" + (ROOT / "catalog" / "systems.yaml").read_text()
+
+
+def run_change(model, ch, facts, context, others):
+    """One change: clarify, then spec and blocks. A change with questions stops: the user must answer first."""
+    clar, cost, err = claude(model, ROOT / "clarify" / "prompt.md", ROOT / "clarify" / "clarify.schema.json",
+                             f"CONTEXT:\n{context}\nREQUEST:\n{ch['request']}\nFACTS:\n{facts or 'None.'}\nOTHER CHANGES:\n{others}")
+    ch.update({"clarify": clar, "spec": None, "stage1": {}, "blocks": None, "asks": False, "error": err})
+    if not clar:
+        return cost
+    clar["facts"] = facts
+    if clar["questions"]:
+        ch["asks"] = True  # OpenSpec rule: a material gap goes to the user before the spec. The runner has no user.
+        return cost
+    answers = "\n".join(f"Assumption: {a}" for a in clar["assumptions"]) or "No questions."
+    out1, c1, e1 = claude(model, ROOT / "stage1" / "prompt.md", stage1_schema(),
+                          f"CONTEXT:\n{context}\nREQUEST:\n{ch['request']}\nFACTS:\n{facts or 'None.'}\nOTHER CHANGES:\n{others}\nANSWERS:\n{answers}")
+    cost += c1
+    ch["error"] = e1
+    if not out1:
+        return cost
+    ch["spec"], ch["stage1"] = out1["spec"], {"confidence": out1["confidence"]}
+    text = (f"REQUEST:\n{ch['request']}\nSPEC:\n{json.dumps(ch['spec'], indent=2)}\n"
+            f"SYSTEM CATALOG:\n{(ROOT / 'catalog' / 'systems.yaml').read_text()}\n"
+            f"PRIMITIVE CATALOG:\n{(ROOT / 'catalog' / 'primitives.yaml').read_text()}")
+    ch["blocks"], c2, ch["error"] = claude(model, ROOT / "stage2" / "prompt.md", ROOT / "stage2" / "blocks.schema.json", text)
+    return cost + c2
 
 
 def run_one(model, sid, out_file):
+    """Split the request into changes, then run each change. The v3 runner (one change, open questions) is in git history."""
     if out_file.exists():
         return
     request = (ROOT / "samples" / "requests" / f"{sid}.md").read_text()
-    # The clarify step and stage 1 see the app catalog and the system catalog, so default answers use existing systems.
-    context = (ROOT / "stage1" / "notes-app.md").read_text() + "\n## System catalog\n\n" + (ROOT / "catalog" / "systems.yaml").read_text()
+    context = context_text()
     facts = json.loads((ROOT / "samples" / "facts.json").read_text()).get(sid, "")
-    clar, c0, e0 = claude(model, ROOT / "clarify" / "prompt.md", ROOT / "clarify" / "clarify.schema.json",
-                          f"CONTEXT:\n{context}\nREQUEST:\n{request}\nFACTS:\n{facts or 'None.'}")
-    spec, c1, e1, meta = None, 0, None, {}
-    if clar:
-        clar["facts"] = facts
-        clar["answers"] = {q["id"]: {"by": "open"} for q in clar["questions"]}
-        out1, c1, e1 = claude(model, ROOT / "stage1" / "prompt.md", stage1_schema(),
-                              f"CONTEXT:\n{context}\nREQUEST:\n{request}\nFACTS:\n{facts or 'None.'}\nANSWERS:\n{answers_text(clar)}")
-        # Only the spec goes to stage 2. The confidence is data about the call: it stays in the run record.
-        spec, meta["confidence"] = (out1["spec"], out1["confidence"]) if out1 else (None, None)
-    blocks, c2, e2 = None, 0, None
-    if spec:
-        text = (f"REQUEST:\n{request}\nSPEC:\n{json.dumps(spec, indent=2)}\n"
-                f"SYSTEM CATALOG:\n{(ROOT / 'catalog' / 'systems.yaml').read_text()}\n"
-                f"PRIMITIVE CATALOG:\n{(ROOT / 'catalog' / 'primitives.yaml').read_text()}")
-        blocks, c2, e2 = claude(model, ROOT / "stage2" / "prompt.md", ROOT / "stage2" / "blocks.schema.json", text)
-    out_file.write_text(json.dumps({
-        "id": sid, "model": model, "cost_usd": c0 + c1 + c2,
-        "clarify": clar, "spec": spec, "stage1": meta, "blocks": blocks, "error": e0 or e1 or e2}, indent=2))
+    split, cost, err = claude(model, ROOT / "split" / "prompt.md", ROOT / "split" / "split.schema.json",
+                              f"CONTEXT:\n{context}\nREQUEST:\n{request}")
+    changes = split["changes"] if split else []
+    with ThreadPoolExecutor(3) as pool:
+        cost += sum(pool.map(lambda ch: run_change(model, ch, facts, context, "\n".join(
+            f"- {o['title']}: {o['request']}" for o in changes if o is not ch) or "None."), changes))
+    out_file.write_text(json.dumps({"id": sid, "model": model, "cost_usd": cost, "split": bool(split),
+                                    "changes": changes, "error": err}, indent=2))
 
 
 def main():

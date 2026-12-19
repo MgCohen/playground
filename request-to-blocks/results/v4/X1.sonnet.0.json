@@ -1,0 +1,287 @@
+{
+  "id": "X1",
+  "model": "sonnet",
+  "cost_usd": 0.08594380000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "tag-notes",
+      "request": "We need tags on notes, and the list should filter by tag.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Does the tag filter match tags without regard to case (Work = work)?",
+            "why": "Changes which notes the list returns and the acceptance tests for the filter.",
+            "options": [
+              "Yes, ignore case",
+              "No, exact match"
+            ],
+            "recommended": ""
+          },
+          {
+            "id": "Q2",
+            "question": "What happens when you add a tag that the note already has?",
+            "why": "Changes the visible result of the add-tag action and its error cases.",
+            "options": [
+              "Ignore it, no error",
+              "Return an error"
+            ],
+            "recommended": "Ignore it, no error"
+          }
+        ],
+        "assumptions": [
+          "Adding a tag to an existing note is a new command slice that takes the note Id and a tag, and publishes a new event (for example NoteTagged).",
+          "CreateNoteRequest gets an optional list of tags. Each tag follows the same rules: not empty, 30 characters maximum.",
+          "The list takes an optional tag. With no tag, it returns all notes of the author as it does today.",
+          "The read model keeps the tags of each note, so the filter works. Tags are added to it from the tag events. How the read model is built stays in the other change.",
+          "Removing tags and a maximum number of tags per note are out of scope."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error. The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "list-notes-read-model",
+      "request": "ListNotes still reads straight from the note repository; it must read from its own read model.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Tags and the tag filter are in the tag-notes change. This change does not add them to the read model.",
+          "The list result and its order stay the same as before. Only the data source changes to the read model.",
+          "The read model is private to the list-notes slice. It loads from the repository once at start and then uses only events.",
+          "NoteCreated adds an entry. NoteDeleted removes it. A repeated event or a delete of an unknown note is ignored.",
+          "The in-memory read model is lost on restart, and the start-up load rebuilds it. No persistence is added."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error. The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "Make the list-notes slice read from its own in-memory read model instead of the note repository.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "list-notes slice"
+        ],
+        "entities": [
+          "Note",
+          "NoteCreated",
+          "NoteDeleted",
+          "ListNotesReadModel",
+          "NoteRepository"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall read the notes of an author from its own in-memory read model and not from the note repository.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When the application starts, the ListNotes read model shall load all notes from the note repository once.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteCreated is published, the ListNotes read model shall add an entry with Id, AuthorId and Title.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteDeleted is published, the ListNotes read model shall remove the entry of that note.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If a NoteCreated event repeats, or NoteDeleted names an unknown note, then the ListNotes read model shall ignore the event.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall return the same result and the same order as before the change.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "load-list-notes-read-model",
+            "status": "new",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-list-notes-entry",
+            "status": "new",
+            "lines": [
+              "R3",
+              "R5"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "remove-list-notes-entry",
+            "status": "new",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of author, from list-notes read model (Id, AuthorId, Title), same order as before",
+                "lines": [
+                  "R1",
+                  "R6"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "load-list-notes-read-model",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "all notes, from note repository, once at application start",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "entry (Id, AuthorId, Title), list-notes read model",
+                "lines": [
+                  "R2"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "add-list-notes-entry",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "entry not in read model yet; else ignore event",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "entry (Id, AuthorId, Title), list-notes read model",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "remove-list-notes-entry",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "entry exists in read model; else ignore event",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "entry of note, list-notes read model",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

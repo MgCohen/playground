@@ -142,6 +142,24 @@ def signature(b):
             tuple(sorted(s["op"] for c in b["compose"] for s in c["steps"])))
 
 
+def units(r, lab, labels):
+    """The scored units of one run: (label, change) pairs. A v0 to v3 run is one unit. A v4 run has one unit for each
+    labelled part; each part takes the unused change with the most gold tests that pass (3 of 6 minimum). A part with no change is None."""
+    if "changes" not in r:
+        return [(lab, r if r.get("blocks") else None)]
+    parts = [labels[p] for p in lab.get("parts", [lab["id"]])]
+    left = [c for c in r["changes"] if c.get("blocks")]
+    out = []
+    for pl in parts:
+        best = max(left, key=lambda c: sum(gold(pl, c["blocks"])[0].values()), default=None)
+        if best and sum(gold(pl, best["blocks"])[0].values()) < 3:
+            best = None  # less than half of the tests: another part's change, not this one (this part asked or failed)
+        if best:
+            left.remove(best)
+        out.append((pl, best))
+    return out
+
+
 def main(folder):
     folder = ROOT / folder
     labels = {l["id"]: l for l in json.loads((ROOT / "samples" / "labels.json").read_text())}
@@ -160,41 +178,60 @@ def main(folder):
             t = totals[model]
             t["runs"] += 1
             t["cost"] += r["cost_usd"] or 0
-            if not r["blocks"]:
-                t["errors"] += 1
-                rows.append(f"| {model} | {sid} | error | | | |")
-                continue
-            fails = checks(r["spec"], r["blocks"], SCHEMA if "clarify" in r else SCHEMA_V0)
-            real = [f for f in fails if not f.startswith("draft")]
-            t["checks_ok"] += not real
-            g, (hit, tot), n_ops = gold(lab, r["blocks"])
-            for k, v in g.items():
-                t[k] += v
-            t["all_gold"] += all(g.values())
-            t["hit"] += hit
-            t["tot"] += tot
-            t["ops"] += n_ops
-            sigs.add(signature(r["blocks"]))
-            shapes.add(shape(r["blocks"]))
-            miss = ", ".join(k for k, v in g.items() if not v) or "-"
-            nq = len((r.get("clarify") or {}).get("questions", []))
-            t["questions"] += nq
-            rows.append(f"| {model} | {sid} | {r['spec']['change_type']} | {nq} | {miss} | {hit}/{tot} ({n_ops}) | "
-                        f"{'; '.join(fails) or '-'} |")
+            v4 = "changes" in r
+            if v4:
+                n_parts = len(lab.get("parts", [sid]))
+                t["split_ok"] += len(r["changes"]) == n_parts
+                t["changes"] += len(r["changes"])
+                t["asks"] += sum(c.get("asks", False) for c in r["changes"])
+            run_ok = not v4 or len(r["changes"]) == len(lab.get("parts", [sid]))
+            for pl, c in units(r, lab, labels):
+                t["units"] += 1
+                pid = pl["id"] if pl["id"] != sid else sid
+                if not c:
+                    asked = v4 and any(x.get("asks") for x in r["changes"])
+                    t["asked_units" if asked else "errors"] += 1
+                    run_ok = False
+                    rows.append(f"| {model} | {pid} | {'asks the user' if asked else 'error'} | | | | |")
+                    continue
+                fails = checks(c["spec"], c["blocks"], SCHEMA if "clarify" in c else SCHEMA_V0)
+                real = [f for f in fails if not f.startswith("draft")]
+                t["checks_ok"] += not real
+                g, (hit, tot), n_ops = gold(pl, c["blocks"])
+                for k, v in g.items():
+                    t[k] += v
+                t["all_gold"] += all(g.values())
+                run_ok = run_ok and all(g.values())
+                t["hit"] += hit
+                t["tot"] += tot
+                t["ops"] += n_ops
+                if pl["id"] == sid:
+                    sigs.add(signature(c["blocks"]))
+                    shapes.add(shape(c["blocks"]))
+                miss = ", ".join(k for k, v in g.items() if not v) or "-"
+                nq = len((c.get("clarify") or {}).get("questions", []))
+                t["questions"] += nq
+                rows.append(f"| {model} | {pid} | {c['spec']['change_type']} | {nq} | {miss} | {hit}/{tot} ({n_ops}) | "
+                            f"{'; '.join(fails) or '-'} |")
+            t["run_ok"] += run_ok
         totals[model]["samples"] += 1
         totals[model]["stable"] += len(sigs) == 1 and len(rs) > 1
         totals[model]["shape_stable"] += len(shapes) == 1 and len(rs) > 1
         totals[model]["multi"] += len(rs) > 1
-    out += ["| Model | Runs | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per run | Same levels 1-2 | Same steps | Questions/run | Cost/run |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    out += ["A unit is one labelled change. A v0 to v3 run is one unit. A v4 run of an X sample has one unit for each part.", "",
+            "| Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m, t in totals.items():
-        n = t["runs"] - t["errors"]
-        pct = lambda k: f"{100 * t[k] / n:.0f}%" if n else "-"
+        n = t["units"] - t["errors"] - t["asked_units"]
+        pct = lambda k, d=None: f"{100 * t[k] / (d if d is not None else n):.0f}%" if (d if d is not None else n) else "-"
         stable = f"{int(t['shape_stable'])}/{int(t['multi'])} | {int(t['stable'])}/{int(t['multi'])}" if t["multi"] else "- | -"
-        out.append(f"| {m} | {int(t['runs'])} | {pct('checks_ok')} | {pct('all_gold')} | {pct('systems')} | {pct('links')} | "
+        split = pct("split_ok", t["runs"]) if t["changes"] else "-"
+        asks = f"{int(t['asks'])}/{int(t['changes'])}" if t["changes"] else "-"
+        out.append(f"| {m} | {int(t['runs'])} | {int(t['units'])} | {int(n)} | {pct('checks_ok')} | {pct('all_gold')} | {pct('systems')} | {pct('links')} | "
                    f"{pct('provider')} | {pct('changed')} | {pct('reused')} | {pct('new')} | "
-                   f"{100 * t['hit'] / max(t['tot'], 1):.0f}% | {t['ops'] / max(n, 1):.1f} | {stable} | {t['questions'] / max(n, 1):.1f} | {t['cost'] / max(t['runs'], 1):.3f} |")
-    out += ["", "## Runs", "", "| Model | Sample | Change type | Questions | Gold misses | Steps hit/gold (out) | Checks failed |",
+                   f"{100 * t['hit'] / max(t['tot'], 1):.0f}% | {t['ops'] / max(n, 1):.1f} | {stable} | {t['questions'] / max(n, 1):.1f} | "
+                   f"{split} | {asks} | {pct('run_ok', t['runs'])} | {t['cost'] / max(t['runs'], 1):.3f} |")
+    out += ["", "## Units", "", "| Model | Sample or part | Change type | Questions | Gold misses | Steps hit/gold (out) | Checks failed |",
             "|---|---|---|---|---|---|---|"] + rows
     (folder / "score.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))

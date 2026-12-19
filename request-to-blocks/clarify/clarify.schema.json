@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Clarify v1",
+  "title": "Clarify v2",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,15 +11,16 @@
     "questions": {
       "type": "array",
       "maxItems": 3,
-      "description": "Gaps that change the spec and that FACTS do not close. Each gets an answer from the user, or stays open",
+      "description": "Material gaps that FACTS do not close. The user answers each one before the spec",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "id",
           "question",
-          "changes",
-          "options"
+          "why",
+          "options",
+          "recommended"
         ],
         "properties": {
           "id": {
@@ -31,21 +32,21 @@
             "type": "string",
             "description": "One question, answerable in a few words"
           },
-          "changes": {
-            "enum": [
-              "target",
-              "change_type",
-              "requirement"
-            ],
-            "description": "What a different answer changes"
-          },
           "options": {
             "type": "array",
             "maxItems": 3,
             "items": {
               "type": "string"
             },
-            "description": "2 or 3 possible answers. The flow never chooses one: the user does, or the question stays open"
+            "description": "2 or 3 possible answers. The user chooses"
+          },
+          "why": {
+            "type": "string",
+            "description": "What the answer changes, in one short sentence"
+          },
+          "recommended": {
+            "type": "string",
+            "description": "The option that CONTEXT and FACTS support, or empty. Not an answer"
           }
         }
       }
@@ -56,7 +57,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Small gaps that the flow fills with no question"
+      "description": "Minor gaps: one recorded assumption each"
     }
   }
 }

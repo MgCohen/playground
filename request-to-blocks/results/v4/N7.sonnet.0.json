@@ -1,0 +1,269 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.0626884,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-notes-read-model",
+      "request": "ListNotes must read from its own read model, not from the note repository.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The ListNotes request and response stay the same. Only the data source changes.",
+          "The read model is a new part of the notebook capability, in the list-notes slice. It lives only in memory and is lost on restart.",
+          "The start-up load reads all notes from the repository once. After that, ListNotes never reads the repository.",
+          "The read model removes a note by Id on NoteDeleted. It ignores a NoteDeleted for an Id it does not hold.",
+          "An author with no notes gets an empty list, as today."
+        ],
+        "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "ListNotes must read from its own in-memory read model, updated by NoteCreated and NoteDeleted events, instead of the note repository.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "ListNotes caller",
+          "NoteCreated event",
+          "NoteDeleted event"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteCreated",
+          "NoteDeleted",
+          "NoteRepository",
+          "ListNotes read model"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes",
+            "text": "The ListNotes slice shall read the notes of an author from its own read model and not from the note repository.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteCreated is published, the ListNotes read model shall add a note with Id, AuthorId and Title.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteDeleted is published, the ListNotes read model shall remove the note with that Id.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When the app starts, the ListNotes read model shall load all notes from the note repository once.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If NoteDeleted has an Id that the read model does not hold, then the ListNotes read model shall ignore the event.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R6",
+            "pattern": "state",
+            "subject": "ListNotes read model",
+            "text": "While the app runs, the ListNotes read model shall keep its data in memory only.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R7",
+            "pattern": "event",
+            "subject": "ListNotes",
+            "text": "When an author with no notes is requested, ListNotes shall return an empty list.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-note-to-read-model",
+            "status": "new",
+            "lines": [
+              "R2",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "remove-note-from-read-model",
+            "status": "new",
+            "lines": [
+              "R3",
+              "R5"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "load-read-model",
+            "status": "new",
+            "lines": [
+              "R4"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of author, from ListNotes read model",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "no notes found -> empty list",
+                "lines": [
+                  "R7"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "add-note-to-read-model",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "note (Id, AuthorId, Title), ListNotes read model (in memory)",
+                "lines": [
+                  "R2",
+                  "R6"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "remove-note-from-read-model",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note with Id is in read model, else ignore event",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, ListNotes read model",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "load-read-model",
+            "steps": [
+              {
+                "op": "draft",
+                "arg": "on app start",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "all notes, note repository",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "notes, ListNotes read model (in memory)",
+                "lines": [
+                  "R4",
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "on-app-start",
+              "does": "Starts a feature once when the app starts. The 'on' primitive only handles events, and the catalog has no app start event.",
+              "needed_by": "load-read-model"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

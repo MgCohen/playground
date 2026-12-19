@@ -3,9 +3,9 @@
    Runs and edited config: db (configs/current, configs/<hash>, batches/<id>, runs/<id>). Model: sample. */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v3"};
-const KEYS = ["clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
-const BASE = [{id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
+const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v4"};
+const KEYS = ["split_prompt", "clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
+const BASE = [{id: "v4", name: "v4 · repository runs, split and OpenSpec rules", tier: "claude -p: opus 1, sonnet 3", at: 5, edited: []}, {id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
 
 /* ---------- code colors and fit (from the house style) ---------- */
 const color = text => text.split("\n").map(line => {
@@ -126,22 +126,38 @@ const schemaFor = r => r.clarify ? S.data.schemas.blocks : S.data.schemas.blocks
 function scoreRun(r) {
   if (r._score) return r._score;
   if (r.waiting) return {waiting: true};
+  if (r.asked) return {asked: true};
   if (!r.blocks || !r.spec) return r._score = {error: r.error || "no output"};
   const cfg = r.config ? (S.configs[r.config] || S.repoCfg) : S.repoCfg;
   const fails = checks(r.spec, r.blocks, catOf(cfg), schemaFor(r)).filter(x => !x.startsWith("draft"));
-  const lab = labelOf(r.sample);
+  const lab = r.cid ? (r.part ? labelOf(r.part) : null) : labelOf(r.sample); /* a change with no labelled part has no gold */
   return r._score = {fails, g: lab ? gold(lab, r.blocks) : null};
 }
+/* v4: one record for each change. Each labelled part of a sample takes the unused change with the most gold tests that pass (as score.py) */
+const sumGold = (lab, b) => Object.values(gold(lab, b).tests).filter(Boolean).length;
+function assignParts(runs) {
+  const groups = {}; runs.filter(r => r.cid).forEach(r => (groups[r.rk] ||= []).push(r));
+  Object.values(groups).forEach(g => { const lab = labelOf(g[0].sample); g.forEach(r => { delete r.part; delete r._score; }); if (!lab) return;
+    const left = g.filter(r => r.blocks && r.spec);
+    (lab.parts || [lab.id]).forEach(pid => { const pl = labelOf(pid); if (!pl || !left.length) return; left.sort((a, b) => sumGold(pl, b.blocks) - sumGold(pl, a.blocks)); if (sumGold(pl, left[0].blocks) >= 3) left.shift().part = pid; }); });
+  return groups;
+}
 function batchStats(runs) {
-  const t = {runs: runs.length, err: 0, wait: 0, chk: 0, gN: 0, all: 0, hit: 0, tot: 0, ok: 0}; const by = {};
-  runs.forEach(r => { const s = scoreRun(r); if (s.waiting) { t.wait++; return; } if (s.error) { t.err++; return; } t.ok++; t.chk += !s.fails.length;
+  const groups = assignParts(runs);
+  const t = {runs: runs.filter(r => !r.cid).length + Object.keys(groups).length, err: 0, wait: 0, chk: 0, gN: 0, all: 0, hit: 0, tot: 0, ok: 0, gr: 0, split: 0}; const by = {};
+  Object.values(groups).forEach(g => { const lab = labelOf(g[0].sample); if (!lab) return; t.gr++; t.split += g.length === (lab.parts || [lab.id]).length; });
+  runs.forEach(r => { const s = scoreRun(r); if (s.waiting || s.asked) { t.wait++; return; } if (s.error) { t.err++; return; } t.ok++; t.chk += !s.fails.length;
     if (s.g) { t.gN++; t.all += Object.values(s.g.tests).every(Boolean); t.hit += s.g.hit; t.tot += s.g.tot; }
     (by[r.sample + "|" + r.model] ||= []).push(r); });
   const multi = Object.values(by).filter(a => a.length > 1);
   t.shapeSame = multi.filter(a => new Set(a.map(r => shape(r.blocks))).size === 1).length; t.multi = multi.length; return t;
 }
 const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "-";
-function allRuns() { return [...S.data.baseline.map(r => ({...r, sample: r.id, id: `${r.batch}.${r.id}.${r.model}.${r.n}`})), ...S.runs]; }
+function allRuns() {
+  S.base ||= S.data.baseline.flatMap(r => { const rk = `${r.batch}.${r.id}.${r.model}.${r.n}`;
+    return r.changes ? r.changes.map(c => ({...c, cid: c.id, id: rk + "." + c.id, rk, batch: r.batch, sample: r.id, model: r.model, n: r.n, nChanges: r.changes.length, asked: c.asks})) : [{...r, sample: r.id, id: rk, rk}]; });
+  return [...S.base, ...S.runs];
+}
 
 /* ---------- trees: a template tree from a JSON schema, an instance tree from a value ---------- */
 const norm = p => p.replace(/\[\d+\]/g, "[]");
@@ -181,6 +197,7 @@ const SHAPES = [
   {id: "levels", name: "Levels"},
   {id: "system", name: "System", time: "config", made: "A person, at config time", read: "Clarify, spec and blocks steps", note: "One entry of the system catalog: what the system owns, publishes and gives.", tpl: () => schemaNode(S.data.schemas.system, "<system-id>", "$"), inst: () => { try { const c = catOf(S.cfg); return valueNode(c["smtp-mailer"], "smtp-mailer", "$"); } catch (e) { return null; } }, ex: "Example: the smtp-mailer entry of the catalog"},
   {id: "request", name: "Request", time: "author", made: "A person, at authoring time", read: "Clarify and spec steps", note: "Free text: one change.", tpl: () => ({key: "request", path: "$.request", type: "string", note: "Free text, or an issue with a title and a body"}), inst: r => valueNode(labelOf(EX)?.request, "request", "$.request")},
+  {id: "changes", name: "Changes", time: "author", made: "Split step", read: "Clarify step for each change, and a person for review", note: "The request cut into changes, one for each intent. Each change then goes through clarify, spec and blocks.", tpl: () => schemaNode(S.data.schemas.split, "split", "$"), inst: () => { const g = allRuns().filter(r => r.batch === "v4" && r.sample === "X2" && r.model === "sonnet" && r.n === 0); return g.length ? valueNode({changes: g.map(r => ({id: r.cid, title: r.title, request: r.request, depends_on: r.depends_on || []}))}, "split", "$") : null; }, ex: "Example: sample X2, \"Two things for the notes app...\""},
   {id: "spec", name: "Spec", time: "author", made: "Spec step", read: "Blocks step, and a person for review", note: "The change type, the target and the EARS lines. It has no open questions and no confidence: the run record keeps the confidence.", tpl: () => schemaNode(S.data.schemas.spec, "spec", "$"), inst: r => r.spec && valueNode(specOnly(r.spec), "spec", "$")},
   {id: "scope", name: "Scope", level: 1, time: "author", made: "Blocks step", read: "Code checks, and a person for review", note: "Which systems the request touches, and the links between them.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "scope"), "scope", "$.scope"), inst: r => r.blocks && valueNode(r.blocks.scope, "scope", "$.scope")},
   {id: "provider", name: "Provider", level: 1, time: "author", made: "Blocks step", read: "Code checks, and a person for review", note: "One provider for each needed feature that two or more systems give.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "choose"), "choose", "$.choose"), inst: r => r.blocks && valueNode(r.blocks.choose, "choose", "$.choose")},
@@ -190,7 +207,7 @@ const SHAPES = [
 ];
 const specOnly = sp => { const {confidence, ...rest} = sp; return rest; }; /* runs before v3 kept confidence in the spec */
 const asPlain = n => n.kids ? Object.fromEntries(n.kids.map(k => [k.key, asPlain(k)])) : n.vals ? n.vals.join(" | ") : n.val !== undefined ? n.val : n.type;
-const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
+const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v4", "v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
 
 function renderShapes() {
   const sh = SHAPES.find(x => x.id === S.sub) || SHAPES[0];
@@ -211,12 +228,13 @@ $("#subtabs").addEventListener("click", e => { const b = e.target.closest("butto
 
 /* ---------- Flow tab: graph, then steps with editable instructions ---------- */
 const FLOW = [
-  {id: "s1", name: "Clarify", by: "Model", in: "Request, facts, context pack, system catalog", out: "Questions with options, assumptions", edit: [["clarify_prompt", "Instructions", "clarify/prompt.md"]]},
-  {id: "s2", name: "Answers", by: "You", in: "Questions with options", out: "An answer, or open, for each question", list: ["The flow never answers a question itself.", "Batch option \"Stop and ask me\": the run waits on the Runs tab. For each question, select an option, write your own answer, or keep it open.", "Batch option \"Keep open\": each question stays open. Evals use this option, with the facts of each sample.", "An open question goes to the spec as one \"Where <option>\" line for each option. The blocks then support each option with a setting."]},
-  {id: "s3", name: "Spec", by: "Model", in: "Request, facts, answers, context pack, system catalog", out: "Spec: change type, target, EARS lines", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
+  {id: "s0", name: "Split", by: "Model", in: "Request, context pack, system catalog", out: "Changes: one for each intent", edit: [["split_prompt", "Instructions", "split/prompt.md"]]},
+  {id: "s1", name: "Clarify", by: "Model", in: "One change, facts, other changes, context pack, system catalog", out: "Questions on material gaps, assumptions on minor gaps", edit: [["clarify_prompt", "Instructions", "clarify/prompt.md"]]},
+  {id: "s2", name: "Answers", by: "You", in: "Questions with options", out: "An answer for each question", list: ["The rule comes from OpenSpec: ask about each material gap before the spec. A minor gap gets a recorded assumption.", "The flow never answers a question itself. The change waits on the Runs tab: select an option or write your own answer.", "A recommended option is a hint from the context and the facts. It is not an answer.", "The repository runner has no user: a change with a question stops, and the score counts it as \"asks the user\"."]},
+  {id: "s3", name: "Spec", by: "Model", in: "One change, facts, answers, context pack, system catalog", out: "Spec: capabilities, change type, target, EARS lines", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
   {id: "s4", name: "Blocks", by: "Model", in: "Request, spec, both catalogs", out: "Scope, provider, features, steps, drafts", edit: [["stage2_prompt", "Instructions", "stage2/prompt.md"], ["systems", "System catalog", "catalog/systems.yaml"], ["primitives", "Primitive catalog", "catalog/primitives.yaml"]]},
   {id: "s5", name: "Code checks", by: "Code", in: "Spec, blocks, system catalog", out: "Failed checks", list: ["The output obeys the blocks schema.", "Each system, changed feature, reused feature and call is in the catalog.", "Each EARS line goes to a new or changed feature.", "Each new or changed feature has steps. A reused feature has none.", "Each call has a link, and each link has a call.", "Each on step has an event that a step or a catalog system publishes.", "Each provider choice obeys the rules. Code calculates in_use and preference again."]},
-  {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform)."]},
+  {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform).", "Split: a sample with parts (X1 to X3) must give one change for each part. Each part is scored on the change that matches it best."]},
 ];
 function renderFlow() {
   $("#flowBody").innerHTML = `<div class="fl">${FLOW.map((f, i) => `<details id="step-${f.id}"><summary><span class="id">${i + 1}</span><span class="tt"><b>${esc(f.name)}</b><small>${esc(f.by)} · ${esc(f.in)} → ${esc(f.out)}</small></span>${f.edit && f.edit.some(([k]) => S.cfg[k] !== S.repoCfg[k]) ? chip("warn", "edited") : ""}</summary><div class="body">
@@ -247,11 +265,11 @@ async function ask(system, schema, input, tier, signal) {
 }
 const stage1Schema = () => { const o = JSON.parse(JSON.stringify(S.data.schemas.stage1_out)); o.properties.spec = S.data.schemas.spec; return o; };
 const context = cfg => `${cfg.stage1_context}\n## System catalog\n\n${cfg.systems}`;
-const ansOf = (c, q) => { const a = c.answers?.[q.id]; return a?.by === "you" ? a.answer : a?.by === "open" ? "OPEN: support each option: " + (q.options || []).join(" | ") : (a?.answer ?? q.default_answer); };
-const answersText = c => [...c.questions.map(q => `${q.id} ${q.question} -> ${ansOf(c, q)}`), ...c.assumptions.map(a => `Assumption: ${a}`)].join("\n") || "No questions.";
-async function clarify(r, cfg, tier, signal) { r.clarify = (await ask(cfg.clarify_prompt, S.data.schemas.clarify, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}`, tier, signal)).value; r.clarify.facts = r.facts || ""; r.clarify.answers = {}; }
+const answersText = c => [...c.questions.map(q => `${q.id} ${q.question} -> ${c.answers?.[q.id]?.answer ?? ""}`), ...c.assumptions.map(a => `Assumption: ${a}`)].join("\n") || "No questions.";
+async function split(request, cfg, tier, signal) { return (await ask(cfg.split_prompt, S.data.schemas.split, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${request}`, tier, signal)).value.changes; }
+async function clarify(r, cfg, tier, signal) { r.clarify = (await ask(cfg.clarify_prompt, S.data.schemas.clarify, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}\nOTHER CHANGES:\n${r.others || "None."}`, tier, signal)).value; r.clarify.facts = r.facts || ""; r.clarify.answers = {}; }
 async function finish(r, cfg, tier, signal) {
-  const out1 = (await ask(cfg.stage1_prompt, stage1Schema(), `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}\nANSWERS:\n${answersText(r.clarify)}`, tier, signal)).value;
+  const out1 = (await ask(cfg.stage1_prompt, stage1Schema(), `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}\nOTHER CHANGES:\n${r.others || "None."}\nANSWERS:\n${answersText(r.clarify)}`, tier, signal)).value;
   r.spec = out1.spec; r.stage1 = {confidence: out1.confidence}; /* only the spec goes to the blocks step */
   const b = await ask(cfg.stage2_prompt, S.data.schemas.blocks, `REQUEST:\n${r.request}\nSPEC:\n${JSON.stringify(r.spec, null, 2)}\nSYSTEM CATALOG:\n${cfg.systems}\nPRIMITIVE CATALOG:\n${cfg.primitives}`, tier, signal);
   r.blocks = b.value; r.modelApplied = b.model;
@@ -266,16 +284,15 @@ function renderRunForm() {
 }
 function optLine() {
   const n = document.querySelectorAll("#samplePick input:checked").length + ($("#ownReq").value.trim() ? 1 : 0);
-  const q = $("#qmode").value === "ask" ? "stop and ask me on questions" : "keep questions open";
-  $("#optLine").textContent = `${n} sample${n === 1 ? "" : "s"} · ${$("#tier").selectedOptions[0].text} model · ${$("#reps").value} run${$("#reps").value === "1" ? "" : "s"} each · ${q}`;
+  $("#optLine").textContent = `${n} sample${n === 1 ? "" : "s"} · ${$("#tier").selectedOptions[0].text} model · ${$("#reps").value} run${$("#reps").value === "1" ? "" : "s"} each`;
 }
 $("#optDd").addEventListener("change", optLine); $("#optDd").addEventListener("input", optLine);
 /* progress of the running batch: one share bar, with a count for each state */
 function showProg(jobsN) {
-  const rs = S.runs.filter(r => r.batch === S.openBatch); const c = {pass: 0, miss: 0, fail: 0, wait: 0};
+  const rs = S.runs.filter(r => r.batch === S.openBatch); assignParts(rs); const c = {pass: 0, miss: 0, fail: 0, wait: 0};
   rs.forEach(r => { const s = scoreRun(r); if (s.waiting) c.wait++; else if (s.error) c.fail++; else if (!s.fails.length && (!s.g || Object.values(s.g.tests).every(Boolean))) c.pass++; else c.miss++; });
-  const todo = Math.max(jobsN - rs.length, 0); const sec = Math.round((Date.now() - S.t0) / 1000);
-  const parts = [["pass", c.pass, "var(--ok)", "all pass"], ["miss", c.miss, "var(--warn)", "check fail or gold miss"], ["fail", c.fail, "var(--bad)", "error"], ["wait", c.wait, "var(--accent)", "waits for you"], ["todo", todo, "var(--line)", "to do"]];
+  const todo = Math.max(jobsN - new Set(rs.map(r => r.rk)).size, 0); const sec = Math.round((Date.now() - S.t0) / 1000);
+  const parts = [["pass", c.pass, "var(--ok)", "all pass"], ["miss", c.miss, "var(--warn)", "check fail or gold miss"], ["fail", c.fail, "var(--bad)", "error"], ["wait", c.wait, "var(--accent)", "waits for you"], ["todo", todo, "var(--line)", "runs to do"]];
   $("#prog").hidden = false;
   $("#progBar").innerHTML = parts.filter(x => x[1]).map(x => `<i style="flex:${x[1]};background:${x[2]}"></i>`).join("");
   $("#progTally").innerHTML = parts.map(x => `<span><i style="background:${x[2]}"></i>${x[3]} ${x[1]}</span>`).join("") + `<span>${sec} s</span>`;
@@ -290,10 +307,10 @@ async function startBatch() {
   const jobs0 = ids.map(i => ({sample: i, request: labelOf(i).request, facts: S.data.facts[i] || ""}));
   if (own) jobs0.push({sample: "X" + hash(own).slice(0, 4), request: own});
   if (!jobs0.length) { $("#runState").textContent = "Select a sample or write a request."; return; }
-  const reps = +$("#reps").value, tier = $("#tier").value, mode = $("#qmode").value;
+  const reps = +$("#reps").value, tier = $("#tier").value;
   const cfg = {...S.cfg}; const cid = hash(KEYS.map(k => cfg[k]).join("\u0000"));
   const name = $("#bname").value.trim() || `Run ${new Date().toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"})}`;
-  const batch = {id: "b" + Date.now().toString(36), name, at: Date.now(), tier, reps, mode, config: cid, edited: KEYS.filter(k => cfg[k] !== S.repoCfg[k])};
+  const batch = {id: "b" + Date.now().toString(36), name, at: Date.now(), tier, reps, config: cid, edited: KEYS.filter(k => cfg[k] !== S.repoCfg[k])};
   S.busy = true; S.stop = false; S.ac = new AbortController(); $("#runBtn").disabled = true; $("#stopBtn").hidden = false;
   S.configs[cid] = cfg;
   if (S.db) { try { await S.db.doc("configs/" + cid).set(cfg); await S.db.doc("batches/" + batch.id).set(batch); } catch (e) {} }
@@ -304,13 +321,20 @@ async function startBatch() {
   const worker = async () => {
     while (jobs.length && !S.stop) {
       const j = jobs.shift();
-      const r = {id: `${batch.id}.${j.sample}.${j.n}`, batch: batch.id, sample: j.sample, n: j.n, model: tier, request: j.request, facts: j.facts, config: cid, at: Date.now()};
-      try {
-        await clarify(r, cfg, tier, S.ac.signal);
-        if (r.clarify.questions.length && mode === "ask") r.waiting = true;
-        else { r.clarify.questions.forEach(q => r.clarify.answers[q.id] = {by: "open"}); await finish(r, cfg, tier, S.ac.signal); }
-      } catch (e) { r.error = (e.code ? e.code + ": " : "") + (e.message || String(e)); if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; }
-      S.runs.push(r); done++; prog(); renderRuns(); await saveRun(r);
+      const rk = `${batch.id}.${j.sample}.${j.n}`; const base = {rk, batch: batch.id, sample: j.sample, n: j.n, model: tier, facts: j.facts, config: cid, at: Date.now()};
+      let changes;
+      try { changes = await split(j.request, cfg, tier, S.ac.signal); }
+      catch (e) { const r = {...base, id: rk + ".C0", cid: "C0", title: "split", request: j.request, nChanges: 0, error: (e.code ? e.code + ": " : "") + (e.message || String(e))}; if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; S.runs.push(r); done++; prog(); renderRuns(); await saveRun(r); continue; }
+      await Promise.all(changes.map(async ch => {
+        const r = {...base, id: `${rk}.${ch.id}`, cid: ch.id, title: ch.title, request: ch.request, depends_on: ch.depends_on, nChanges: changes.length, others: changes.filter(o => o !== ch).map(o => `- ${o.title}: ${o.request}`).join("\n")};
+        try {
+          await clarify(r, cfg, tier, S.ac.signal);
+          if (r.clarify.questions.length) r.waiting = true; /* OpenSpec rule: a material gap goes to you before the spec */
+          else await finish(r, cfg, tier, S.ac.signal);
+        } catch (e) { r.error = (e.code ? e.code + ": " : "") + (e.message || String(e)); if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; }
+        S.runs.push(r); renderRuns(); await saveRun(r);
+      }));
+      done++; prog(); renderRuns();
     }
   };
   await Promise.all([worker(), worker(), worker()]);
@@ -320,7 +344,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-answer]"); if (!b) return;
   const r = S.runs.find(x => x.id === b.dataset.answer); if (!r || !S.sample) return;
   const box = b.closest(".qform");
-  r.clarify.questions.forEach(q => { const own = box.querySelector(`[data-q="${q.id}"]`).value.trim(); const pick = box.querySelector(`input[name="q_${r.id}_${q.id}"]:checked`)?.value; r.clarify.answers[q.id] = own ? {answer: own, by: "you"} : pick && pick !== "__open" ? {answer: pick, by: "you"} : {by: "open"}; });
+  r.clarify.questions.forEach(q => { const own = box.querySelector(`[data-q="${q.id}"]`).value.trim(); const pick = box.querySelector(`input[name="q_${r.id}_${q.id}"]:checked`)?.value; r.clarify.answers[q.id] = {answer: own || pick || q.recommended || q.options?.[0] || "", by: "you"}; });
   b.disabled = true; b.textContent = "Running...";
   const cfg = S.configs[r.config] || S.cfg;
   try { delete r.waiting; delete r._score; await finish(r, cfg, r.model, new AbortController().signal); } catch (er) { r.error = (er.code ? er.code + ": " : "") + (er.message || String(er)); }
@@ -340,7 +364,7 @@ function renderRuns() {
   const b = bl.find(x => x.id === S.openBatch) || bl[0]; const t = st[b.id];
   const rs = all.filter(r => r.batch === b.id).sort((x, y) => ord(x.sample) - ord(y.sample) || String(x.model).localeCompare(y.model) || x.n - y.n);
   $("#batchHead").textContent = b.name;
-  $("#batchStats").innerHTML = [[t.runs, "runs"], [pct(t.chk, t.ok), "checks pass"], [pct(t.all, t.gN), "all gold tests pass"], [pct(t.hit, t.tot), "gold steps found"]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("#batchStats").innerHTML = [[t.runs, "runs"], ...(t.gr ? [[pct(t.split, t.gr), "split right"]] : []), [pct(t.chk, t.ok), "checks pass"], [pct(t.all, t.gN), "all gold tests pass"], [pct(t.hit, t.tot), "gold steps found"]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
   $("#runList").innerHTML = rs.map(runItem).join("") || `<p class="src">No runs yet.</p>`;
   fitAll();
 }
@@ -349,17 +373,20 @@ const stepsText = b => b.compose.map(c => `${c.feature}:\n` + c.steps.map(x => `
 function questionsHTML(r) {
   const c = r.clarify; if (!c) return "";
   const facts = c.facts ? `<p class="src">Facts: ${esc(c.facts)}</p>` : "";
-  if (r.waiting) return `<div class="qform"><div class="lbl">Questions · the spec waits for your answers</div>${facts}${c.questions.map(q => `<fieldset class="qa"><legend><b>${esc(q.id)}</b> ${esc(q.question)} ${chip("info", "changes " + q.changes)}</legend>${(q.options || []).map((o, i) => `<label class="opt"><input type="radio" name="q_${esc(r.id)}_${esc(q.id)}" value="${esc(o)}"> ${esc(o)}</label>`).join("")}<label class="opt"><input type="radio" name="q_${esc(r.id)}_${esc(q.id)}" value="__open" checked> Keep open: support each option</label><input type="text" data-q="${esc(q.id)}" placeholder="Or write your own answer"></fieldset>`).join("")}<button class="btn" data-answer="${esc(r.id)}" ${S.sample ? "" : "disabled"}>Continue with these answers</button></div>`;
+  if (r.waiting) return `<div class="qform"><div class="lbl">Questions · the spec waits for your answers</div>${facts}${c.questions.map(q => `<fieldset class="qa"><legend><b>${esc(q.id)}</b> ${esc(q.question)}${q.why ? ` <span class="src">${esc(q.why)}</span>` : ""}</legend>${(q.options || []).map((o, i) => `<label class="opt"><input type="radio" name="q_${esc(r.id)}_${esc(q.id)}" value="${esc(o)}" ${o === q.recommended || (!q.recommended && !i) ? "checked" : ""}> ${esc(o)}${o === q.recommended ? " (recommended)" : ""}</label>`).join("")}<input type="text" data-q="${esc(q.id)}" placeholder="Or write your own answer"></fieldset>`).join("")}<button class="btn" data-answer="${esc(r.id)}" ${S.sample ? "" : "disabled"}>Continue with these answers</button></div>`;
+  if (r.asked) return `<div><div class="lbl">Questions · the spec waits for the user</div>${facts}${table(["ID", "Question", "Options"], c.questions.map(q => [`<code>${esc(q.id)}</code>`, esc(q.question), esc((q.options || []).join(" | "))]))}</div>`;
   const rows = c.questions.map(q => { const a = c.answers?.[q.id] || {}; const by = a.by || "default"; return [`<code>${esc(q.id)}</code>`, esc(q.question), by === "open" ? esc("Open: " + (q.options || []).join(" | ")) : esc(a.answer ?? q.default_answer), chip(by === "you" ? "ok" : by === "open" ? "warn" : "info", by)]; });
   return `<div><div class="lbl">Questions · ${c.questions.length}</div>${facts}${rows.length ? table(["ID", "Question", "Answer", "By"], rows) : "<p>No questions.</p>"}${c.assumptions.length ? `<ul class="src">${c.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 function runItem(r) {
   const s = scoreRun(r); const req = r.request || labelOf(r.sample)?.request || "";
-  const head = (sum, chips) => `<summary><span class="id">${esc(r.sample)}</span><span class="tt"><b>${esc(r.model)} · run ${(r.n ?? 0) + 1}${sum}</b><small>${esc(req.split("\n")[0])}</small></span><span class="chips">${chips}</span></summary>`;
+  const sub = r.cid ? `${r.cid} of ${r.nChanges}: ${r.title}${r.part && r.part !== r.sample ? ` (${r.part})` : ""}` : req.split("\n")[0];
+  const head = (sum, chips) => `<summary><span class="id">${esc(r.sample)}</span><span class="tt"><b>${esc(r.model)} · run ${(r.n ?? 0) + 1}${sum}</b><small>${esc(sub)}</small></span><span class="chips">${chips}</span></summary>`;
+  if (r.asked) return `<details>${head(" · asks the user", chip("warn", "asks the user"))}<div class="body"><p class="pre">${esc(req)}</p>${questionsHTML(r)}</div></details>`;
   if (s.waiting) return `<details open>${head(" · waits for answers", chip("warn", "waits for you"))}<div class="body"><p class="pre">${esc(req)}</p>${questionsHTML(r)}</div></details>`;
   if (s.error) return `<details>${head("", chip("bad", "error"))}<div class="body"><p class="pre">${esc(req)}</p><p>${esc(s.error)}</p>${questionsHTML(r)}</div></details>`;
   const miss = s.g ? TESTS.filter(k => !s.g.tests[k]) : null;
-  const gchip = !s.g ? chip("info", "no labels") : miss.length ? chip("warn", miss.length + " gold miss") : chip("ok", "gold pass");
+  const gchip = !s.g ? chip("info", r.cid ? "no labelled part" : "no labels") : miss.length ? chip("warn", miss.length + " gold miss") : chip("ok", "gold pass");
   const cchip = s.fails.length ? chip("bad", s.fails.length + " check fail") : chip("ok", "checks pass");
   const b = r.blocks, sp = r.spec;
   const feats = b.features.map(f => [esc(f.system), `<code>${esc(f.id)}</code>`, chip(f.status === "new" ? "ok" : f.status === "changed" ? "info" : "warn", f.status), esc(f.lines.join(", ") || "-")]);

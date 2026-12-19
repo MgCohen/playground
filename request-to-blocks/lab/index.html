@@ -260,7 +260,7 @@ nav.subtabs small{font:600 10px var(--mono);color:var(--muted)}
 
   <section class="tab" data-p="shapes" hidden>
     <div class="card">
-      <div><div class="lbl">Flow</div><p>Request → spec → level 1 scope → level 2 features → level 3 steps. The Flow tab shows the steps between them, for example the questions.</p></div>
+      <div><div class="lbl">Flow</div><p>Request → changes → spec → level 1 scope → level 2 features → level 3 steps. The Flow tab shows the steps between them, for example the questions.</p></div>
       <div><div class="lbl">This tab</div><p>The artifacts that a person writes or reads. Config: a person adds them before the flow runs. Authoring: a person writes the request, and reads the outputs. Each sub-tab gives the template and one filled example. Select a name in a tree to see its note.</p></div>
     </div>
     <nav class="subtabs" id="subtabs" role="tablist"></nav>
@@ -269,18 +269,20 @@ nav.subtabs small{font:600 10px var(--mono);color:var(--muted)}
 
   <section class="tab" data-p="flow" hidden>
     <div class="card">
-      <div><div class="lbl">This tab</div><p>The six steps of the flow. Select a step in the graph to open it. Edit the instructions and catalogs of the model steps.</p></div>
+      <div><div class="lbl">This tab</div><p>The seven steps of the flow. Select a step in the graph to open it. Edit the instructions and catalogs of the model steps.</p></div>
       <p id="saveState"></p>
     </div>
-    <div class="mm" id="flowGraph" data-go="A:s1,B:s2,C:s3,D:s4,E:s5,F:s6"><div class="cap">Flow · the spec starts only when each question has an answer</div><div class="legend"><span><b style="--c:var(--accent)"></b>data</span><span><b style="--c:var(--muted);border-top-style:dashed"></b>input</span></div>
+    <div class="mm" id="flowGraph" data-go="S:s0,A:s1,B:s2,C:s3,D:s4,E:s5,F:s6"><div class="cap">Flow · the split makes one change for each intent; each change waits for its answers</div><div class="legend"><span><b style="--c:var(--accent)"></b>data</span><span><b style="--c:var(--muted);border-top-style:dashed"></b>input</span></div>
 <pre class="mermaid">flowchart LR
-  R["Request"] --> A["1 Clarify<br/>model"]
-  A --> B{"2 Answers<br/>you or open"}
+  R["Request"] --> S["0 Split<br/>model"]
+  S -->|each change| A["1 Clarify<br/>model"]
+  A --> B{"2 Answers<br/>you"}
   B --> C["3 Spec<br/>model"]
   C --> D["4 Blocks<br/>model"]
   D --> E["5 Code checks"]
   E --> F["6 Gold tests"]
-  CP[("Context pack")] -.-> A
+  CP[("Context pack")] -.-> S
+  CP -.-> A
   CP -.-> C
   SC[("System catalog")] -.-> A
   SC -.-> C
@@ -302,7 +304,6 @@ nav.subtabs small{font:600 10px var(--mono);color:var(--muted)}
           <textarea id="ownReq" rows="3" style="min-height:70px;font-family:var(--body);font-size:16px" placeholder="For example: Let users pin a note to the top of the list."></textarea>
           <label class="opt">Model <select id="tier"><option value="default">Default</option><option value="complex">Complex</option></select></label>
           <label class="opt">Runs for each sample <select id="reps"><option>1</option><option>2</option><option>3</option></select></label>
-          <label class="opt">On questions <select id="qmode"><option value="ask">Stop and ask me</option><option value="open">Keep open: support each option</option></select></label>
           <label class="opt">Batch name <input type="text" id="bname" placeholder="optional" style="flex:1"></label>
         </div></details>
       <div id="prog" hidden><div class="sbar" id="progBar"></div><div class="tally" id="progTally"></div></div>

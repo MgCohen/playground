@@ -1,0 +1,64 @@
+{
+  "id": "N6",
+  "model": "opus",
+  "cost_usd": 0.07470280000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "note-due-date-reminders",
+      "request": "A note can have a due date, and the user gets a reminder on that date.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "How should the reminder be triggered at 9:00?",
+            "why": "The scheduler system is not in use yet, so using it adds a new system to the scope.",
+            "options": [
+              "Use the scheduler system (schedule-at, cancel-job)",
+              "Build an in-app timer that checks due notes"
+            ],
+            "recommended": "Use the scheduler system (schedule-at, cancel-job)"
+          },
+          {
+            "id": "Q2",
+            "question": "In which time zone is 9:00?",
+            "why": "It sets the exact time the email goes out, and how the acceptance test checks it.",
+            "options": [
+              "UTC",
+              "Server local time",
+              "Author's time zone (new Author field)"
+            ],
+            "recommended": ""
+          },
+          {
+            "id": "Q3",
+            "question": "Can a note be created with a due date in the past?",
+            "why": "It decides if create-note gets a new validation error.",
+            "options": [
+              "No, reject with a validation error",
+              "Yes, accept it but send no reminder",
+              "Yes, and send the reminder at once"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "Note gets an optional DueDate (date only), and CreateNoteRequest gets an optional DueDate field. Old requests without it still work.",
+          "The reminder uses smtp-mailer send-email: one plain email to the author's Email, with the note title and the due date.",
+          "When a note with a due date is deleted, its pending reminder is cancelled, so no email is sent.",
+          "A due date is set only at creation. There is no change to edit it, so no reminder is rescheduled.",
+          "list-notes also returns the due date of each note."
+        ],
+        "facts": "The due date is set when the note is created. The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

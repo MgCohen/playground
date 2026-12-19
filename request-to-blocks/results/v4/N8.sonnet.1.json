@@ -1,0 +1,54 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.009817600000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-notes-from-markdown",
+      "request": "Import notes from Markdown files.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "What happens when the first heading is longer than the note title max length?",
+            "why": "This changes which notes are created and what the user sees for long titles.",
+            "options": [
+              "Skip the file, like a file with no heading",
+              "Cut the title to the max length",
+              "Reject the whole import"
+            ],
+            "recommended": "Skip the file, like a file with no heading"
+          },
+          {
+            "id": "Q2",
+            "question": "What does the import return to the user?",
+            "why": "This changes the response contract and the acceptance test for skipped files.",
+            "options": [
+              "Count of imported and skipped files",
+              "Imported note IDs and names of skipped files",
+              "Only success or failure"
+            ],
+            "recommended": "Imported note IDs and names of skipped files"
+          }
+        ],
+        "assumptions": [
+          "Any heading level (#, ##, and so on) counts. The first one in the file is the title.",
+          "Each imported note raises NoteCreated, so log-note-created reacts as it does today.",
+          "Only the title is imported. Note has no body field, so the rest of the file is ignored.",
+          "Duplicate titles are allowed. Each file makes its own note.",
+          "Files that are not readable text are skipped like files with no heading, and a skipped file does not stop the others."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}
