@@ -6,6 +6,7 @@ test user (answer step, a fixed model for all runs) answers them from the sample
 With --no-answers, a change with a question stops before the spec, and the run records it as "asks" (v4, v5).
 
 Usage: python run.py --model sonnet --repeats 3 --out results/<name> [--only N1 P1] [--answer-model sonnet]
+       python run.py --model sonnet --out results/<name> --stage2-from results/v6   (stage 2 only, on the v6 specs)
 Each run writes results/<name>/<id>.<model>.<n>.json with the spec and the blocks.
 """
 import argparse, json, subprocess, pathlib
@@ -84,11 +85,26 @@ def run_change(model, ch, facts, context, others, sid):
     if not out1:
         return cost
     ch["spec"], ch["stage1"] = out1["spec"], {"confidence": out1["confidence"]}
+    return cost + stage2(model, ch)
+
+
+def stage2(model, ch):
+    """Stage 2 only: spec to blocks."""
     text = (f"REQUEST:\n{ch['request']}\nSPEC:\n{json.dumps(ch['spec'], indent=2)}\n"
             f"SYSTEM CATALOG:\n{(ROOT / 'catalog' / 'systems.yaml').read_text()}\n"
             f"PRIMITIVE CATALOG:\n{(ROOT / 'catalog' / 'primitives.yaml').read_text()}")
     ch["blocks"], c2, ch["error"] = claude(model, ROOT / "stage2" / "prompt.md", ROOT / "stage2" / "blocks.schema.json", text)
-    return cost + c2
+    return c2
+
+
+def rerun_stage2(model, src, out_file):
+    """Keep the split, the answers and the spec of an earlier run (src), and run stage 2 again. Isolates a stage 2 change."""
+    if out_file.exists():
+        return
+    r = json.loads(src.read_text())
+    r["cost_usd"] = sum(stage2(model, ch) for ch in r["changes"] if ch.get("spec"))
+    r["stage2_from"] = str(src.relative_to(ROOT))
+    out_file.write_text(json.dumps(r, indent=2))
 
 
 def run_one(model, sid, out_file):
@@ -116,6 +132,7 @@ def main():
     p.add_argument("--only", nargs="*")
     p.add_argument("--answer-model", default="sonnet")
     p.add_argument("--no-answers", action="store_true")
+    p.add_argument("--stage2-from", help="a results folder: keep its splits, answers and specs, and run stage 2 only")
     a = p.parse_args()
     global ANSWER_MODEL
     ANSWER_MODEL = a.answer_model
@@ -126,6 +143,11 @@ def main():
     ids = [l["id"] for l in json.loads((ROOT / "samples" / "labels.json").read_text())]
     if a.only:
         ids = [i for i in ids if i in a.only]
+    if a.stage2_from:
+        srcs = [f for f in sorted((ROOT / a.stage2_from).glob(f"*.{a.model}.*.json")) if f.name.split(".")[0] in ids]
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(lambda f: rerun_stage2(a.model, f, out / f.name), srcs))
+        return
     jobs = [(i, out / f"{i}.{a.model}.{n}.json") for i in ids for n in range(a.repeats)]
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(lambda j: run_one(a.model, *j), jobs))

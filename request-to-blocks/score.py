@@ -50,6 +50,12 @@ def checks(spec, b, schema=SCHEMA):
             fails.append(f"{f['status']} feature not in catalog: {f['system']}.{f['id']}")
         if f["status"] == "new" and known:
             fails.append(f"new feature is in catalog: {f['id']}")
+    # From v7: a modified capability of the spec is a changed feature in the blocks (not a new feature).
+    changed_ids = {(f["system"], f["id"]) for f in b["features"] if f["status"] == "changed"}
+    for cap in spec.get("capabilities", []):
+        if cap["status"] == "modified" and cap["system"] in CAT and cap["id"] in CAT[cap["system"]]["features"] \
+                and (cap["system"], cap["id"]) not in changed_ids:
+            fails.append(f"modified capability not changed: {cap['system']}.{cap['id']}")
     composed = {c["feature"] for c in b["compose"]}
     for w in work - composed:
         fails.append(f"no steps: {w}")

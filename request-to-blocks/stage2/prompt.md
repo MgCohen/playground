@@ -2,7 +2,7 @@ You turn one structured spec into three levels: the systems that the change touc
 
 You get four inputs:
 1. REQUEST: the original text.
-2. SPEC: the spec of the request. It has a change type, a target and EARS lines with IDs (R1, R2, ...).
+2. SPEC: the spec of the request. It has a change type, a target, the capabilities (new or modified) and EARS lines with IDs (R1, R2, ...). Each EARS line names its capability.
 3. SYSTEM CATALOG: the systems, with their entities, events and features.
 4. PRIMITIVE CATALOG: the fixed list of primitive steps.
 
@@ -24,6 +24,9 @@ Do this only for a needed feature that two or more catalog systems give. Use the
 A feature that only one system gives needs no choose entry.
 
 ## 3. Features: new, changed or reused
+- Start from the spec capabilities. They are the decision of the spec step: do not change them.
+  - A capability with status "modified" is a catalog feature. Give it status "changed", with its catalog ID. Put the added or changed behaviour in that feature. Do not make a new feature for the behaviour of a modified capability.
+  - A capability with status "new" becomes one or more new features.
 - Each feature belongs to one system.
 - reused: a catalog feature of another system that a new or changed feature calls. Use the catalog feature ID. Its lines are [].
 - changed: a catalog feature of the owner system whose behaviour changes. Use the catalog feature ID.

@@ -4,8 +4,8 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 
 | Model | Runs | Units | Units scored | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per unit | Same levels 1-2 | Same steps | Questions/unit | Split right | Changes asking | Runs all pass | Cost/run |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| opus | 42 | 54 | 54 | 98% | 91% | 100% | 100% | 100% | 91% | 100% | 87% | 98% | 8.9 | 9/14 | 1/14 | 0.4 | 100% | 22/66 | 88% | 0.189 |
-| sonnet | 42 | 54 | 54 | 93% | 87% | 98% | 96% | 100% | 93% | 98% | 87% | 96% | 7.4 | 4/14 | 2/14 | 0.0 | 100% | 1/55 | 83% | 0.075 |
+| opus | 42 | 54 | 54 | 91% | 91% | 100% | 100% | 100% | 91% | 100% | 87% | 98% | 8.9 | 9/14 | 1/14 | 0.4 | 100% | 22/66 | 88% | 0.189 |
+| sonnet | 42 | 54 | 54 | 89% | 87% | 98% | 96% | 100% | 93% | 98% | 87% | 96% | 7.4 | 4/14 | 2/14 | 0.0 | 100% | 1/55 | 83% | 0.075 |
 
 ## Units
 
@@ -17,9 +17,9 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | opus | N2 | extend | 2 | - | 3/3 (15) | - |
 | opus | N2 | extend | 2 | - | 3/3 (15) | - |
 | opus | N2 | extend | 2 | - | 3/3 (12) | - |
-| opus | N3 | bug_fix | 0 | changed | 1/1 (3) | - |
-| opus | N3 | bug_fix | 0 | changed | 1/1 (3) | - |
-| opus | N3 | bug_fix | 0 | changed | 1/1 (4) | - |
+| opus | N3 | bug_fix | 0 | changed | 1/1 (3) | modified capability not changed: notes.list-notes |
+| opus | N3 | bug_fix | 0 | changed | 1/1 (3) | modified capability not changed: notes.list-notes |
+| opus | N3 | bug_fix | 0 | changed | 1/1 (4) | modified capability not changed: notes.list-notes |
 | opus | N4 | change_behaviour | 0 | - | 1/1 (3) | - |
 | opus | N4 | change_behaviour | 0 | - | 1/1 (4) | - |
 | opus | N4 | change_behaviour | 0 | - | 1/1 (4) | - |
@@ -56,7 +56,7 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | opus | N5 | new_feature | 0 | - | 3/3 (8) | draft primitive (side effect, not a fault) |
 | opus | N4 | change_behaviour | 0 | - | 1/1 (4) | - |
 | opus | N5 | new_feature | 0 | - | 3/3 (7) | draft primitive (side effect, not a fault) |
-| opus | N3 | bug_fix | 0 | changed | 1/1 (4) | - |
+| opus | N3 | bug_fix | 0 | changed | 1/1 (4) | modified capability not changed: notes.list-notes |
 | opus | M2 | new_feature | 0 | - | 1/1 (6) | - |
 | opus | N8 | new_feature | 1 | - | 3/3 (10) | - |
 | opus | N3 | bug_fix | 0 | - | 1/1 (4) | - |
@@ -80,7 +80,7 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | sonnet | N5 | extend | 0 | - | 3/3 (6) | draft primitive (side effect, not a fault) |
 | sonnet | N5 | new_feature | 0 | changed | 3/3 (7) | draft primitive (side effect, not a fault) |
 | sonnet | N5 | extend | 0 | - | 3/3 (6) | draft primitive (side effect, not a fault) |
-| sonnet | N6 | extend | 0 | - | 3/3 (13) | - |
+| sonnet | N6 | extend | 0 | - | 3/3 (13) | modified capability not changed: scheduler.schedule-at; modified capability not changed: scheduler.cancel-job; modified capability not changed: smtp-mailer.send-email |
 | sonnet | N6 | extend | 0 | - | 3/3 (11) | - |
 | sonnet | N6 | extend | 0 | - | 3/3 (10) | - |
 | sonnet | N7 | refactor | 0 | new (info) | 3/3 (9) | draft primitive (side effect, not a fault) |
@@ -116,6 +116,6 @@ A unit is one labelled change. A v0 to v3 run is one unit. From v4, a run of an 
 | sonnet | N3 | bug_fix | 0 | - | 1/1 (3) | - |
 | sonnet | M2 | new_feature | 0 | - | 1/1 (4) | - |
 | sonnet | N8 | extend | 0 | - | 3/3 (8) | - |
-| sonnet | N3 | bug_fix | 0 | changed | 1/1 (4) | - |
+| sonnet | N3 | bug_fix | 0 | changed | 1/1 (4) | modified capability not changed: notes.list-notes |
 | sonnet | M2 | extend | 0 | - | 1/1 (5) | - |
 | sonnet | N8 | new_feature | 1 | - | 3/3 (9) | - |

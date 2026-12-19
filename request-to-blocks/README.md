@@ -46,6 +46,7 @@ Code checks need no label:
 - Each call has a link, and each link has a call.
 - Each `on` step has an event that a step or a catalog system publishes.
 - Each provider choice obeys the rules `forced_by`, `in_use`, `preference`. Code calculates `in_use` and `preference` again.
+- Each spec capability with status `modified` is a changed feature in the blocks (from v7).
 
 Gold tests use `samples/labels.json`: systems, links, provider, changed features, reused features, count of new features, and step recall. "All gold" uses the first five tests. The count of new features is shown for information only (user decision, 2026-12-19): the number of new features follows how finely the model cuts them, as the number of changes does. A gold step can accept alternatives (`move|transform`).
 
@@ -76,6 +77,21 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 | Cost for each run (USD) | 0.096 | 0.031 |
 
 `results/v0/score.md` gives each run.
+
+## Results (v7: stage 2 reads the spec capabilities)
+
+One change: stage 2 starts from the spec capabilities. A `modified` capability becomes a changed feature, not a new one. A new code check finds a `modified` capability that is not changed. To isolate the change, `run.py --stage2-from results/v6` keeps the v6 splits, answers and specs, and runs stage 2 only.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| All gold tests pass (54 units each) | 98% (v6: 91%) | 96% (v6: 87%) |
+| Checks pass | 93% (v6: 91%) | 94% (v6: 89%) |
+| Runs where all parts pass | 98% | 95% |
+
+- N3 now passes in all runs of both models.
+- The new check also fails v6 runs: 5 of the v6 gold misses had a `modified` capability that stage 2 did not change.
+- A stage 1 error now goes into the blocks. Sonnet N6: the spec marks `scheduler.schedule-at` as modified, so stage 2 marks it changed, with no steps.
+- Opus writes notes in a `call` argument (`smtp-mailer.send-email (right away)`), and the check fails. Cost in `score.md` is for stage 2 only.
 
 ## Results (v6: test user, same run count for each model)
 

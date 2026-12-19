@@ -1,0 +1,249 @@
+{
+  "id": "N7",
+  "model": "opus",
+  "cost_usd": 0.0478408,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-notes-read-model",
+      "request": "ListNotes must read from its own read model, not from the note repository.",
+      "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "ListNotes keeps the same request and the same response shape. Only its data source changes.",
+          "The read model is updated by two new automation slices, one for NoteCreated and one for NoteDeleted. log-note-created does not change.",
+          "A NoteDeleted event for an Id that is not in the read model is ignored. It does not cause an error.",
+          "ListNotes returns notes in the same order it uses today. If no order is defined today, it uses the order the notes were created.",
+          "The read model is safe to use from more than one thread at the same time, and it is loaded before the first ListNotes request is handled."
+        ],
+        "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "Make the ListNotes slice read from its own in-memory read model, kept up to date from NoteCreated and NoteDeleted events, instead of from the note repository.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "Author",
+          "NoteCreated event",
+          "NoteDeleted event"
+        ],
+        "entities": [
+          "Note",
+          "NoteCreated",
+          "NoteDeleted",
+          "Notes read model (Id, AuthorId, Title)",
+          "NoteRepository"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "project-note-created",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "project-note-deleted",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall read the notes of an author from its own in-memory read model, not from the NoteRepository.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall keep the same request, the same response shape and the same note order as today.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When the app starts, the ListNotes read model shall load Id, AuthorId and Title of all notes from the NoteRepository before the first ListNotes request is handled.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "project-note-created slice",
+            "text": "When a NoteCreated event is published, the project-note-created slice shall add the note's Id, AuthorId and Title to the ListNotes read model.",
+            "source": "inferred",
+            "capability": "project-note-created"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "project-note-deleted slice",
+            "text": "When a NoteDeleted event is published, the project-note-deleted slice shall remove the note with that Id from the ListNotes read model.",
+            "source": "inferred",
+            "capability": "project-note-deleted"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "project-note-deleted slice",
+            "text": "If a NoteDeleted event has an Id that is not in the ListNotes read model, then the project-note-deleted slice shall ignore it without an error.",
+            "source": "inferred",
+            "capability": "project-note-deleted"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes read model",
+            "text": "The ListNotes read model shall be safe to read and update from more than one thread at the same time.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R7"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "project-note-created",
+            "status": "new",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "project-note-deleted",
+            "status": "new",
+            "lines": [
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "Id, AuthorId, Title of all notes, from NoteRepository at app start",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "note entries, ListNotes read model (thread-safe)",
+                "lines": [
+                  "R3",
+                  "R7"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author, from ListNotes read model, same order and shape as today (thread-safe)",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R7"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "project-note-created",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "note entry (Id, AuthorId, Title), ListNotes read model",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "project-note-deleted",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note Id is in ListNotes read model; if not, ignore without error",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note entry by Id, ListNotes read model",
+                "lines": [
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v6/N7.opus.0.json"
+}
