@@ -12,6 +12,7 @@ Read `README.md` first.
 | `samples/` | Requests (`requests/<id>.md`) and hand labels (`labels.json`) |
 | `run.py`, `score.py` | Runner and scorer |
 | `results/<name>/` | One JSON file for each run, and `score.md` |
+| `lab/` | The lab page: `index.html`, `app.js`, `build_data.py`. `data.json` is built |
 
 ## Rules
 

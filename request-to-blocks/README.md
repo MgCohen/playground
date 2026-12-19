@@ -101,3 +101,10 @@ python score.py results/v0
 ```
 
 `run.py` skips a result file that exists. Delete it to run that sample again.
+
+## Lab page
+
+`lab/` is the source of the "Request to blocks lab" page (https://claude.ai/artifact/7gyJyavrEMRCD2yxTLTzog). The page shows the template and an instance of each shape, lets you edit the instructions and catalogs, and runs the flow in the browser. It keeps the edited config and each run in the page database, and scores each run with a port of `score.py` (`lab/app.js`).
+
+- `python lab/build_data.py` writes `lab/data.json` from the repository files.
+- A change of `score.py` needs the same change in `lab/app.js`.
