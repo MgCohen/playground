@@ -6,6 +6,8 @@ Read `README.md` first.
 
 | Path | Content |
 |---|---|
+| `split/` | Request to changes: prompt and schema (one change for each intent) |
+| `clarify/` | Questions on material gaps, assumptions on minor gaps (OpenSpec rule) |
 | `stage1/` | Request to spec: prompt, spec schema, call output schema (spec and confidence), Notes app context. From request-to-spec prompt v1 |
 | `stage2/` | Spec to blocks: prompt and blocks schema (scope, choose, features, compose, drafts) |
 | `catalog/` | System catalog, the template of one catalog entry (`system.schema.json`), and primitive catalog |

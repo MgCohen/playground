@@ -77,6 +77,23 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
+## Results (v4: split, and the OpenSpec rules)
+
+The flow now starts with a split step: one change for each intent (`split/`). The clarify step uses the OpenSpec rule: it asks about each material gap before the spec, and records an assumption for a minor gap. It never keeps a question open. The spec lists the capabilities (new or modified) before the EARS lines. Three new samples (X1 to X3) have more than one intent. Their labels are the labels of their parts. A change that asks stops: the runner has no user.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| Split right | 86% | 93% |
+| Changes that ask the user | 8 of 20 | 13 of 57 |
+| All gold tests pass, changes that went through | 73% | 61% |
+| Step recall | 100% | 95% |
+| Cost for each run (USD) | 0.152 | 0.064 |
+
+- The split is right for X1 to X3 in all runs. P1 splits into "archive" and "undo" in all runs. The label expects one change.
+- The clarify step asks about edge cases (time zone, a title that is too long, upper or lower case). OpenSpec counts acceptance criteria as material, so these become questions.
+- The facts are for the full request. In X2, 2 of 4 runs add the email to the delete change.
+- The new facts for N7 add a third new feature. M1 marks `send-push` as changed.
+
 ## Results (v3: confidence out of the spec)
 
 The spec holds only the change. The stage 1 call returns `{spec, confidence}` (`stage1/output.schema.json`). Only the spec goes to stage 2. The run record keeps the confidence in `stage1`. A catalog entry also has a template now: `catalog/system.schema.json`.
