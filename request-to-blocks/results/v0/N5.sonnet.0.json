@@ -1,0 +1,155 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.0291124,
+  "spec": {
+    "summary": "Send an email to the author when a note is created.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-note-created",
+    "confidence": 0.75,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "Author",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "email-note-created slice",
+        "text": "When NoteCreated is published, the email-note-created slice shall send an email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "email-note-created slice",
+        "text": "When it sends the email, the email-note-created slice shall include the note title in the message.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "email-note-created slice",
+        "text": "If the email cannot be sent, then the email-note-created slice shall log the error and shall not undo the created note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where does the author's email address come from? Note only has AuthorId and no email field.",
+      "Which email sender or service should be used?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "smtp-mailer is the only provider in use. It fits a plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "email-note-created",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "email-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author of note (email address)",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "email message with note title",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "email sent; if not, log the error and keep the note",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Where does the author's email address come from? Note only has AuthorId and Author has no email field in the catalog.",
+      "Should the error be logged with the same log as log-note-created, or a new log?"
+    ]
+  },
+  "error": null
+}

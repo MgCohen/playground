@@ -1,0 +1,247 @@
+{
+  "id": "N6",
+  "model": "sonnet",
+  "cost_usd": 0.0412444,
+  "spec": {
+    "summary": "Add an optional due date to a note and send the user a reminder on that date.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "needs_answers",
+    "actors": [
+      "user",
+      "note author"
+    ],
+    "entities": [
+      "Note",
+      "DueDate",
+      "Reminder",
+      "CreateNoteRequest",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold an optional due date.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CreateNoteRequest",
+        "text": "When a user creates a note with a due date, the CreateNoteRequest shall store the due date on the Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "state",
+        "subject": "Notebook",
+        "text": "While a note has a due date, when the due date arrives, the Notebook shall send a reminder to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "CreateNoteRequest",
+        "text": "If the due date is not a valid date, then the CreateNoteRequest shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "Notebook",
+        "text": "If a note is deleted before its due date, then the Notebook shall not send a reminder for it.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the reminder delivered (email, push, in-app, log line)?",
+      "Can a due date be set or changed after the note is created, and can it be in the past?",
+      "At what time of day should the reminder be sent, and in which time zone?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "scheduler",
+          "role": "integration",
+          "change": "none"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "schedule-at"
+        },
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "cancel-job"
+        },
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "No line needs push or text. smtp-mailer is in use and sends plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "send-note-reminder",
+        "status": "new",
+        "lines": [
+          "R3",
+          "R5"
+        ]
+      },
+      {
+        "system": "scheduler",
+        "id": "schedule-at",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "scheduler",
+        "id": "cancel-job",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "due date, if given, is a valid date",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, set optional due date",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.schedule-at",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "call",
+            "arg": "scheduler.cancel-job",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "send-note-reminder",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "JobDue",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "note and author of the job",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "How is the reminder delivered (email, push, text)? Email is assumed. Push or text would change the provider to notify-hub.",
+      "Does the author have an email address in the notes system?",
+      "Can the due date be changed after the note is created? This would need a new feature."
+    ]
+  },
+  "error": null
+}

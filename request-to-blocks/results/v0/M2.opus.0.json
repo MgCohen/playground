@@ -1,0 +1,138 @@
+{
+  "id": "M2",
+  "model": "opus",
+  "cost_usd": 0.0710968,
+  "spec": {
+    "summary": "Add a view that shows the number of notes for each author.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "count-notes-by-author view slice",
+    "confidence": 0.6,
+    "status": "ready",
+    "actors": [
+      "user"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteRepository",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "CountNotesByAuthor slice",
+        "text": "When a user asks for the note counts, the CountNotesByAuthor slice shall return each author with the number of notes that author has.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CountNotesByAuthor slice",
+        "text": "When a note is created, the CountNotesByAuthor slice shall return a count that is one higher for the author of that note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "CountNotesByAuthor slice",
+        "text": "When a note is deleted, the CountNotesByAuthor slice shall return a count that is one lower for the author of that note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "CountNotesByAuthor slice",
+        "text": "If no notes exist, then the CountNotesByAuthor slice shall return an empty list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "NotebookPresenter",
+        "text": "The NotebookPresenter shall show the author and the note count on one line for each author.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should this be a new view slice, or should list-notes also return the count for one author?",
+      "Should authors with zero notes appear in the result?",
+      "Where should the counts be shown: an endpoint, the NotebookPresenter, or both?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "all current notes, grouped by author",
+            "lines": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "any notes exist, else return empty list",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes of each author -> author with note count",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "author counts -> one line per author: author and count",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Should the counts be stored in a view that is updated on NoteCreated and NoteDeleted, or counted from the notes at each query?",
+      "Should authors with zero notes appear in the result?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,22 @@
+# Request to blocks: instructions for agents
+
+Read `README.md` first.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `stage1/` | Request to spec: prompt, spec schema, Notes app context. A copy of request-to-spec prompt v1 |
+| `stage2/` | Spec to blocks: prompt and blocks schema (scope, choose, features, compose, drafts) |
+| `catalog/` | System catalog and primitive catalog |
+| `samples/` | Requests (`requests/<id>.md`) and hand labels (`labels.json`) |
+| `run.py`, `score.py` | Runner and scorer |
+| `results/<name>/` | One JSON file for each run, and `score.md` |
+
+## Rules
+
+- Keep all files of this project in this folder. Do not import from `request-to-spec`: copy.
+- Do not change `labels.json` to make a run pass. If a label is wrong, change it in its own commit and give the reason.
+- Before a prompt change, copy the scored prompt to `prompts/<stage>-v<N>.md`. Score each prompt on the full sample set.
+- Use `claude -p` with `--json-schema`. Do not parse free text.
+- A rule that code can test goes in `score.py`, not only in a prompt.

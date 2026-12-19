@@ -1,0 +1,103 @@
+# Request to blocks
+
+A spike of the full playbook flow: one change request in, three levels out. The levels are the systems that the change touches, the features of each system, and the primitive steps of each new or changed feature. On 11 Notes app samples, all 44 runs pass the code checks, and Sonnet matches the hand labels in 97% of runs.
+
+## Flow
+
+```
+request text
+  → stage 1: claude -p, stage1/prompt.md, stage1/spec.schema.json      (from request-to-spec, prompt v1)
+  → spec: change type, target, EARS lines R1..Rn
+  → stage 2: claude -p, stage2/prompt.md, stage2/blocks.schema.json
+             + catalog/systems.yaml + catalog/primitives.yaml
+  → blocks: scope, choose, features, compose, drafts
+  → score.py: code checks (no labels), then gold tests (samples/labels.json)
+```
+
+The shapes come from the "Prompt to blocks: target shapes" page (https://claude.ai/artifact/EY9oj6z4LbZy4QpHvWmMCY). Stage 2 gives all levels in one JSON object.
+
+## Output: blocks v0
+
+| Field | Content |
+|---|---|
+| `scope` | Change type, systems (role, change), links (`from`, `to`, `uses`) |
+| `choose` | One provider for each needed feature with two or more providers |
+| `features` | Features of each system: `new`, `changed` or `reused`, with EARS line IDs |
+| `compose` | Steps of each new or changed feature: one primitive and an argument |
+| `drafts` | Draft primitives and missing systems (the side effects) |
+| `open_questions` | 3 maximum |
+
+Side effects: none outside the result file. A draft primitive or a missing system is a proposal for a human. The flow never changes a catalog.
+
+## Catalogs
+
+- `catalog/systems.yaml`: 6 systems. `notes` is the app (`tests/Fixtures/Notes` of vsa-template). Two email providers (`smtp-mailer` in use, `notify-hub` not in use), `scheduler`, `file-store` and `search-index` test the provider rule and the scope rule.
+- `catalog/primitives.yaml`: the 10 primitives of the shapes page. Stage 2 can also give the op `draft`.
+
+## Checks and gold tests
+
+Code checks need no label:
+
+- Each system, changed feature, reused feature and call is in the catalog.
+- Each EARS line goes to a new or changed feature.
+- Each new or changed feature has steps. A reused feature has none.
+- Each call has a link, and each link has a call.
+- Each `on` step has an event that a step or a catalog system publishes.
+- Each provider choice obeys the rules `forced_by`, `in_use`, `preference`. Code calculates `in_use` and `preference` again.
+
+Gold tests use `samples/labels.json`: systems, links, provider, changed features, reused features, count of new features, and step recall. A gold step can accept alternatives (`move|transform`).
+
+## Samples
+
+| ID | Request | Tests |
+|---|---|---|
+| N1 to N8 | Made requests of the request-to-spec spike | Extend, bug fix, change, refactor |
+| P1 | The sample of the shapes page | Four new features, one changed, one link |
+| M1 | Push notification on delete | `forced_by`: only `notify-hub` sends push |
+| M2 | Count of notes for each author | One system, one step |
+
+Labels N2, N6 and N7 accept more than one reading: tags can be a change of `create-note`, a reminder can cancel its job on delete, and a read model can have one projection for each event.
+
+## Results (v0)
+
+Sonnet: 3 runs for each sample. Opus: 1 run.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| Code checks pass | 100% | 100% |
+| All gold tests pass | 91% | 97% |
+| Systems, links, provider, reused | 100% | 100% |
+| Step recall | 94% | 97% |
+| Steps for each run | 7.5 | 5.8 |
+| Same levels 1 and 2 in all runs | - | 7/11 |
+| Same steps in all runs | - | 1/11 |
+| Cost for each run (USD) | 0.096 | 0.031 |
+
+`results/v0/score.md` gives each run.
+
+## Findings
+
+1. **The levels 1 and 2 are reliable.** Systems, links and the provider are correct in all runs. Code can check the provider rule, so the model only reads the catalog.
+2. **The variance is in side effects.** In 4 of 11 samples, Sonnet does not always give the same features. Example: N6 cancels the reminder job on delete in 3 of 4 runs. The model decides how far to follow a consequence.
+3. **One fault type:** in M1, Opus and 1 Sonnet run mark `delete-note` as changed. `delete-note` already publishes `NoteDeleted`, so no change is necessary.
+4. **Steps are correct but not repeatable.** Step recall is 94% to 97%, but the steps are the same in all runs for 1 sample only. Arguments are free text, and extra `check` steps vary. A comparison of steps needs a normal form for arguments.
+5. **The primitive list misses `log`.** 7 runs ask for a `log` or `log-error` primitive. 3 runs ask for `confirm` (N4), which is a user interaction.
+6. **Stage 2 does not depend on the change type.** N8 is `new_feature` on Opus and `extend` on Sonnet, but both give the same scope and features.
+7. **Sonnet is sufficient for stage 2.** It has more gold passes than Opus at one third of the cost. Opus gives more steps.
+
+## Open questions
+
+- Add `log` as primitive 11? Is `confirm` a primitive, or a part of the UI that is out of scope?
+- Must a changed feature have a step that the catalog feature does not have? A code check can find the M1 fault if the catalog lists the steps of each feature.
+- Next samples: block-store and session-orchestrator, with their own system catalogs.
+- Normal form for step arguments: entity, set and filter as fields, not free text?
+
+## Run
+
+```
+python run.py --model sonnet --repeats 3 --out results/v0
+python run.py --model opus --out results/v0
+python score.py results/v0
+```
+
+`run.py` skips a result file that exists. Delete it to run that sample again.

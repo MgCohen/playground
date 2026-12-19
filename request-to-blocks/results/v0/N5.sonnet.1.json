@@ -1,0 +1,161 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.0327284,
+  "spec": {
+    "summary": "Send an email to the author when a note is created.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-note-created",
+    "confidence": 0.8,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "Author",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "email-note-created automation",
+        "text": "When NoteCreated is published, the email-note-created automation shall send an email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "email-note-created automation",
+        "text": "If sending the email fails, then the email-note-created automation shall log the error and shall not undo the created note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "email-note-created automation",
+        "text": "The email-note-created automation shall include the note title in the email.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where does the app get the author's email address? Note has only AuthorId.",
+      "What email service or sender shall be used?",
+      "What shall the email say besides the note title?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only smtp-mailer is in use. It also fits a plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "email-note-created",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "email-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author of note, with email address",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "email text, with note title",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "on send failure, log error and keep note",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log-error",
+          "does": "Writes an error log line and continues without undoing earlier work",
+          "needed_by": "email-note-created"
+        }
+      ],
+      "systems": []
+    },
+    "open_questions": [
+      "Where does the app get the author's email address? Note has only AuthorId, and Author has no known email field.",
+      "What shall the email say besides the note title?"
+    ]
+  },
+  "error": null
+}

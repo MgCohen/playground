@@ -1,0 +1,117 @@
+{
+  "id": "N4",
+  "model": "sonnet",
+  "cost_usd": 0.0290604,
+  "spec": {
+    "summary": "Deleting a note must require a confirmation from the user first.",
+    "change_type": "change_behaviour",
+    "target": "delete-note",
+    "confidence": 0.8,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "DeleteNoteRequest",
+      "NoteDeleted"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "DeleteNoteRequest handler",
+        "text": "When a DeleteNoteRequest arrives without a confirmation, the DeleteNoteRequest handler shall not delete the note and shall ask for a confirmation.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "DeleteNoteRequest handler",
+        "text": "When a DeleteNoteRequest arrives with a confirmation, the DeleteNoteRequest handler shall delete the note and publish NoteDeleted.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "DeleteNoteRequest handler",
+        "text": "If the note is not found, then the DeleteNoteRequest handler shall return a not found error.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the confirmation given: a flag on DeleteNoteRequest (for example Confirmed), a two-step request, or a UI prompt?",
+      "Should the confirmation also apply to other callers, such as API or CLI?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "change_behaviour",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "confirmation is given on DeleteNoteRequest",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "ask for confirmation and stop without deleting when not confirmed",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "ask-confirmation",
+          "does": "Returns a request for confirmation to the caller and stops the flow without changing data",
+          "needed_by": "delete-note"
+        }
+      ],
+      "systems": []
+    },
+    "open_questions": [
+      "How is the confirmation given: a flag on DeleteNoteRequest (for example Confirmed), a two-step request, or a UI prompt?",
+      "Should the confirmation also apply to other callers, such as API or CLI?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,149 @@
+{
+  "id": "M1",
+  "model": "sonnet",
+  "cost_usd": 0.0288092,
+  "spec": {
+    "summary": "Send a push notification to the author when a note is deleted.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "notify-author-note-deleted",
+    "confidence": 0.7,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "Author",
+      "PushNotification"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "notify-author-note-deleted automation",
+        "text": "When NoteDeleted is published, the notify-author-note-deleted automation shall send a push notification to the author of the deleted note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "notify-author-note-deleted automation",
+        "text": "If the push notification cannot be sent, then the notify-author-note-deleted automation shall log the error and shall not undo the deletion.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "notify-author-note-deleted automation",
+        "text": "If the author has no push destination, then the notify-author-note-deleted automation shall skip the notification without an error.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Which push service or channel is used, and where are the author's device tokens stored?",
+      "Does NoteDeleted carry the AuthorId and the title, or must the handler look them up?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "notify-hub",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "notify-hub",
+          "uses": "send-push"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "notify-author-note-deleted",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "notify-hub",
+        "id": "send-push",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "notify-author-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author of deleted note",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author has a push destination; if not, stop without error",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "notify-hub.send-push",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "on send error, log the error and keep the deletion",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log",
+          "does": "Writes an error line to the log and continues",
+          "needed_by": "notify-author-note-deleted"
+        }
+      ],
+      "systems": []
+    },
+    "open_questions": [
+      "Does NoteDeleted carry the AuthorId and the title, or must the handler look them up?",
+      "Where does notify-hub get the author's device tokens, and does it return a 'no devices' result?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,207 @@
+{
+  "id": "N1",
+  "model": "opus",
+  "cost_usd": 0.09543,
+  "spec": {
+    "summary": "Add a way to archive a note and to undo the archive (unarchive) in the Notebook module.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.65,
+    "status": "ready",
+    "actors": [
+      "User (note author)"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "NoteStore",
+      "ArchiveNoteRequest",
+      "NoteArchived",
+      "UnarchiveNoteRequest",
+      "NoteUnarchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNote handler",
+        "text": "When an ArchiveNoteRequest(Id) is handled for an active note, the ArchiveNote handler shall mark the note as archived and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "UnarchiveNote handler",
+        "text": "When an UnarchiveNoteRequest(Id) is handled for an archived note, the UnarchiveNote handler shall mark the note as active and publish NoteUnarchived.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ArchiveNote handler",
+        "text": "If no note exists with the given Id, then the ArchiveNote handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "UnarchiveNote handler",
+        "text": "If no note exists with the given Id, then the UnarchiveNote handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "state",
+        "subject": "ListNotes slice",
+        "text": "While a note is archived, the ListNotes slice shall leave the note out of the author's list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "ArchiveNote handler",
+        "text": "If the note is already archived, then the ArchiveNote handler shall return an error and publish no event.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should archived notes be hidden from list-notes, or shown with a flag or a separate view?",
+      "Can only the note's author archive or unarchive it?",
+      "Is archiving or unarchiving an already archived or active note an error or a no-op?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R3",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "unarchive-note",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note is active, else already archived error",
+            "lines": [
+              "R1",
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note state: active -> archived",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "unarchive-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note is archived",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note state: archived -> active",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteUnarchived",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Should list-notes hide archived notes, or should there be a separate list-archived-notes query?",
+      "If someone unarchives a note that is already active, should that be an error or should nothing happen?",
+      "Can only the note's author archive or unarchive it? If yes, both features need an author check."
+    ]
+  },
+  "error": null
+}

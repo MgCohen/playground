@@ -1,0 +1,101 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0254424,
+  "spec": {
+    "summary": "After a note is deleted, it must no longer show in the list of notes without a refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NoteRepository",
+      "DeleteNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted, the list-notes slice shall not return that note in the list of its author.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When NoteDeleted is raised, the list-notes slice shall show the updated list without a manual refresh.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the stale list caused by a cache or a UI that does not update, or by the repository still returning the note?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, shown list",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Is the stale list caused by a cache or a UI that does not update, or by the repository still returning the note?"
+    ]
+  },
+  "error": null
+}

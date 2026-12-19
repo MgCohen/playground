@@ -1,0 +1,160 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.07300480000000001,
+  "spec": {
+    "summary": "Add a way to create notes by importing Markdown files.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "import-notes",
+    "confidence": 0.75,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Markdown file",
+      "NoteRepository",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an author imports a Markdown file, the ImportNotes handler shall create one Note for that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When the ImportNotes handler creates a Note, the ImportNotes handler shall publish a NoteCreated event.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If the title taken from a Markdown file is empty or too long, then the ImportNotes handler shall reject that file with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a file is not valid Markdown or cannot be read, then the ImportNotes handler shall skip that file and report an error for it.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Note has only Id, Author and Title. Where does the title come from (first heading or file name), and should the Markdown body be stored, which would add a new field to Note?",
+      "How are the files given: one file per request, many files, or a folder? And who is the author of the imported notes?",
+      "What happens if a note with the same title already exists: skip it, make a duplicate, or overwrite it?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "file can be read and is valid Markdown; else skip file and report error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "Markdown file -> note title",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty, not too long; else reject file with validation error",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "new note for author, notes",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Where does the title come from (first heading or file name)? Should the Markdown body be stored? That would add a new field to Note.",
+      "Is it one file per request, many files, or a folder? A folder would also need file-store.list-files. Who is the author of the imported notes?",
+      "If a note with the same title already exists, should the import skip it, make a duplicate, or overwrite it? This would add a check step."
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,282 @@
+{
+  "id": "P1",
+  "model": "sonnet",
+  "cost_usd": 0.037781300000000004,
+  "spec": {
+    "summary": "Add archiving of notes with an archive list, an email to the author, and a 10-second undo.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.75,
+    "status": "ready",
+    "actors": [
+      "user",
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ArchiveNoteRequest",
+      "NoteArchived",
+      "UndoArchiveRequest",
+      "list-notes",
+      "archive list",
+      "email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "When a user archives a note, the ArchiveNoteRequest handler shall mark the note as archived and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "list-notes slice",
+        "text": "While a note is archived, the list-notes slice shall leave the note out of the notes list.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "archive list slice",
+        "text": "The archive list slice shall list the archived notes of an author.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "email-note-archived automation",
+        "text": "When NoteArchived is published, the email-note-archived automation shall send an email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "UndoArchiveRequest handler",
+        "text": "When a user undoes an archive within 10 seconds of the archive, the UndoArchiveRequest handler shall restore the note to the notes list.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "UndoArchiveRequest handler",
+        "text": "If a user undoes an archive more than 10 seconds after the archive, then the UndoArchiveRequest handler shall reject the undo and keep the note archived.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "If the note to archive does not exist, then the ArchiveNoteRequest handler shall return a not found error.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should the email be sent at once, or only after the 10-second undo time ends?",
+      "If the archive is undone, should the author get another email or a cancel notice?",
+      "Which email service or sender should be used? No email capability exists in the catalog."
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only smtp-mailer is in use, and the need is a plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-archived-notes",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "email-note-archived",
+        "status": "new",
+        "lines": [
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "undo-archive",
+        "status": "new",
+        "lines": [
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, mark archived and store archive time",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-archived-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, archived",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "email-note-archived",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteArchived",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author of note",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "undo-archive",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists and is archived",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "archive time is within 10 seconds, else reject undo and keep note archived",
+            "lines": [
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, clear archived mark",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Should the email be sent at once, or only after the 10-second undo time ends?",
+      "If the archive is undone, should the author get a cancel notice?"
+    ]
+  },
+  "error": null
+}

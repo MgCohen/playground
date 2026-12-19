@@ -1,0 +1,166 @@
+{
+  "id": "M1",
+  "model": "sonnet",
+  "cost_usd": 0.0345224,
+  "spec": {
+    "summary": "Send a push notification to the author when a note is deleted.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "notify-note-deleted",
+    "confidence": 0.7,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "Author",
+      "PushNotification"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "notify-note-deleted slice",
+        "text": "When NoteDeleted is raised, the notify-note-deleted slice shall send a push notification to the author of the deleted note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "notify-note-deleted slice",
+        "text": "If the push notification cannot be sent, then the notify-note-deleted slice shall log the failure and shall not undo the deletion.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When a note is deleted, the delete-note slice shall provide the author id in NoteDeleted.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Which push service or channel should be used, and how are author device tokens stored?",
+      "Does NoteDeleted already carry the AuthorId, or must it be extended?",
+      "What should the notification text say?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "notify-hub",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "notify-hub",
+          "uses": "send-push"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "notify-note-deleted",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notify-hub",
+        "id": "send-push",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "notify-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "notify-hub.send-push",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "push sent",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log push failure, keep deletion",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "author id of note",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteDeleted with AuthorId",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log",
+          "does": "Writes a log line",
+          "needed_by": "notify-note-deleted"
+        }
+      ],
+      "systems": []
+    },
+    "open_questions": []
+  },
+  "error": null
+}

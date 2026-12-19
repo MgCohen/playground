@@ -1,0 +1,161 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.090714,
+  "spec": {
+    "summary": "Let notes have tags and let the notes list be filtered by one tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.75,
+    "status": "ready",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "NoteRepository",
+      "NoteStore",
+      "CreateNoteRequest",
+      "NoteCreated",
+      "list-notes"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold a list of tags.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest with tags is handled, the create-note slice shall store the tags on the new Note and include them in NoteCreated.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the list-notes slice gets an author and a tag, the list-notes slice shall return only the notes of that author that have the tag.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the list-notes slice gets an author and no tag, the list-notes slice shall return all notes of that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When no note of the author has the given tag, the list-notes slice shall return an empty list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "create-note slice",
+        "text": "The create-note slice shall remove duplicate tags on a note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Are tags only set when a note is created, or is a separate command needed to add or remove tags on an existing note?",
+      "Are there rules for a tag (max length, allowed characters, case-insensitive match)?",
+      "Should the list filter accept more than one tag, and if so, must a note match all of them or any of them?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4",
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "transform",
+            "arg": "request tags -> unique tags",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "new note with tags, notes",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated (with tags)",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author; if a tag is given, only notes with that tag (empty list if none match)",
+            "lines": [
+              "R3",
+              "R4",
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Can tags be added to or removed from a note that already exists? If yes, a new feature is needed, for example retag-note.",
+      "Can the list filter take more than one tag? If yes, must a note match all of the tags or any of them?"
+    ]
+  },
+  "error": null
+}

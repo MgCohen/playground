@@ -1,0 +1,141 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.1226,
+  "spec": {
+    "summary": "Fix the notes list so a deleted note is removed from it right away, without a manual refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "DeleteNoteRequest",
+      "NoteRepository",
+      "NoteStore",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When NoteDeleted is published for a note, the list-notes slice shall no longer return that note in the author's list.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When a DeleteNoteRequest succeeds, the NotebookPresenter shall remove the deleted note from the shown list without a manual refresh.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall keep all notes of the author that were not deleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "NotebookPresenter",
+        "text": "If a DeleteNoteRequest fails with a not found error, then the NotebookPresenter shall keep the shown list unchanged.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the stale list caused by a cache in the list-notes read path (NoteStore) or by the NotebookPresenter not updating its view?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "remove-deleted-note-from-view",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "remove-deleted-note-from-view",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2",
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note is in shown list",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, shown list",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Is the stale list caused by a cache in NoteStore? If yes, we need one more feature that removes the note from the cache on NoteDeleted.",
+      "Is the NotebookPresenter part of the notes system, or is it part of a UI system that is not in the catalog?"
+    ]
+  },
+  "error": null
+}

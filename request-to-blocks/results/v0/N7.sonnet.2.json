@@ -1,0 +1,167 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.0244816,
+  "spec": {
+    "summary": "Make the ListNotes slice read from its own read model instead of the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ListNotes read model",
+      "NoteCreated",
+      "NoteDeleted"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read notes from its own read model.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall not depend on NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteCreated is raised, the ListNotes read model shall add the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteDeleted is raised, the ListNotes read model shall remove the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ListNotes slice",
+        "text": "When an author's notes are requested, the ListNotes slice shall return the same notes as before the change.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the read model kept up to date: from NoteCreated and NoteDeleted events, or another way?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "add-note-to-list",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "remove-note-from-list",
+        "status": "new",
+        "lines": [
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, from ListNotes read model",
+            "lines": [
+              "R1",
+              "R2",
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "add-note-to-list",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note, ListNotes read model",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "remove-note-from-list",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, ListNotes read model",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Is the read model filled from NoteCreated and NoteDeleted events, or another way?",
+      "Should notes that already exist be copied into the read model first?"
+    ]
+  },
+  "error": null
+}

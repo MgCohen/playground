@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Blocks v0: scope, choose, features, compose",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scope", "choose", "features", "compose", "drafts", "open_questions"],
+  "properties": {
+    "scope": {
+      "type": "object", "additionalProperties": false,
+      "required": ["change_type", "systems", "links"],
+      "properties": {
+        "change_type": {"enum": ["new_feature", "extend", "change_behaviour", "bug_fix", "refactor", "chore", "decision"]},
+        "systems": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "role", "change"],
+          "properties": {
+            "id": {"type": "string"},
+            "role": {"enum": ["owner", "integration"]},
+            "change": {"enum": ["new", "extend", "change", "none"]}}}},
+        "links": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["from", "to", "uses"],
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "uses": {"type": "string"}}}}
+      }
+    },
+    "choose": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["feature", "providers", "pick", "rule", "reason"],
+      "properties": {
+        "feature": {"type": "string"},
+        "providers": {"type": "array", "items": {"type": "string"}},
+        "pick": {"type": "string"},
+        "rule": {"enum": ["forced_by", "in_use", "preference"]},
+        "reason": {"type": "string"}}}},
+    "features": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["system", "id", "status", "lines"],
+      "properties": {
+        "system": {"type": "string"},
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "status": {"enum": ["new", "changed", "reused"]},
+        "lines": {"type": "array", "items": {"type": "string", "pattern": "^R[0-9]+$"}}}}},
+    "compose": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["feature", "steps"],
+      "properties": {
+        "feature": {"type": "string"},
+        "steps": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["op", "arg", "lines"],
+          "properties": {
+            "op": {"enum": ["check", "validate", "add", "remove", "move", "transform", "read", "publish", "on", "call", "draft"]},
+            "arg": {"type": "string"},
+            "lines": {"type": "array", "items": {"type": "string", "pattern": "^R[0-9]+$"}}}}}}}},
+    "drafts": {
+      "type": "object", "additionalProperties": false, "required": ["primitives", "systems"],
+      "properties": {
+        "primitives": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["name", "does", "needed_by"],
+          "properties": {"name": {"type": "string"}, "does": {"type": "string"}, "needed_by": {"type": "string"}}}},
+        "systems": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["need", "reason"],
+          "properties": {"need": {"type": "string"}, "reason": {"type": "string"}}}}}},
+    "open_questions": {"type": "array", "maxItems": 3, "items": {"type": "string"}}
+  }
+}

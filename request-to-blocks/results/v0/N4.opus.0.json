@@ -1,0 +1,139 @@
+{
+  "id": "N4",
+  "model": "opus",
+  "cost_usd": 0.113044,
+  "spec": {
+    "summary": "Delete of a note must ask for a confirmation before it removes the note.",
+    "change_type": "change_behaviour",
+    "target": "delete-note",
+    "confidence": 0.75,
+    "status": "ready",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "DeleteNoteRequest",
+      "NoteDeleted",
+      "NoteRepository",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When an author asks to delete a note, the delete-note slice shall ask for a confirmation before it deletes the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When the author confirms the delete, the delete-note slice shall delete the note and publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "delete-note slice",
+        "text": "If the author does not confirm the delete, then the delete-note slice shall keep the note and shall not publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "delete-note slice",
+        "text": "If the note with the given Id does not exist, then the delete-note slice shall return the not found error without asking for a confirmation.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where is the confirmation asked: as a prompt in NotebookPresenter, or as a Confirmed flag on DeleteNoteRequest?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "change_behaviour",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else not found error, no confirmation asked",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "ask author to confirm delete",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author confirmed delete, else keep note and stop",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, notes",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "confirm",
+          "does": "Asks the user to confirm an action and waits for a yes or no answer",
+          "needed_by": "delete-note"
+        }
+      ],
+      "systems": []
+    },
+    "open_questions": [
+      "Where is the confirmation asked: as a prompt in NotebookPresenter, or as a Confirmed flag on DeleteNoteRequest? If it is a prompt with a second user action, delete-note may split into two features (request-note-delete and confirm-note-delete)."
+    ]
+  },
+  "error": null
+}

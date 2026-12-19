@@ -1,0 +1,114 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.0215966,
+  "spec": {
+    "summary": "Show the number of notes each author has.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "note-count-per-author",
+    "confidence": 0.6,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "CountNotesByAuthor slice",
+        "text": "When a note count is requested, the CountNotesByAuthor slice shall return each author with the number of notes that author has.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "CountNotesByAuthor slice",
+        "text": "While an author has no notes, the CountNotesByAuthor slice shall show a count of 0 for that author if the author is listed.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "CountNotesByAuthor slice",
+        "text": "The CountNotesByAuthor slice shall read notes from the NoteRepository without changing them.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should the counts be for all authors in one list, or for one author at a time?",
+      "Should this be a new view slice or part of list-notes?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "authors",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of each author, from note repository, no changes",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "authors, notes -> author with note count, 0 if no notes",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Should the counts be one list for all authors, or for one author at a time?",
+      "Should this be a new feature or part of list-notes?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,201 @@
+"""Check and score the runs of a result folder.
+
+Usage: python score.py results/<name>   (writes results/<name>/score.md)
+
+Two kinds of test:
+- checks: rules that code tests with no label (catalog IDs, line cover, calls, events, provider rule).
+- gold: compare with samples/labels.json (systems, links, provider, features, steps).
+"""
+import json, sys, pathlib
+from collections import defaultdict, Counter
+import jsonschema, yaml
+
+ROOT = pathlib.Path(__file__).parent
+CAT = yaml.safe_load((ROOT / "catalog" / "systems.yaml").read_text())["systems"]
+SCHEMA = json.loads((ROOT / "stage2" / "blocks.schema.json").read_text())
+
+
+def providers(feature):
+    return [s for s, d in CAT.items() if feature in d["features"]]
+
+
+def rule_pick(provs):
+    used = [p for p in provs if CAT[p].get("in_use")]
+    if len(used) == 1:
+        return used[0]
+    return min(provs, key=lambda p: CAT[p].get("preference", 99))
+
+
+def checks(spec, b):
+    """Return the list of failed checks of one output."""
+    fails = []
+    try:
+        jsonschema.validate(b, SCHEMA)
+    except jsonschema.ValidationError as e:
+        return ["schema: " + e.message[:80]]
+    scope = {s["id"] for s in b["scope"]["systems"]}
+    links = {(l["from"], l["to"], l["uses"]) for l in b["scope"]["links"]}
+    for s in scope - set(CAT):
+        fails.append(f"system not in catalog: {s}")
+    feats = {f["id"]: f for f in b["features"]}
+    work = {f["id"] for f in b["features"] if f["status"] in ("new", "changed")}
+    covered = {ln for f in b["features"] if f["status"] != "reused" for ln in f["lines"]}
+    for r in spec["requirements"]:
+        if r["id"] not in covered:
+            fails.append(f"line not covered: {r['id']}")
+    for f in b["features"]:
+        known = f["system"] in CAT and f["id"] in CAT[f["system"]]["features"]
+        if f["status"] in ("changed", "reused") and not known:
+            fails.append(f"{f['status']} feature not in catalog: {f['system']}.{f['id']}")
+        if f["status"] == "new" and known:
+            fails.append(f"new feature is in catalog: {f['id']}")
+    composed = {c["feature"] for c in b["compose"]}
+    for w in work - composed:
+        fails.append(f"no steps: {w}")
+    for c in composed - work:
+        fails.append(f"steps for a feature that is not new or changed: {c}")
+    steps = [s for c in b["compose"] for s in c["steps"]]
+    published = {s["arg"].strip() for s in steps if s["op"] == "publish"}
+    catalog_events = {e for s in scope if s in CAT for e in CAT[s].get("events", [])}
+    called = set()
+    for s in steps:
+        if s["op"] == "call":
+            sysid, _, feat = s["arg"].strip().partition(".")
+            called.add((sysid, feat))
+            if sysid not in CAT or feat not in CAT[sysid]["features"]:
+                fails.append(f"call not in catalog: {s['arg']}")
+            elif sysid not in scope:
+                fails.append(f"call to a system out of scope: {s['arg']}")
+            elif not any(l[1] == sysid and l[2] == feat for l in links):
+                fails.append(f"call with no link: {s['arg']}")
+        if s["op"] == "on":
+            ev = s["arg"].strip()
+            if ev not in published and ev not in catalog_events:
+                fails.append(f"on with no publisher: {ev}")
+    for l in links:
+        if (l[1], l[2]) not in called:
+            fails.append(f"link with no call: {l[1]}.{l[2]}")
+    chosen = {c["feature"]: c for c in b["choose"]}
+    for sysid, feat in called:
+        provs = providers(feat)
+        if len(provs) > 1:
+            c = chosen.get(feat)
+            if not c:
+                fails.append(f"no provider choice: {feat}")
+            elif c["pick"] != sysid:
+                fails.append(f"call does not use the pick: {feat}")
+            elif c["rule"] != "forced_by" and c["pick"] != rule_pick(provs):
+                fails.append(f"provider rule gives {rule_pick(provs)}: {feat}")
+    if any(s["op"] == "draft" for s in steps):
+        fails.append("draft primitive (side effect, not a fault)")
+    return fails
+
+
+def match_ops(gold, ops):
+    """Number of gold steps (with alternatives a|b) that the output steps cover, one step each."""
+    left = Counter(ops)
+    n = 0
+    for g in sorted(gold, key=lambda g: g.count("|")):
+        for alt in g.split("|"):
+            if left[alt] > 0:
+                left[alt] -= 1
+                n += 1
+                break
+    return n
+
+
+def gold(lab, b):
+    """Return a dict of gold tests -> bool, and the steps recall as (hit, total)."""
+    sys_out = {s["id"]: s["change"] for s in b["scope"]["systems"]}
+    ok_sys = all(s in sys_out and sys_out[s] in ch for s, ch in lab["systems"].items()) and \
+        set(sys_out) <= set(lab["systems"]) | set(lab["optional_systems"])
+    links = {f"{l['from']}>{l['to']}:{l['uses']}" for l in b["scope"]["links"]}
+    ok_links = set(lab["links"]) <= links and all(
+        l in lab.get("links_ok", []) or l.split(">")[1].split(":")[0] in lab["optional_systems"]
+        for l in links - set(lab["links"]))
+    picks = {c["feature"]: c["pick"] for c in b["choose"]}
+    ok_choose = all(picks.get(f) == p for f, p in lab["choose"].items() if f in picks or
+                    any(l.endswith(":" + f) for l in lab["links"]))
+    changed = {f["id"] for f in b["features"] if f["status"] == "changed"}
+    ok_changed = (not lab["changed_any"] or changed & set(lab["changed_any"])) and \
+        changed <= set(lab["changed_any"]) | set(lab["changed_ok"])
+    reused = {f"{f['system']}.{f['id']}" for f in b["features"] if f["status"] == "reused"}
+    ok_reused = set(lab["reused"]) <= reused
+    n_new = sum(1 for f in b["features"] if f["status"] == "new")
+    ok_new = lab["new_count"][0] <= n_new <= lab["new_count"][1]
+    ops = [s["op"] for c in b["compose"] for s in c["steps"]]
+    hit = match_ops(lab["ops"], ops)
+    return {"systems": ok_sys, "links": ok_links, "provider": ok_choose, "changed": bool(ok_changed),
+            "reused": ok_reused, "new": ok_new}, (hit, len(lab["ops"])), len(ops)
+
+
+def shape(b):
+    """The levels 1 and 2 only: systems, changed and reused features, count of new features."""
+    return signature(b)[:3]
+
+
+def signature(b):
+    return (tuple(sorted((s["id"], s["change"]) for s in b["scope"]["systems"])),
+            tuple(sorted(f["id"] for f in b["features"] if f["status"] != "new")),
+            sum(1 for f in b["features"] if f["status"] == "new"),
+            tuple(sorted(s["op"] for c in b["compose"] for s in c["steps"])))
+
+
+def main(folder):
+    folder = ROOT / folder
+    labels = {l["id"]: l for l in json.loads((ROOT / "samples" / "labels.json").read_text())}
+    order = list(labels)
+    runs = defaultdict(list)
+    for f in sorted(folder.glob("*.json")):
+        r = json.loads(f.read_text())
+        runs[(r["model"], r["id"])].append(r)
+    out = ["# Score", ""]
+    totals = defaultdict(lambda: defaultdict(float))
+    rows = []
+    for (model, sid), rs in sorted(runs.items(), key=lambda kv: (kv[0][0], order.index(kv[0][1]))):
+        lab = labels[sid]
+        sigs, shapes = set(), set()
+        for r in rs:
+            t = totals[model]
+            t["runs"] += 1
+            t["cost"] += r["cost_usd"] or 0
+            if not r["blocks"]:
+                t["errors"] += 1
+                rows.append(f"| {model} | {sid} | error | | | |")
+                continue
+            fails = checks(r["spec"], r["blocks"])
+            real = [f for f in fails if not f.startswith("draft")]
+            t["checks_ok"] += not real
+            g, (hit, tot), n_ops = gold(lab, r["blocks"])
+            for k, v in g.items():
+                t[k] += v
+            t["all_gold"] += all(g.values())
+            t["hit"] += hit
+            t["tot"] += tot
+            t["ops"] += n_ops
+            sigs.add(signature(r["blocks"]))
+            shapes.add(shape(r["blocks"]))
+            miss = ", ".join(k for k, v in g.items() if not v) or "-"
+            rows.append(f"| {model} | {sid} | {r['spec']['change_type']} | {miss} | {hit}/{tot} ({n_ops}) | "
+                        f"{'; '.join(fails) or '-'} |")
+        totals[model]["samples"] += 1
+        totals[model]["stable"] += len(sigs) == 1 and len(rs) > 1
+        totals[model]["shape_stable"] += len(shapes) == 1 and len(rs) > 1
+        totals[model]["multi"] += len(rs) > 1
+    out += ["| Model | Runs | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per run | Same levels 1-2 | Same steps | Cost/run |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for m, t in totals.items():
+        n = t["runs"] - t["errors"]
+        pct = lambda k: f"{100 * t[k] / n:.0f}%" if n else "-"
+        stable = f"{int(t['shape_stable'])}/{int(t['multi'])} | {int(t['stable'])}/{int(t['multi'])}" if t["multi"] else "- | -"
+        out.append(f"| {m} | {int(t['runs'])} | {pct('checks_ok')} | {pct('all_gold')} | {pct('systems')} | {pct('links')} | "
+                   f"{pct('provider')} | {pct('changed')} | {pct('reused')} | {pct('new')} | "
+                   f"{100 * t['hit'] / max(t['tot'], 1):.0f}% | {t['ops'] / max(n, 1):.1f} | {stable} | {t['cost'] / max(t['runs'], 1):.3f} |")
+    out += ["", "## Runs", "", "| Model | Sample | Change type | Gold misses | Steps hit/gold (out) | Checks failed |",
+            "|---|---|---|---|---|---|"] + rows
+    (folder / "score.md").write_text("\n".join(out) + "\n")
+    print("\n".join(out))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

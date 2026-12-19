@@ -1,0 +1,100 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0255584,
+  "spec": {
+    "summary": "After a note is deleted, it must no longer show in the author's note list without a refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes",
+        "text": "When a note is deleted, the list-notes slice shall not return that note in the next list of the author's notes.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes",
+        "text": "When NoteDeleted is raised, the list-notes slice shall remove the deleted note from the list without a manual refresh.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the stale list caused by a cache or read model in list-notes, or by delete-note not removing the note from NoteRepository?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, author note list",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Is the stale list caused by a cache or read model in list-notes, or by delete-note not removing the note from NoteRepository?"
+    ]
+  },
+  "error": null
+}
