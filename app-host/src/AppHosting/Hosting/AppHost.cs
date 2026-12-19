@@ -3,8 +3,8 @@ namespace AppHosting;
 using Microsoft.Extensions.DependencyInjection;
 
 // The base of each host. It owns the hosting (services, arguments, start, stop) and the routing of each send:
-// state check, scope, converter, bus. A subclass adds only its transport: it reads input, calls SendAsync,
-// and writes the result. The app forwards its own sends to the same routing.
+// state check, scope, converter, bus. A subclass adds only its transport: it reads input, sends it through
+// Channel, and writes the result. The app forwards its own sends to the same routing.
 public abstract class AppHost : IDisposable {
     readonly object gate = new();
     readonly ManualResetEventSlim noSends = new(initialState: true);
@@ -17,6 +17,7 @@ public abstract class AppHost : IDisposable {
 
     protected AppHost(string[] args) {
         Args = args ?? throw new ArgumentNullException(nameof(args));
+        Channel = new RoutingChannel(this);
     }
 
     protected string[] Args { get; set; }
@@ -30,14 +31,8 @@ public abstract class AppHost : IDisposable {
         }
     }
 
-    // The operations of the converter, with their metadata if the converter has a catalog.
-    protected IReadOnlyList<OperationInfo> Operations => Converter switch {
-        IOperationCatalog catalog => catalog.Operations,
-        { } plain => [.. plain.Names.Select(n => new OperationInfo(n, null, [], typeof(object)))],
-        null => [],
-    };
-
-    protected IReadOnlyCollection<string> OperationNames => Converter?.Names ?? [];
+    // The routing, as a transport sees it.
+    protected IOperationChannel Channel { get; }
 
     IOperationConverter? Converter {
         get {
@@ -58,7 +53,7 @@ public abstract class AppHost : IDisposable {
         try {
             Stop();
         } finally {
-            if (!HostWork.IsCurrent) {
+            if (!SendFlow.IsInside) {
                 noSends.Wait();
             }
             IServiceProvider? ended;
@@ -99,13 +94,6 @@ public abstract class AppHost : IDisposable {
     protected virtual void Stop() {
     }
 
-    // The routing. scope: a scope that the transport already has (for example an HTTP request); else a new scope.
-    protected Task<IMessageResult> SendAsync(Operation operation, CancellationToken ct = default, IServiceProvider? scope = null) =>
-        RouteAsync(operation, ct, scope);
-
-    protected Task<IMessageResult> SendAsync(object message, CancellationToken ct = default, IServiceProvider? scope = null) =>
-        RouteAsync(message, ct, scope);
-
     internal void Claim() {
         if (Interlocked.Exchange(ref claimed, 1) == 1) {
             throw new InvalidOperationException($"{GetType().Name} is for one app only. Give a new host to each AppBuilder.");
@@ -133,6 +121,14 @@ public abstract class AppHost : IDisposable {
         Start(stop);
     }
 
+    internal IReadOnlyList<OperationInfo> OperationList() => Converter switch {
+        IOperationCatalog catalog => catalog.Operations,
+        { } plain => [.. plain.Names.Select(n => new OperationInfo(n, null, [], typeof(object)))],
+        null => [],
+    };
+
+    internal IReadOnlyCollection<string> OperationNameList() => Converter?.Names ?? [];
+
     internal async Task<IMessageResult> RouteAsync(object message, CancellationToken ct, IServiceProvider? scope) {
         ArgumentNullException.ThrowIfNull(message);
         IServiceProvider root;
@@ -147,7 +143,7 @@ public abstract class AppHost : IDisposable {
             noSends.Reset();
         }
         try {
-            HostWork.Mark();
+            SendFlow.Enter();
             if (message is Operation operation) {
                 if (convert is null) {
                     return (Result<Unit>)Errors.Of(Errors.NotExposed, "The app has no operation converter.");
@@ -174,6 +170,15 @@ public abstract class AppHost : IDisposable {
             }
         }
     }
+}
+
+sealed class RoutingChannel(AppHost host) : IOperationChannel {
+    public IReadOnlyList<OperationInfo> Operations => host.OperationList();
+
+    public IReadOnlyCollection<string> Names => host.OperationNameList();
+
+    public Task<IMessageResult> SendAsync(object message, CancellationToken ct = default, IServiceProvider? scope = null) =>
+        host.RouteAsync(message, ct, scope);
 }
 
 // A host with no transport: the code that holds the app sends with app.SendAsync.

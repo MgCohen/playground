@@ -1,14 +1,16 @@
 # Spike findings
 
-The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 34 tests pass: each host, the lifecycle, the metadata, and each swap (container, scope, converter, stages).
+The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 37 tests pass: each host, the host selector, the lifecycle, the metadata, and each swap (container, scope, converter, stages).
 
 ## What moved, and how it changed
 
 | Part of vsa-template | In the spike | Size (lines) |
 |---|---|---|
-| `AppBuilder<TApp>`, `Composer` | `AppBuilder<TApp>`, the order is fixed in one method | 134 |
+| `AppBuilder<TApp>`, `Composer` | `AppBuilder<TApp>`; order: host, `App.Compose`, steps, defaults | 112 |
 | `App`, `AppStop` | Same names and stop rules; `SendAsync` added | 268 + 31 |
-| `AppHost`, `LocalHost` | Abstract base with the routing; `LocalHost` has no code | 180 |
+| `AppHost`, `LocalHost` | Abstract base with the routing, seen as `IOperationChannel`; `LocalHost` has no code | 185 |
+| `HostWork` | `SendFlow`: is the current flow inside a send | 14 |
+| Task, cancel and signals in each host | One `HostLoop` | 40 |
 | `Operation`, `IOperationConverter` | Same; `IOperationCatalog` added for metadata | 26 |
 | Bus, pipeline, hub (about 1,760) | One `Bus` with before, validation and after stages | 86 + 61 |
 | `RequestBinder`, `HttpValues` | One `ValueBinder` (text and JSON) and `OperationJson` | 126 |
@@ -16,11 +18,11 @@ The spike runs one plain library (`samples/Calculator`) on five hosts with one d
 | `AppSignals` + SIGTERM in each host | One `StopSignals` | 37 |
 | Error to exit code and to HTTP status | One `Errors` map | 26 |
 
-The core is about 1,400 lines. All source with the four host projects is about 1,740 lines.
+The core is about 1,500 lines. Each host class is 30 to 60 lines; all source with the host projects is about 1,860 lines.
 
 ## Not moved
 
-- The module scan (`AppTypes`, `[AutoRegister]`, `OpenDescriptors`): modules are explicit (`WithModules`). A VSA adapter can scan.
+- `Kernel`, `App<TKernel>`, modules and the module scan (`AppTypes`, `[AutoRegister]`, `OpenDescriptors`): they are architecture concerns. An architecture package (for example VSA) adds them in `App.Compose` or with a builder step.
 - Settings from `.umpireconfig`: the app registers its own settings.
 - Razor views in `WebHost`: UI is out of scope.
 - The scope router and the hub steps of the bus: no test needed them. Events across scopes (VSA presenters) need a decision.
@@ -40,8 +42,13 @@ The core is about 1,400 lines. All source with the four host projects is about 1
 
 ## Open questions for the domain model
 
+- `AppStop` is not a good form for the stop path of app code. It stays as it is until the domain model.
 - Do events and presenters need the scope router (one message to many scopes)?
 - `Operation.Values` keeps text. MCP and HTTP give JSON, so the binder parses JSON text again. Is a JSON value type worth the change?
 - The web host uses `UseServiceProviderFactory` for another container. Is one container hook for all hosts enough?
 - Several hosts in one process (HTTP and MCP) is not in the spike.
 - The name "AppHost" is the same as .NET Aspire `AppHost` projects. The spike uses the namespace `AppHosting`.
+
+## Host integration
+
+An entry selects the host in one of three ways: a fixed host in code, `HostSelector` at run time (`--host <name>` or `APPHOST_HOST`), or a holder of the app on `LocalHost`. The app class does not change in each case. Open: does a project want one entry project for each host, or one entry with `HostSelector`?

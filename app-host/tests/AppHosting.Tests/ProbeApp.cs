@@ -2,9 +2,9 @@ namespace AppHosting.Tests;
 
 using Calculator.App;
 
-// The calculator composition on an app that shows its services to the test.
-public sealed class ProbeApp : App {
+// The calculator app, with its services visible to the test.
+public sealed class ProbeApp : CalculatorApp {
     public IServiceProvider Provider => Services ?? throw new InvalidOperationException("The app does not run.");
 
-    public static AppBuilder<ProbeApp> On(AppHost host) => CalculatorApp.Compose(AppBuilder<ProbeApp>.WithHost(host));
+    public static AppBuilder<ProbeApp> On(AppHost host) => AppBuilder<ProbeApp>.WithHost(host);
 }

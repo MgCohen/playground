@@ -73,7 +73,7 @@ public class SwapTests {
     }
 
     sealed class ScopeHost() : AppHost([]) {
-        public Task<IMessageResult> SendIn(IServiceProvider scope, Operation operation) => SendAsync(operation, default, scope);
+        public Task<IMessageResult> SendIn(IServiceProvider scope, Operation operation) => Channel.SendAsync(operation, default, scope);
     }
 
     sealed class PingConverter : IOperationConverter {

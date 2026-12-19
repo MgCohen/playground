@@ -37,8 +37,6 @@ public abstract class App : IApp, IAsyncDisposable {
     int exitCode;
     Exception? stopError;
 
-    public virtual Kernel Kernel { get; } = new();
-
     public AppState State {
         get {
             lock (gate) {
@@ -93,12 +91,12 @@ public abstract class App : IApp, IAsyncDisposable {
                 this.exitCode = exitCode;
             }
         }
-        if (OnAppThread() && !InStart() && !HostWork.IsCurrent) {
+        if (OnAppThread() && !InStart() && !SendFlow.IsInside) {
             StopNow(rethrow: true);
             return;
         }
         Request(this.exitCode);
-        if (HostWork.IsCurrent || InStart()) {
+        if (SendFlow.IsInside || InStart()) {
             return;
         }
         stopped.Wait();
@@ -124,6 +122,11 @@ public abstract class App : IApp, IAsyncDisposable {
             // Completion keeps the error for its readers.
         }
         GC.SuppressFinalize(this);
+    }
+
+    // The one composition hook of the app: its services and its operations. The builder calls it after the
+    // services of the host and before the steps of the builder.
+    protected internal virtual void Compose(AppComposition app) {
     }
 
     protected virtual void OnStart() {
@@ -260,9 +263,4 @@ public abstract class App : IApp, IAsyncDisposable {
             return startThread == Environment.CurrentManagedThreadId;
         }
     }
-}
-
-// An app with one kernel of its architecture.
-public abstract class App<TKernel> : App where TKernel : Kernel, new() {
-    public sealed override Kernel Kernel { get; } = new TKernel();
 }

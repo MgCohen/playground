@@ -7,7 +7,7 @@ public class LocalTests {
     CalculatorApp app = null!;
 
     [SetUp]
-    public void Start() => app = CalculatorApp.Builder(new LocalHost()).Run();
+    public void Start() => app = AppBuilder<CalculatorApp>.WithHost(new LocalHost()).Run();
 
     [TearDown]
     public async Task Stop() => await app.DisposeAsync();

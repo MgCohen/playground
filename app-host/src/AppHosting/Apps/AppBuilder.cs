@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging;
 // The execution root: it makes one app, composes its services and runs it on one host.
 public sealed class AppBuilder<TApp> where TApp : App {
     readonly AppHost host;
-    readonly List<Module> modules = [];
     readonly List<ICompositionStep> steps = [];
     Func<IServiceCollection, IServiceProvider>? container;
     Func<TApp> create = Create;
@@ -25,15 +24,9 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return new AppBuilder<TApp>(host);
     }
 
-    public AppBuilder<TApp> WithModules(params Module[] add) {
-        ArgumentNullException.ThrowIfNull(add);
-        modules.AddRange(add);
-        return this;
-    }
-
     public AppBuilder<TApp> WithServices(Action<IServiceCollection> configure) {
         ArgumentNullException.ThrowIfNull(configure);
-        return WithStep(new ServicesStep(configure));
+        return WithStep(new Step(app => configure(app.Services)));
     }
 
     public AppBuilder<TApp> WithStep(ICompositionStep step) {
@@ -47,20 +40,11 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return this;
     }
 
-    // Adds a descriptor: an IOperationSource with a constructor with no parameters, or a class with [Operation] methods.
-    public AppBuilder<TApp> WithOperations<TSource>() where TSource : class =>
-        WithServices(services => {
-            if (typeof(IOperationSource).IsAssignableFrom(typeof(TSource))) {
-                services.AddSingleton(typeof(IOperationSource), typeof(TSource));
-                return;
-            }
-            services.TryAddScoped<TSource>();
-            services.AddSingleton<IOperationSource>(new InlineSource(set => set.AddMethods(typeof(TSource))));
-        });
+    public AppBuilder<TApp> WithOperations<TSource>() where TSource : class => WithStep(new Step(app => app.AddOperations<TSource>()));
 
     public AppBuilder<TApp> WithOperations(Action<OperationSet> describe) {
         ArgumentNullException.ThrowIfNull(describe);
-        return WithServices(services => services.AddSingleton<IOperationSource>(new InlineSource(describe)));
+        return WithStep(new Step(app => app.AddOperations(describe)));
     }
 
     public AppBuilder<TApp> WithApp(Func<TApp> factory) {
@@ -87,16 +71,14 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return app;
     }
 
-    // The fixed order: host, kernel, modules, steps, then the defaults. Each default uses TryAdd,
+    // The fixed order: host, app, steps, then the defaults. Each default uses TryAdd,
     // so a registration of the app replaces it.
     void Compose(TApp app, IServiceCollection services) {
         host.ConfigureServices(services);
-        app.Kernel.Configure(services);
-        foreach (var module in modules) {
-            module.Configure(services);
-        }
+        var composition = new AppComposition(services);
+        app.Compose(composition);
         foreach (var step in steps) {
-            step.Apply(services);
+            step.Apply(composition);
         }
         services.TryAddSingleton(host.ReadArguments());
         services.TryAddSingleton<AppStop>();
@@ -124,11 +106,7 @@ public sealed class AppBuilder<TApp> where TApp : App {
         }
     }
 
-    sealed class ServicesStep(Action<IServiceCollection> configure) : ICompositionStep {
-        public void Apply(IServiceCollection services) => configure(services);
-    }
-
-    sealed class InlineSource(Action<OperationSet> describe) : IOperationSource {
-        public void Describe(OperationSet set) => describe(set);
+    sealed class Step(Action<AppComposition> apply) : ICompositionStep {
+        public void Apply(AppComposition composition) => apply(composition);
     }
 }

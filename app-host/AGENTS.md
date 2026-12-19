@@ -8,8 +8,11 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 
 ## Rules
 
+- AppHost is a generic entry point. It knows no architecture: no kernel, no modules, nothing of Umpire or VSA.
+- `AppBuilder<TApp>` is the one builder. An app does not write builder code: it composes in its one hook, `App.Compose`.
 - `App` has the lifecycle and one `SendAsync` that forwards to the host. It has no routing.
-- The base `AppHost` holds all routing. A host subclass adds only its transport: it never calls the converter or the bus.
+- The base `AppHost` holds all routing. A host subclass adds only its transport, through `Channel`: it never calls the converter or the bus.
+- Each host has its own folder and project. Its parts are internal services of that project, so the host class stays small.
 - A library needs no reference to AppHost. A descriptor binds it.
 - Each default is a choice: register it with `TryAdd` after the app steps. The container (`WithContainer`) and the scope (`SendAsync(..., scope)`) are choices too.
 - One copy of each shared piece in `src/AppHosting/`: the command line parser, the name rule, the binder, the JSON forms, the error map, the stop signals. A host does not repeat them.
