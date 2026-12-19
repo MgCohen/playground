@@ -1,0 +1,64 @@
+{
+  "id": "R4",
+  "model": "opus",
+  "cost_usd": 0.066388,
+  "spec": {
+    "summary": "Mark more tests/Engine.Tests classes to run in parallel, where docs/testing.md allows it, starting fresh from trunk, and report the CI time gain.",
+    "change_type": "refactor",
+    "target": "engine-tests",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI"
+    ],
+    "entities": [
+      "Engine.Tests test classes",
+      "Parallelizable(ParallelScope.Self) attribute",
+      "docs/testing.md",
+      "candidate file list from PR 731",
+      "CI run time on 4 cores"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests suite",
+        "text": "The Engine.Tests suite shall pass in full in a local run after the change.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "PR description",
+        "text": "The PR description shall give the Engine.Tests CI time on 4 cores from one run before the change and one run after the change.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "optional",
+        "subject": "Engine.Tests class",
+        "text": "Where docs/testing.md permits parallel run for a candidate class, the Engine.Tests class shall carry [Parallelizable(ParallelScope.Self)].",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "Engine.Tests class",
+        "text": "If a candidate class uses shared state that docs/testing.md does not permit in parallel, then the Engine.Tests class shall stay without the Parallelizable attribute.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests suite",
+        "text": "The Engine.Tests suite shall keep the same set of tests and the same results as on trunk, apart from run order.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the path fault of issue 732 fixed on trunk, so the 'before' CI run is a clean baseline?"
+    ]
+  },
+  "error": null
+}

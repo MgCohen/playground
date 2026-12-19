@@ -1,0 +1,65 @@
+{
+  "id": "N5",
+  "model": "opus",
+  "cost_usd": 0.0309988,
+  "spec": {
+    "summary": "Send an email to the author when a note is created.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-note-created (automation slice)",
+    "confidence": 0.8,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "Author",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "EmailNoteCreated automation",
+        "text": "When a NoteCreated event is published, the EmailNoteCreated automation shall send one email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "EmailNoteCreated automation",
+        "text": "The EmailNoteCreated automation shall include the note title in the email.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "EmailNoteCreated automation",
+        "text": "If the author has no email address, then the EmailNoteCreated automation shall skip the email and write a log line.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "EmailNoteCreated automation",
+        "text": "If sending the email fails, then the EmailNoteCreated automation shall log the error and shall not undo the note creation.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "EmailNoteCreated automation",
+        "text": "The EmailNoteCreated automation shall send email through an email sender abstraction that tests can replace.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where does the author's email address come from? Note only has an Author id, and the catalog has no author email.",
+      "Which email provider or sender should be used?",
+      "Should a failed email be retried, or only logged?"
+    ]
+  },
+  "error": null
+}

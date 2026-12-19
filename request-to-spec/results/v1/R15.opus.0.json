@@ -1,0 +1,81 @@
+{
+  "id": "R15",
+  "model": "opus",
+  "cost_usd": 0.0427988,
+  "spec": {
+    "summary": "Write one Sessions row in Notion for each Claude Code session that works on a Workflow item, without relying on the agent to follow the Workflow guide.",
+    "change_type": "extend",
+    "target": "core-hooks",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "Claude Code session",
+      "agent",
+      "Stop hook",
+      "status automation (MgCohen/runner)"
+    ],
+    "entities": [
+      "Sessions database",
+      "Sessions row",
+      "Workflow item",
+      "Name",
+      "Agent",
+      "Date",
+      "Link",
+      "Outcome",
+      "Learnings",
+      "relations",
+      "pointer sessions"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "Stop hook",
+        "text": "When a Claude Code session that works on a Workflow item ends, the Stop hook shall write one row to the Sessions database.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Stop hook",
+        "text": "The Stop hook shall fill Name, Agent, Date, Link and Outcome in the Sessions row.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "Stop hook",
+        "text": "The Stop hook shall write the Sessions row also when Learnings and relations are empty.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "Stop hook",
+        "text": "The Stop hook shall find the Sessions database through the pointer `sessions`.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "Stop hook",
+        "text": "If the session does not work on a Workflow item, then the Stop hook shall not write a Sessions row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "Stop hook",
+        "text": "If a Sessions row for the session already exists, then the Stop hook shall not create a second row.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Which option do we build: a Stop hook in the core plugin (target core-hooks) or a step in the status automation in MgCohen/runner (outside this catalog)?",
+      "How does the hook know that a session works on a Workflow item, and which item it is?",
+      "Where does the Outcome value come from, and what values can it have?"
+    ]
+  },
+  "error": null
+}

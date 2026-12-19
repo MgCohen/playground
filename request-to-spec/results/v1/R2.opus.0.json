@@ -1,0 +1,68 @@
+{
+  "id": "R2",
+  "model": "opus",
+  "cost_usd": 0.0458172,
+  "spec": {
+    "summary": "Make one incremental engine build write the final State/Definitions files after a public type moves between framework assemblies, and add a test for it.",
+    "change_type": "bug_fix",
+    "target": "engine-build",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI",
+      "engine build (MSBuild hook)"
+    ],
+    "entities": [
+      "State/Definitions",
+      "DefinitionFile.Of",
+      "Umpire.Vsa.Definition.dll",
+      "Umpire.Vsa.dll",
+      "--definitions folder",
+      "Umpire.slnx",
+      "UmpireRunEngine"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine build",
+        "text": "When an incremental build with UmpireRunEngine=true runs after a public type moves between framework assemblies, the engine build shall write the final State/Definitions files of every block in that one build.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "engine-tests",
+        "text": "The engine-tests shall include a test that moves a type between assemblies, runs one incremental build, and checks that the State files equal the State files of a second build with no change.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "DefinitionFile.Of",
+        "text": "If an older copy of a definition DLL or framework DLL exists in a --definitions folder or in the engine output, then DefinitionFile.Of shall read the copy that the current build produced.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "engine build",
+        "text": "When a second engine build runs with no code change, the engine build shall not change any State/Definitions file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "engine build",
+        "text": "When a fresh checkout builds one time with UmpireRunEngine=true, the engine build shall write the same State/Definitions files as an incremental build of the same code.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "The cause is not verified: is the stale DLL from the --definitions folder, or from engine output that the build has not written again yet? The fix point depends on it.",
+      "Must the test run a real dotnet build of a fixture solution, or is a unit test of DLL selection and loading enough?"
+    ]
+  },
+  "error": null
+}

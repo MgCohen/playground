@@ -1,0 +1,91 @@
+{
+  "id": "R12",
+  "model": "opus",
+  "cost_usd": 0.046096,
+  "spec": {
+    "summary": "Let agent tools ask the user questions through MCP elicitation, both from the tool.toml manifest (confirm, ask) and while the tool runs (a JSON line protocol on a private stdin pipe).",
+    "change_type": "extend",
+    "target": "agent-tools-server",
+    "confidence": 0.9,
+    "status": "ready",
+    "actors": [
+      "user",
+      "agent",
+      "agent tool script",
+      "MCP client (Claude Code)"
+    ],
+    "entities": [
+      "tool.toml manifest",
+      "confirm field",
+      "ask input flag",
+      "elicitation/create request",
+      "client elicitation capability",
+      "ask JSON line",
+      "elicitation answer (accept/decline/cancel)",
+      "private stdin pipe"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "unwanted",
+        "subject": "agent-tools server",
+        "text": "If a tool needs elicitation and the client did not declare the elicitation capability in initialize, then the agent-tools server shall return a result with isError and a clear message.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "agent-tools server",
+        "text": "When a tool with a confirm message is called, the agent-tools server shall send an elicitation/create yes/no request with the message filled from the inputs, and shall run the tool only if the user accepts.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "agent-tools server",
+        "text": "When the agent gives no value for an input with ask = true, the agent-tools server shall ask the user for the value through elicitation/create before it runs the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "check command",
+        "text": "If a manifest uses confirm or ask in an invalid way, then the check command shall report a validation error.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "agent-tools server",
+        "text": "When a running tool writes an ask JSON line on stdout, the agent-tools server shall send elicitation/create to the client and write the answer as one JSON line on the tool's private stdin pipe.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "state",
+        "subject": "agent-tools server",
+        "text": "While it waits for an elicitation answer, the agent-tools server shall keep answering other requests, such as ping.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "agent-tools server",
+        "text": "If the user declines or cancels, or the answer timeout ends, then the agent-tools server shall not run the tool (Level 1) or shall send the documented decline, cancel or timeout answer to the tool (Level 2).",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "ubiquitous",
+        "subject": "agent-tools README",
+        "text": "The agent-tools README and the agent-tools skill shall document confirm, ask, the line protocol, and what the tool receives on decline and cancel.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "What is the default timeout for an elicitation answer, and can a manifest change it?",
+      "On decline or cancel of a Level 1 question, should the tool result be isError or a normal text result for the agent?"
+    ]
+  },
+  "error": null
+}

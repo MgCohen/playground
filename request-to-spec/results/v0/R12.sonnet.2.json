@@ -1,0 +1,90 @@
+{
+  "id": "R12",
+  "model": "sonnet",
+  "cost_usd": 0.011241000000000001,
+  "spec": {
+    "summary": "Let agent tools ask the user questions during a call, using MCP elicitation, with manifest-level confirm/ask and a line protocol for running tools.",
+    "change_type": "extend",
+    "target": "agent-tools-server",
+    "confidence": 0.9,
+    "status": "ready",
+    "actors": [
+      "agent tool",
+      "user",
+      "agent-tools-server",
+      "MCP client (Claude Code)"
+    ],
+    "entities": [
+      "tool.toml manifest",
+      "confirm",
+      "ask input",
+      "elicitation/create",
+      "initialize capabilities",
+      "tool stdin pipe",
+      "check command"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the client did not declare the elicitation capability in initialize, then the agent-tools-server shall return an isError result when a tool needs to ask the user.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When a tool has a confirm message, the agent-tools-server shall send an elicitation request with that message before it runs the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the user does not accept a confirm dialog, then the agent-tools-server shall not run the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When an input has ask = true and the agent gives no value, the agent-tools-server shall ask the user for the value through elicitation.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When a running tool writes an ask JSON line on stdout, the agent-tools-server shall send elicitation/create to the client and write the answer as a JSON line to the private stdin pipe of the tool.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "state",
+        "subject": "agent-tools-server",
+        "text": "While it waits for an answer from the user, the agent-tools-server shall continue to answer other requests such as ping.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "agent-tools-server",
+        "text": "If the user does not answer within the timeout, then the agent-tools-server shall stop the wait and tell the tool and the agent about it.",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "event",
+        "subject": "agent-tools-server",
+        "text": "When the user declines or cancels a question, the agent-tools-server shall send the matching action to the tool, and the behaviour shall be documented.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "What shall the tool receive and the agent see on timeout: an action value, or a closed stdin?",
+      "Shall a tool without the elicitation capability fail at check time or only at call time?"
+    ]
+  },
+  "error": null
+}

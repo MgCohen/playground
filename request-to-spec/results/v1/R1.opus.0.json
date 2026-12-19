@@ -1,0 +1,67 @@
+{
+  "id": "R1",
+  "model": "opus",
+  "cost_usd": 0.0462252,
+  "spec": {
+    "summary": "Fix the flaky Lamp unit test where the Lit presenter sometimes runs two times, likely because the message bus finds or registers a presenter or handler two times.",
+    "change_type": "bug_fix",
+    "target": "kernel-messages",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "CI workflow",
+      "developer"
+    ],
+    "entities": [
+      "LampUnitTests",
+      "Lit presenter",
+      "RecordEvents",
+      "each-handler hook",
+      "message bus registration",
+      "AddTypesOf",
+      "open behaviour descriptors",
+      "Umpire.Messages"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "message bus",
+        "text": "When a message is sent, the message bus shall run each registered presenter of that message exactly one time.",
+        "source": "inferred"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "message bus registration",
+        "text": "If a handler, presenter or behaviour type is found by the scan more than one time, then the message bus registration shall register it only one time.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "message bus registration",
+        "text": "The message bus registration shall give the same set and order of handlers, presenters and behaviours on every run and on every OS.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "LampUnitTests",
+        "text": "When the test In_a_unit_test_an_each_handler_hook_runs_around_RecordEvents_and_the_record_holds_the_changed_message runs, the LampUnitTests shall log presenter:RED exactly one time and 3 lines in total.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "LampUnitTests",
+        "text": "The LampUnitTests shall pass on Linux and Windows on every attempt of the same commit.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the cause in the bus registration (merges 804 or 805), or in shared state between tests in Rules.Tests, such as a static log or a parallel run?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,62 @@
+{
+  "id": "R4",
+  "model": "opus",
+  "cost_usd": 0.0519492,
+  "spec": {
+    "summary": "Mark more tests/Engine.Tests classes as parallel, where docs/testing.md permits it, starting again from the trunk, and measure the time gain on 4 cores.",
+    "change_type": "refactor",
+    "target": "engine-tests",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI"
+    ],
+    "entities": [
+      "Engine.Tests test classes",
+      "Parallelizable(ParallelScope.Self) attribute",
+      "docs/testing.md",
+      "candidate list from PR 731",
+      "CI run times"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Engine.Tests suite",
+        "text": "The Engine.Tests suite shall pass in full on a local run after the change.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "PR text",
+        "text": "The PR text shall give the test time on 4 cores of one CI run before the change and one CI run after the change.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "complex",
+        "subject": "Engine.Tests class",
+        "text": "Where docs/testing.md permits parallel runs for a candidate class, the Engine.Tests class shall carry [Parallelizable(ParallelScope.Self)].",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "Engine.Tests class",
+        "text": "If a candidate class uses shared state that docs/testing.md forbids in parallel runs, then the Engine.Tests class shall stay without the Parallelizable attribute.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "change branch",
+        "text": "The change branch shall start from the current trunk and not from the branch of PR 731.",
+        "source": "request"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

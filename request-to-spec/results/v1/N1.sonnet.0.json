@@ -1,0 +1,65 @@
+{
+  "id": "N1",
+  "model": "sonnet",
+  "cost_usd": 0.014071400000000001,
+  "spec": {
+    "summary": "Let users archive a note and undo the archive (unarchive).",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "user"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ArchiveNoteRequest",
+      "UnarchiveNoteRequest",
+      "NoteArchived",
+      "NoteUnarchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "When a user sends ArchiveNoteRequest for an existing note, the ArchiveNoteRequest handler shall mark the note as archived and emit NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "UnarchiveNoteRequest handler",
+        "text": "When a user sends UnarchiveNoteRequest for an archived note, the UnarchiveNoteRequest handler shall mark the note as not archived and emit NoteUnarchived.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "If the note does not exist, then the ArchiveNoteRequest handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "UnarchiveNoteRequest handler",
+        "text": "If the note does not exist, then the UnarchiveNoteRequest handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall not list archived notes by default.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should archived notes be hidden from list-notes by default, and how do users see them?",
+      "Is 'undo' a general undo of the last action, or an explicit unarchive of a chosen note?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,58 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0123674,
+  "spec": {
+    "summary": "Add a way to import notes from Markdown files into the Notebook.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Markdown file",
+      "Author",
+      "Title",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "notebook",
+        "text": "When an author imports a Markdown file, the notebook shall create a Note for that author from the file.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "notebook",
+        "text": "The notebook shall take the Note title from the Markdown file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "notebook",
+        "text": "If a Markdown file has no usable title, then the notebook shall reject the file with an error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "notebook",
+        "text": "If a file cannot be read or is not Markdown, then the notebook shall reject the file and create no Note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the title found: first heading, file name, or front matter?",
+      "Is the input one file, many files, or a folder? Who calls it (CLI, API)?",
+      "Should the import reuse the create-note rules (title required, max length) and raise NoteCreated?"
+    ]
+  },
+  "error": null
+}

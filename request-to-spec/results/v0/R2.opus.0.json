@@ -1,0 +1,67 @@
+{
+  "id": "R2",
+  "model": "opus",
+  "cost_usd": 0.051356,
+  "spec": {
+    "summary": "Make one incremental engine build write the final State/Definitions files after a public type moves between framework assemblies, and add a test for it.",
+    "change_type": "bug_fix",
+    "target": "engine-build",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI",
+      "engine (MSBuild hook)"
+    ],
+    "entities": [
+      "State/Definitions",
+      "DefinitionFile.Of",
+      "Umpire.Vsa.Definition.dll",
+      "Umpire.Vsa.dll",
+      "--definitions folder",
+      "Umpire.slnx",
+      "UmpireRunEngine"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine build",
+        "text": "When a public type moves between two framework assemblies and an incremental build runs with UmpireRunEngine=true, the engine build shall write the final State/Definitions files of src/engine and src/tooling in that one build.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "engine-tests",
+        "text": "The engine-tests shall include a test that checks one incremental build writes the final State/Definitions files after a type moves between assemblies.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "engine build",
+        "text": "If the definition DLL or framework DLL found by the engine is older than the current build output, then the engine build shall load the current build output and not the old copy.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "engine build",
+        "text": "When a second engine build runs with no code change, the engine build shall leave the State/Definitions files unchanged.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "DefinitionFile.Of",
+        "text": "When DefinitionFile.Of builds the text of a definition file, the DefinitionFile.Of shall reflect on the definition DLL that the current build wrote.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the stale DLL from the --definitions folder, or from engine output that is not written again yet? The cause is not verified."
+    ]
+  },
+  "error": null
+}

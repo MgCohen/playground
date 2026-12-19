@@ -1,0 +1,55 @@
+{
+  "id": "R6",
+  "model": "opus",
+  "cost_usd": 0.0386852,
+  "spec": {
+    "summary": "Fix the llms.txt build step on Windows by giving import() a file:// URL from pathToFileURL() instead of a raw Windows path.",
+    "change_type": "bug_fix",
+    "target": "build-scripts",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "developer on Windows"
+    ],
+    "entities": [
+      "llms.txt",
+      "vendor-webawesome.mjs",
+      "import()",
+      "pathToFileURL"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "vendor-webawesome.mjs script",
+        "text": "The vendor-webawesome.mjs script shall convert an absolute file path with pathToFileURL() before it passes the path to import().",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "vendor-webawesome.mjs script",
+        "text": "When the build runs on Windows, the vendor-webawesome.mjs script shall complete the llms.txt step without the ESM loader protocol error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "vendor-webawesome.mjs script",
+        "text": "When the build runs on Linux or macOS, the vendor-webawesome.mjs script shall still complete the llms.txt step.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "vendor-webawesome.mjs script",
+        "text": "If the llms.txt step fails, then the vendor-webawesome.mjs script shall report the error.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should the llms.txt step fail the build when it errors, instead of being ignored as it is now?"
+    ]
+  },
+  "error": null
+}

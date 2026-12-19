@@ -1,0 +1,83 @@
+{
+  "id": "R11",
+  "model": "opus",
+  "cost_usd": 0.0375108,
+  "spec": {
+    "summary": "Add named channels that let two unrelated sessions or session groups, bound once by the user, send messages to each other, ask each other questions and read a shared log.",
+    "change_type": "extend",
+    "target": "orch-core",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "user",
+      "session",
+      "root session"
+    ],
+    "entities": [
+      "channel",
+      "channel name",
+      "channel log",
+      "message",
+      "session",
+      "session group",
+      "notice"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When the user binds a named channel between two sessions, the orch-core shall store the binding so that both sides know the other side exists.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "orch-core",
+        "text": "While a channel is bound, the orch-core shall keep the binding until it is unbound.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When a session tells or asks a bound channel, the orch-core shall append the message to the channel log.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When a session sends a direct message on a channel, the orch-core shall send a notice to the other side only.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "orch-core",
+        "text": "If one side does work that is not a direct channel message, then the orch-core shall not send a notice to the other side.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When a session asks for the latest message of a channel, the orch-core shall return the newest entry of the channel log.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When a session asks for the full log of a channel, the orch-core shall return all entries of the channel log in order.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Does a channel connect two sessions, two groups, or more than two, and is it a stream with its own log in the event store?",
+      "Who can bind or unbind a channel: only the user, or a root session too?",
+      "How does a channel continue when a session is archived and a new session takes its place?"
+    ]
+  },
+  "error": null
+}

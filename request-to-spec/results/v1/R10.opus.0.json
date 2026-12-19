@@ -1,0 +1,83 @@
+{
+  "id": "R10",
+  "model": "opus",
+  "cost_usd": 0.0530588,
+  "spec": {
+    "summary": "Add a revive step to the orch CLI so that the next orch command starts a dead supervisor again, detached and only once, and bundle the supervisor in the tool package (P1-F16).",
+    "change_type": "extend",
+    "target": "orch-cli",
+    "confidence": 0.75,
+    "status": "ready",
+    "actors": [
+      "user",
+      "Claude session",
+      "orch CLI",
+      "supervisor",
+      "tray app"
+    ],
+    "entities": [
+      "supervisor-<port>.json record",
+      "supervisor-<port>.lock",
+      "SupervisorHost",
+      "ReviveSupervisor step",
+      "command pipeline (K1)",
+      "tool package",
+      "DataRoot"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "complex",
+        "subject": "ReviveSupervisor step",
+        "text": "While a supervisor-<port>.json record exists, when an orch command runs and the record pid is dead and the port does not answer, the ReviveSupervisor step shall start the supervisor again, detached, with the store and port of the record, without waiting.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ReviveSupervisor step",
+        "text": "When two orch commands run the revive step at the same time, the ReviveSupervisor step shall start only one supervisor, using the supervisor-<port>.lock file that goes stale after 120 s.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "orch supervisor start command",
+        "text": "When orch supervisor start runs from the installed tool package, the orch supervisor start command shall find the supervisor bundled in tools/net10.0/any/supervisor/.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "state",
+        "subject": "ReviveSupervisor step",
+        "text": "While no supervisor-<port>.json record exists or the record pid is alive, the ReviveSupervisor step shall not start a supervisor.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "SupervisorHost",
+        "text": "When SupervisorHost starts the supervisor, the SupervisorHost shall start it outside the Claude job object, so it still answers after the starting session closes.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "state",
+        "subject": "ReviveSupervisor step",
+        "text": "While the command is supervisor, doctor, template, process or join, or ORCH_URL is set, the ReviveSupervisor step shall do nothing.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "ReviveSupervisor step",
+        "text": "If the revive step fails, then the ReviveSupervisor step shall write one line on stderr and let the command continue.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "K1 (VSA command pipeline) is a prerequisite. If K1 is not done, should the revive step wait, or go into the current switch in Program.cs for now?"
+    ]
+  },
+  "error": null
+}

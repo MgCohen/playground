@@ -1,0 +1,57 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.028312,
+  "spec": {
+    "summary": "Fix the notes list so that a deleted note goes away right after the delete, without a manual refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.65,
+    "status": "ready",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "DeleteNoteRequest",
+      "NoteRepository",
+      "NoteStore",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a NoteDeleted event occurs, the list-notes slice shall remove the deleted note from the author's list without a manual refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the author requests the list after a note is deleted, the list-notes slice shall not return the deleted note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a NoteDeleted event occurs, the list-notes slice shall keep all other notes of the author in the list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "list-notes slice",
+        "text": "If the delete fails with a not found error, then the list-notes slice shall leave the list unchanged.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Is the stale list caused by a cache in NotebookPresenter or NoteStore, or by delete-note not publishing NoteDeleted? If it is delete-note, the target changes to delete-note."
+    ]
+  },
+  "error": null
+}

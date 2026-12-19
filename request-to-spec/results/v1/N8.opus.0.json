@@ -1,0 +1,65 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.0332068,
+  "spec": {
+    "summary": "Add a way to import notes into the Notebook from Markdown files.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "import-notes",
+    "confidence": 0.7,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Markdown file",
+      "NoteRepository",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an author imports a Markdown file, the ImportNotes handler shall create one Note for that author from the file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When the ImportNotes handler reads a Markdown file, the ImportNotes handler shall take the note title from the first heading of the file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If an imported file has no title or the title is longer than the max length, then the ImportNotes handler shall reject that file with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When the ImportNotes handler creates a Note, the ImportNotes handler shall publish a NoteCreated event.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a file is not valid Markdown or cannot be read, then the ImportNotes handler shall skip that file and report it in the import result.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Note has only Id, Author and Title. Should the Markdown body be stored too? That would mean adding a body field to Note.",
+      "Where do the files come from (upload, a folder path, a CLI command), and can one import have many files?",
+      "How is the title chosen: the first heading, front matter, or the file name?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,61 @@
+{
+  "id": "R1",
+  "model": "sonnet",
+  "cost_usd": 0.0207166,
+  "spec": {
+    "summary": "Find and fix why the Lit presenter runs two times in the flaky LampUnitTests test, so the test passes every time.",
+    "change_type": "bug_fix",
+    "target": "kernel-messages",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "developer",
+      "CI"
+    ],
+    "entities": [
+      "LampUnitTests",
+      "Lit",
+      "presenter",
+      "handler",
+      "behaviour",
+      "AddTypesOf",
+      "Umpire.Messages",
+      "open descriptor"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "message bus",
+        "text": "When a Lit message is sent in a unit test, the message bus shall run the presenter of Lit exactly one time.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "message bus",
+        "text": "The message bus shall register each handler, presenter and behaviour one time, also when it is found by AddTypesOf and by open descriptors.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "message bus",
+        "text": "The message bus shall run handlers, presenters and behaviours in a fixed order.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "LampUnitTests",
+        "text": "When the test In_a_unit_test_an_each_handler_hook_runs_around_RecordEvents_and_the_record_holds_the_changed_message runs, the LampUnitTests shall log presenter:RED one time (3 lines).",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Is the double run caused by double registration, or by a race in the test or the bus? The cause is not yet confirmed.",
+      "Can the failure be repeated locally on Linux, for example by running the test many times?"
+    ]
+  },
+  "error": null
+}

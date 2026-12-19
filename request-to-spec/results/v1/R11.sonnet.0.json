@@ -1,0 +1,75 @@
+{
+  "id": "R11",
+  "model": "sonnet",
+  "cost_usd": 0.016449400000000003,
+  "spec": {
+    "summary": "Add named channels that bind two unrelated sessions or groups, so they can send, ask and read messages and a log on demand.",
+    "change_type": "extend",
+    "target": "orch-core",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "user",
+      "session",
+      "root session"
+    ],
+    "entities": [
+      "channel",
+      "session",
+      "session group",
+      "message",
+      "channel log",
+      "event stream"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "orch-cli",
+        "text": "When the user binds a named channel between two sessions or groups, the orch-cli shall create the channel and record both sides.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "orch-store",
+        "text": "The orch-store shall keep a bound channel and its sides until the channel is unbound.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "orch-core",
+        "text": "When a session tells a channel, the orch-core shall add the message to the channel log and deliver a notice to the other side.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "orch-cli",
+        "text": "When a session asks a channel, reads the latest message or reads the full log, the orch-cli shall return the matching data from the channel log.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "orch-core",
+        "text": "If a side does other work that is not a direct message to the other side, then the orch-core shall not send a notice to the other side.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "orch-store",
+        "text": "The orch-store shall keep a log for each channel that a side can read on demand.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Is a channel its own stream with its own log in the event store?",
+      "Who can bind or unbind a channel: the user only, or a root session too?",
+      "Does a channel link two sessions, two groups, or more, and how does it continue when a session is archived and replaced?"
+    ]
+  },
+  "error": null
+}

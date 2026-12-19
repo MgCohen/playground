@@ -1,0 +1,70 @@
+{
+  "id": "R13",
+  "model": "opus",
+  "cost_usd": 0.0327068,
+  "spec": {
+    "summary": "Fix notion-context so synced block references render the content of their original block, and code block captions are kept in the Markdown output.",
+    "change_type": "bug_fix",
+    "target": "notion-context",
+    "confidence": 0.93,
+    "status": "ready",
+    "actors": [
+      "Agent reading Notion pages",
+      "Snippet sync"
+    ],
+    "entities": [
+      "BodyReader",
+      "synced_block",
+      "synced_from.block_id",
+      "code block",
+      "code caption",
+      "fake client"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When a synced_block has synced_from, the BodyReader shall render the children of the block at synced_from.block_id.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "BodyReader",
+        "text": "If the original block of a synced reference is not shared with the integration, then the BodyReader shall write one line that says the original is not accessible.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When a code block has a caption, the BodyReader shall write the caption on the line under the closing fence.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "notion-context test suite",
+        "text": "The notion-context test suite shall cover a synced reference, a synced original, and a code block with a caption, using the fake client.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When a synced_block has no synced_from, the BodyReader shall render its own children.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When a code block has no caption, the BodyReader shall write no caption line.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

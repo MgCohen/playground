@@ -1,0 +1,90 @@
+{
+  "id": "R10",
+  "model": "opus",
+  "cost_usd": 0.052356,
+  "spec": {
+    "summary": "Make the orch CLI start the supervisor again, detached, after it dies, with a start lock so only one starts, and put the supervisor in the tool package (P1-F16).",
+    "change_type": "extend",
+    "target": "orch-cli",
+    "confidence": 0.75,
+    "status": "ready",
+    "actors": [
+      "user",
+      "Claude session",
+      "orch CLI",
+      "supervisor",
+      "tray app"
+    ],
+    "entities": [
+      "supervisor-<port>.json record",
+      "supervisor-<port>.lock",
+      "SupervisorHost",
+      "ReviveSupervisor step",
+      "command pipeline",
+      "tool package",
+      "DataRoot"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "complex",
+        "subject": "ReviveSupervisor step",
+        "text": "While a supervisor-<port>.json record exists and its pid is dead, when an orch command runs and the port does not answer, the ReviveSupervisor step shall start the supervisor detached with the store and port of the record, without waiting, and write one log line.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ReviveSupervisor step",
+        "text": "When an orch command runs and there is no supervisor record or the record pid is alive, the ReviveSupervisor step shall not start a supervisor.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "start lock",
+        "text": "When two orch commands try to revive the supervisor at the same time, the start lock shall let only one of them start a supervisor, and shall treat a lock file older than 120 s as stale.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "SupervisorHost",
+        "text": "The SupervisorHost shall start the supervisor outside the Claude job object (WMI Win32_Process.Create on Windows, setsid nohup elsewhere), so the supervisor keeps answering after the session that started it closes.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ReviveSupervisor step",
+        "text": "When the command is supervisor, doctor, template, process or join, or ORCH_URL is set, the ReviveSupervisor step shall skip the revive.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "ReviveSupervisor step",
+        "text": "If the revive fails, then the ReviveSupervisor step shall write one line to stderr and let the command continue.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "event",
+        "subject": "orch supervisor stop",
+        "text": "When the user runs orch supervisor stop, the orch supervisor stop command shall delete the supervisor record so that no later command revives it.",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "ubiquitous",
+        "subject": "tool package",
+        "text": "The tool package shall contain the published supervisor in tools/net10.0/any/supervisor/, and Command() shall find it under AppContext.BaseDirectory/supervisor.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Is K1 (VSA command pipeline) done, or must this work wait for it?"
+    ]
+  },
+  "error": null
+}

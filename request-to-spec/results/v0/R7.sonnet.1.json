@@ -1,0 +1,79 @@
+{
+  "id": "R7",
+  "model": "sonnet",
+  "cost_usd": 0.016042,
+  "spec": {
+    "summary": "Add a GitHub workflow that runs the vsa/ check, build and screenshot scripts on each PR to main and keeps the screenshots as an artifact.",
+    "change_type": "extend",
+    "target": "ci",
+    "confidence": 0.9,
+    "status": "ready",
+    "actors": [
+      "PR author",
+      "reviewer",
+      "GitHub Actions"
+    ],
+    "entities": [
+      "vsa.yml",
+      "hydration_tests.yml",
+      "check.mjs",
+      "build-artifact.mjs",
+      "screenshots.mjs",
+      "screenshots artifact",
+      "pull request"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "vsa.yml workflow",
+        "text": "When a pull request targets main, the vsa.yml workflow shall run on ubuntu-24.04, using the frame of hydration_tests.yml.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "vsa.yml workflow",
+        "text": "When the vsa.yml workflow runs, it shall run node vsa/scripts/check.mjs.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "vsa.yml workflow",
+        "text": "When the vsa.yml workflow runs, it shall run node vsa/scripts/build-artifact.mjs.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "vsa.yml workflow",
+        "text": "When the vsa.yml workflow runs, it shall run node vsa/scripts/screenshots.mjs.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "vsa.yml workflow",
+        "text": "When the screenshots script ends, the vsa.yml workflow shall upload the screenshots as a workflow artifact.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "vsa.yml workflow",
+        "text": "If a pull request breaks a vsa/ rule, the build or the page, then the vsa.yml workflow shall fail the check.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "vsa.yml workflow",
+        "text": "If the screenshots script fails, then the vsa.yml workflow shall still upload the screenshots that exist.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

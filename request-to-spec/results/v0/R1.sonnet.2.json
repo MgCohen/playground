@@ -1,0 +1,60 @@
+{
+  "id": "R1",
+  "model": "sonnet",
+  "cost_usd": 0.015453999999999999,
+  "spec": {
+    "summary": "Find and fix why the Lit presenter runs two times in the flaky LampUnitTests test on trunk CI.",
+    "change_type": "bug_fix",
+    "target": "kernel-messages",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "developer",
+      "CI"
+    ],
+    "entities": [
+      "LampUnitTests",
+      "Lit",
+      "presenter",
+      "handler",
+      "behaviour",
+      "AddTypesOf",
+      "Umpire.Messages",
+      "RecordEvents"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "message bus",
+        "text": "When a message of type Lit is sent, the message bus shall run the presenter of Lit one time.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "message bus",
+        "text": "The message bus shall register each handler, presenter and behaviour one time, even when it is found by more than one path.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "LampUnitTests",
+        "text": "The LampUnitTests test In_a_unit_test_an_each_handler_hook_runs_around_RecordEvents_and_the_record_holds_the_changed_message shall pass on each run with the log holding presenter:RED one time.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "message bus",
+        "text": "If a handler or presenter is found two times by AddTypesOf and by open descriptors of open behaviours, then the message bus shall keep only one registration in a fixed order.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Can the failure be reproduced on Linux, or is the cause only a guess from merges 804 and 805?"
+    ]
+  },
+  "error": null
+}

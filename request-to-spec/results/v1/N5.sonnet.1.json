@@ -1,0 +1,51 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.011633399999999999,
+  "spec": {
+    "summary": "Send an email to the author when a note is created.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-note-created",
+    "confidence": 0.7,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "Author",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "email-note-created slice",
+        "text": "When NoteCreated is raised, the email-note-created slice shall send an email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "email-note-created slice",
+        "text": "When it sends the email, the email-note-created slice shall include the note title in the message.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "email-note-created slice",
+        "text": "If the email cannot be sent, then the email-note-created slice shall log the error and not undo the created note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where does the author's email address come from? The Note has only AuthorId.",
+      "Which email sender or service should be used?",
+      "Should a failed email be retried?"
+    ]
+  },
+  "error": null
+}

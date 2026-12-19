@@ -1,0 +1,70 @@
+{
+  "id": "R13",
+  "model": "opus",
+  "cost_usd": 0.033264,
+  "spec": {
+    "summary": "Make notion-context render synced block references from their original block, say so when the original is not shared, and keep code block captions.",
+    "change_type": "bug_fix",
+    "target": "notion-context",
+    "confidence": 0.92,
+    "status": "ready",
+    "actors": [
+      "Agent reading Notion pages",
+      "Snippet sync"
+    ],
+    "entities": [
+      "BodyReader",
+      "synced_block",
+      "synced_from.block_id",
+      "code block",
+      "code caption",
+      "fake client"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader renders a synced_block that has synced_from, the BodyReader shall render the children of the block with id synced_from.block_id.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "BodyReader",
+        "text": "If the original block of a synced reference is not shared with the integration, then the BodyReader shall write one line that says the original is not shared.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader renders a code block that has a caption, the BodyReader shall write the caption on the line under the closing fence.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader renders an original synced_block without synced_from, the BodyReader shall render its own children.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "BodyReader",
+        "text": "When BodyReader renders a code block without a caption, the BodyReader shall write no caption line.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "notion-context test suite",
+        "text": "The notion-context test suite shall cover, with the fake client, a synced reference, a synced original, and a code block with a caption.",
+        "source": "request"
+      }
+    ],
+    "open_questions": []
+  },
+  "error": null
+}

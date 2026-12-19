@@ -1,0 +1,65 @@
+{
+  "id": "N6",
+  "model": "sonnet",
+  "cost_usd": 0.0130074,
+  "spec": {
+    "summary": "Let a note have a due date and send the user a reminder on that date.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "needs_answers",
+    "actors": [
+      "user"
+    ],
+    "entities": [
+      "Note",
+      "DueDate",
+      "Reminder",
+      "CreateNoteRequest",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold an optional due date.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CreateNoteRequest",
+        "text": "When a user creates a note with a due date, the CreateNoteRequest shall store the due date on the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "Reminder automation",
+        "text": "When the due date of a note is reached, the Reminder automation shall send a reminder to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "CreateNoteRequest",
+        "text": "If the due date is in the past, then the CreateNoteRequest shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "list-notes",
+        "text": "When a user lists notes, the list-notes slice shall show the due date of each note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the reminder delivered (email, push, in-app, log line)?",
+      "Can the due date be set or changed after the note is created?",
+      "At what time of day, and in which time zone, is the reminder sent?"
+    ]
+  },
+  "error": null
+}

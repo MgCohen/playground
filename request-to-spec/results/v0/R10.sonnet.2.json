@@ -1,0 +1,90 @@
+{
+  "id": "R10",
+  "model": "sonnet",
+  "cost_usd": 0.012402,
+  "spec": {
+    "summary": "Make the supervisor restart itself on the next orch command after it dies, start detached, use a start lock, and bundle the supervisor in the tool package.",
+    "change_type": "extend",
+    "target": "orch-supervisor",
+    "confidence": 0.6,
+    "status": "ready",
+    "actors": [
+      "root session",
+      "user",
+      "orch CLI",
+      "child sessions"
+    ],
+    "entities": [
+      "supervisor-<port>.json record",
+      "supervisor-<port>.lock",
+      "SupervisorHost",
+      "ReviveSupervisor",
+      "StartLock",
+      "Orchestrator.Web",
+      "tool package",
+      "DataRoot"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "complex",
+        "subject": "ReviveSupervisor",
+        "text": "While a supervisor record exists, its pid is dead and the port does not answer, when an orch command runs, the ReviveSupervisor shall start the supervisor again with the store and port of the record, without waiting, and write one log line.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ReviveSupervisor",
+        "text": "When there is no record, or the record pid is alive, the ReviveSupervisor shall do nothing and shall not make an HTTP call.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "orch supervisor stop",
+        "text": "When the user runs orch supervisor stop, the orch supervisor stop command shall delete the record so that the revive step does not restart the supervisor.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "StartLock",
+        "text": "When two commands try to revive at the same time, the StartLock shall let only one start a supervisor, using supervisor-<port>.lock created with FileMode.CreateNew and stale after 120 seconds.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "ReviveSupervisor",
+        "text": "If the revive step fails, then the ReviveSupervisor shall write one line on stderr and let the command run.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "SupervisorHost.Start",
+        "text": "The SupervisorHost.Start shall start the supervisor outside the Claude job object, using WMI Win32_Process.Create on Windows and setsid nohup elsewhere, so that it survives when the starting session closes.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "ReviveSupervisor",
+        "text": "The ReviveSupervisor shall skip the commands supervisor, doctor, template, process and join, and HTTP mode (ORCH_URL).",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "event",
+        "subject": "orch supervisor start",
+        "text": "When the user runs orch supervisor start from the tool package, the orch supervisor start command shall find the supervisor bundled in AppContext.BaseDirectory/supervisor.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "The plan needs K1 (VSA move of the CLI) first. Should work wait for K1, or add the revive step to the current switch in Program.cs?"
+    ]
+  },
+  "error": null
+}

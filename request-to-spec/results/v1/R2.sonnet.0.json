@@ -1,0 +1,65 @@
+{
+  "id": "R2",
+  "model": "sonnet",
+  "cost_usd": 0.0213426,
+  "spec": {
+    "summary": "Fix the engine so one incremental build writes the final State/Definitions files after a type moves between assemblies, and add a test.",
+    "change_type": "bug_fix",
+    "target": "engine-build",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI"
+    ],
+    "entities": [
+      "State/Definitions",
+      "DefinitionFile.Of",
+      "Umpire.Vsa.Definition.dll",
+      "Umpire.Vsa.dll",
+      "ICommand",
+      "definitions folder"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine",
+        "text": "When the engine runs in an incremental build after a public type moved between framework assemblies, the engine shall write the final State/Definitions files in that one run.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "DefinitionFile.Of",
+        "text": "The DefinitionFile.Of method shall read the definition text from the current build output of the definition assemblies.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "engine",
+        "text": "If a definition DLL in the definitions folder or the output folder is older than the current build, then the engine shall not use it to write State/Definitions.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "engine",
+        "text": "When the engine runs a second time with no code change, the engine shall write State/Definitions files that are the same as the first run.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "engine-tests",
+        "text": "The engine tests shall include a test that moves a public type between two assemblies, runs one incremental build, and checks the State/Definitions files.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Is the cause (old DLL copy loaded) confirmed? The request says it is from a code read only."
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,81 @@
+{
+  "id": "N1",
+  "model": "opus",
+  "cost_usd": 0.034872,
+  "spec": {
+    "summary": "Let users archive a note and unarchive it again.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "User (note author)"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "NoteStore",
+      "ArchiveNoteRequest",
+      "NoteArchived",
+      "UnarchiveNoteRequest",
+      "NoteUnarchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNote handler",
+        "text": "When an ArchiveNoteRequest with the Id of an active note is handled, the ArchiveNote handler shall mark the note as archived and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "UnarchiveNote handler",
+        "text": "When an UnarchiveNoteRequest with the Id of an archived note is handled, the UnarchiveNote handler shall mark the note as active and publish NoteUnarchived.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ArchiveNote handler",
+        "text": "If the note Id in an ArchiveNoteRequest does not exist, then the ArchiveNote handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "UnarchiveNote handler",
+        "text": "If the note Id in an UnarchiveNoteRequest does not exist, then the UnarchiveNote handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "ArchiveNote handler",
+        "text": "If the note is already archived, then the ArchiveNote handler shall leave it unchanged and return an error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "UnarchiveNote handler",
+        "text": "If the note is not archived, then the UnarchiveNote handler shall leave it unchanged and return an error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall keep an archived flag that is false when the note is created.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should list-notes hide archived notes, or show them with a mark?",
+      "Can only the note's author archive or unarchive it?",
+      "Is an archived note read-only, or can it still be changed or deleted?"
+    ]
+  },
+  "error": null
+}

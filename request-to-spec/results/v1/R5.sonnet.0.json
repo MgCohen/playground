@@ -1,0 +1,66 @@
+{
+  "id": "R5",
+  "model": "sonnet",
+  "cost_usd": 0.0167674,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files by making their build write them again, or delete them if no check reads them, and state which in the pull request with evidence.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "maintainer",
+      "engine build",
+      "pull request reviewer"
+    ],
+    "entities": [
+      "Umpire.Kernels.PackDefinition.definition.json",
+      "Composition concept",
+      "Kernel:Composition part",
+      "State files",
+      "pull request 735"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json file shall be either rewritten by its build or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json file shall be either rewritten by its build or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "pull request",
+        "text": "The pull request shall say, with evidence, whether each file was rewritten or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "state",
+        "subject": "PackDefinition state file",
+        "text": "While a PackDefinition state file is kept, the PackDefinition state file shall not contain the concept Composition, the part Kernel:Composition or the old assembly name.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "engine build",
+        "text": "When the build runs again for a kept file, the engine build shall write the file with the same content as the current files in src/packs/Vsa/State and src/tooling/State.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Does any test or check read these two files? This decides between rewrite and delete.",
+      "Why did the builds not rewrite these files before (for example, the build is not run for the fixture)?"
+    ]
+  },
+  "error": null
+}

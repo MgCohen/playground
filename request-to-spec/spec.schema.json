@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Spec v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "change_type", "target", "confidence", "status", "actors", "entities", "requirements", "open_questions"],
+  "properties": {
+    "summary": {"type": "string", "description": "One sentence: what the request wants."},
+    "change_type": {"enum": ["new_feature", "extend", "change_behaviour", "bug_fix", "refactor", "chore", "decision"]},
+    "target": {"type": "string", "description": "One ID from the catalog, or \"new\"."},
+    "new_name": {"type": "string", "description": "Only when target is \"new\": a short name of the new capability."},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "status": {"enum": ["ready", "needs_answers"]},
+    "actors": {"type": "array", "items": {"type": "string"}},
+    "entities": {"type": "array", "items": {"type": "string"}},
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "pattern", "subject", "text", "source"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^R[0-9]+$"},
+          "pattern": {"enum": ["event", "state", "unwanted", "optional", "ubiquitous", "complex"]},
+          "subject": {"type": "string"},
+          "text": {"type": "string"},
+          "source": {"enum": ["request", "inferred"]}
+        }
+      }
+    },
+    "open_questions": {"type": "array", "maxItems": 3, "items": {"type": "string"}}
+  }
+}

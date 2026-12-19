@@ -1,0 +1,70 @@
+{
+  "id": "R3",
+  "model": "sonnet",
+  "cost_usd": 0.016484,
+  "spec": {
+    "summary": "Make the engine get the NuGet package folder and fallback folders from the build, so BinReader finds package sources in all layouts.",
+    "change_type": "bug_fix",
+    "target": "engine-facts",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "engine",
+      "MSBuild hook",
+      "BinReader"
+    ],
+    "entities": [
+      "BinReader",
+      "PackageFolder",
+      "SourceFolder",
+      "NuGetPackageRoot",
+      "NUGET_PACKAGES",
+      "nuget.config",
+      "globalPackagesFolder",
+      "RestorePackagesPath",
+      "NuGet fallback folder",
+      "engine hook"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine hook",
+        "text": "When the build runs the engine, the engine hook shall accept the value of $(NuGetPackageRoot) and the NuGet fallback folders as a new argument.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives a package folder, BinReader shall use the folder from the build and the fallback folders to find package sources.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives no package folder, BinReader shall use NUGET_PACKAGES, then ~/.nuget/packages.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When a package folder is neither NUGET_PACKAGES nor the default and the build gives it, BinReader shall remove the package source from the source list of a DLL, so that SourceFolder gives the project folder.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "engine-tests",
+        "text": "When the tests run with a package folder that is neither NUGET_PACKAGES nor the default, engine-tests shall check that SourceFolder gives the project folder.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Should the fallback folders be passed as one argument with the package root, or as a separate argument?"
+    ]
+  },
+  "error": null
+}

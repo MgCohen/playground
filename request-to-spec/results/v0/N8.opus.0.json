@@ -1,0 +1,66 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.032244,
+  "spec": {
+    "summary": "Add a way to import notes from Markdown files into an author's notebook.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "import-notes",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Markdown file",
+      "NoteRepository",
+      "NoteCreated",
+      "ImportNotesRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an author submits an ImportNotesRequest with Markdown files, the ImportNotes handler shall create one Note per file for that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When a Markdown file has a first-level heading, the ImportNotes handler shall use that heading as the Note title.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a Markdown file gives an empty title or a title over the max length, then the ImportNotes handler shall skip that file and report an error for it.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When the ImportNotes handler creates a Note, the ImportNotes handler shall publish a NoteCreated event for it.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an import ends, the ImportNotes handler shall return the count of imported notes and the list of failed files.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Note has only Id, Author and Title. Must the Markdown body be stored, which needs a new Content field on Note?",
+      "How is the title found: first heading, file name, or front matter?",
+      "Does one Markdown file hold one note, or can one file hold many notes?"
+    ]
+  },
+  "error": null
+}

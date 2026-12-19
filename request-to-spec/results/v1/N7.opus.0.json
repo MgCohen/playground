@@ -1,0 +1,64 @@
+{
+  "id": "N7",
+  "model": "opus",
+  "cost_usd": 0.0279388,
+  "spec": {
+    "summary": "Make the ListNotes view slice read from its own read model instead of the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "NoteCreated",
+      "NoteDeleted",
+      "ListNotes read model"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read from its own read model.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall not read from the NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When a NoteCreated event occurs, the ListNotes read model shall add the note for its author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When a NoteDeleted event occurs, the ListNotes read model shall remove the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall return the same notes for an author as it did before the change.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Must the read model update in the same step as the write, or can it be eventually consistent?",
+      "Must the read model be filled with the notes that already exist?"
+    ]
+  },
+  "error": null
+}

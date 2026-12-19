@@ -1,0 +1,65 @@
+{
+  "id": "R5",
+  "model": "sonnet",
+  "cost_usd": 0.0169174,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files by making their build write them again, or by deleting them if no check reads them.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "engine build",
+      "pull request reviewer"
+    ],
+    "entities": [
+      "Umpire.Kernels.PackDefinition.definition.json",
+      "Composition concept",
+      "Kernel:Composition part",
+      "src/engine/State/Definitions",
+      "tests/Fixtures/Notes/State/Definitions"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json file shall be current after its build, or shall not exist.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json",
+        "text": "The tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json file shall be current after its build, or shall not exist.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "pull request",
+        "text": "The pull request shall say, with evidence, whether each file is rewritten by its build or deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "engine-state",
+        "text": "If a check reads one of the two files, then the engine-state shall keep the file and the build shall write it again without the concept Composition, the part Kernel:Composition and the old assembly name.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "engine-state",
+        "text": "The engine-state shall keep no file that names the old assembly, the concept Composition or the part Kernel:Composition.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Does any test or check read these two files? The answer decides between rewrite and delete.",
+      "Why does the build not write these two files today, when the same file in src/packs/Vsa/State and src/tooling/State is current?"
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,66 @@
+{
+  "id": "N1",
+  "model": "sonnet",
+  "cost_usd": 0.007988199999999999,
+  "spec": {
+    "summary": "Let users archive a note and undo the archive (restore it).",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "user",
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ArchiveNoteRequest",
+      "UnarchiveNoteRequest",
+      "NoteArchived",
+      "NoteUnarchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNote slice",
+        "text": "When an ArchiveNoteRequest with an existing note Id is received, the ArchiveNote slice shall mark the note as archived and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "UnarchiveNote slice",
+        "text": "When an UnarchiveNoteRequest with an archived note Id is received, the UnarchiveNote slice shall mark the note as active and publish NoteUnarchived.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ArchiveNote slice",
+        "text": "If the note Id is not found, then the ArchiveNote slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "UnarchiveNote slice",
+        "text": "If the note Id is not found, then the UnarchiveNote slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall not return archived notes by default.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should archived notes be hidden from list-notes by default, or shown with a flag?",
+      "Should only the note's author be allowed to archive and unarchive it?"
+    ]
+  },
+  "error": null
+}

@@ -8,3 +8,4 @@ A place for small tools, spikes and experiments, most of them made with AI agent
 | [doc-kit/](doc-kit/) | One simple look for document blocks (tree, columns, graph, stack, folds). Notion export and artifact render. Spike done |
 | [session-orchestrator/](session-orchestrator/) | A local supervisor for many Claude Code sessions: one writer for each session, free-text decisions, stacked default PRs |
 | [block-store/](block-store/) | A spike of a Notion-like store with no editor: block documents, collections, templates, HTTP API. C# and Blazor |
+| [request-to-spec/](request-to-spec/) | A spike of the playbook front end: change request to a structured spec (change type, target, EARS lines), with evals |

@@ -1,0 +1,67 @@
+{
+  "id": "R3",
+  "model": "sonnet",
+  "cost_usd": 0.0084397,
+  "spec": {
+    "summary": "Make the engine learn the NuGet package folder and fallback folders from the build, so package sources are found in custom layouts.",
+    "change_type": "bug_fix",
+    "target": "engine-facts",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "build (MSBuild hook)",
+      "engine"
+    ],
+    "entities": [
+      "BinReader",
+      "PackageFolder",
+      "SourceFolder",
+      "NuGetPackageRoot",
+      "NuGet fallback folders",
+      "NUGET_PACKAGES",
+      "nuget.config globalPackagesFolder",
+      "RestorePackagesPath"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine hook",
+        "text": "When the build runs the engine, the engine hook shall accept the value of $(NuGetPackageRoot) and the NuGet fallback folders as a new argument.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives a package folder value, the BinReader shall use that value and the fallback folders to find package sources.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "state",
+        "subject": "BinReader",
+        "text": "While the build gives no package folder value, the BinReader shall use NUGET_PACKAGES, then ~/.nuget/packages.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When the package folder of a DLL is neither NUGET_PACKAGES nor the default, the BinReader shall remove the package source from the source list so that SourceFolder gives the project folder.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "BinReader",
+        "text": "When a DLL is in a NuGet fallback folder, the BinReader shall treat it as a package source.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should the engine hook argument be one value or two (package root and fallback folders)?"
+    ]
+  },
+  "error": null
+}

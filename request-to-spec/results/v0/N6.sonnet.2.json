@@ -1,0 +1,66 @@
+{
+  "id": "N6",
+  "model": "sonnet",
+  "cost_usd": 0.0073791,
+  "spec": {
+    "summary": "Notes get an optional due date, and the author gets a reminder on that date.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "user",
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "DueDate",
+      "Reminder",
+      "CreateNoteRequest",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold an optional due date.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CreateNoteRequest",
+        "text": "When a CreateNoteRequest has a due date, the CreateNoteRequest shall store the due date on the new Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "Reminder",
+        "text": "When the due date of a Note is reached, the Reminder shall notify the author of the Note.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "CreateNoteRequest",
+        "text": "If the due date is in the past, then the CreateNoteRequest shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "delete-note",
+        "text": "When a Note is deleted, the delete-note slice shall cancel the reminder of that Note.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the reminder delivered (email, push, in-app, log line)?",
+      "Can the due date be set or changed after the note is created?",
+      "Is the reminder sent at a set time of day, and in which time zone?"
+    ]
+  },
+  "error": null
+}

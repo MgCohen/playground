@@ -1,0 +1,65 @@
+{
+  "id": "R2",
+  "model": "sonnet",
+  "cost_usd": 0.021482600000000004,
+  "spec": {
+    "summary": "Fix the engine so one incremental build writes the final State/Definitions files after a type moves between assemblies, and add a test.",
+    "change_type": "bug_fix",
+    "target": "engine-build",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "worker",
+      "CI"
+    ],
+    "entities": [
+      "State/Definitions",
+      "DefinitionFile.Of",
+      "Umpire.Vsa.Definition.dll",
+      "Umpire.Vsa.dll",
+      "ICommand",
+      "--definitions folder"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "engine",
+        "text": "When the engine runs in an incremental build after a public type moved between assemblies, the engine shall write the final State/Definitions files in that one run.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "DefinitionFile.Of",
+        "text": "The DefinitionFile.Of function shall read the definition text from the up-to-date definition and framework DLLs of the current build.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "engine",
+        "text": "When a second build runs with no code change, the engine shall write State/Definitions files that are the same as those of the first build.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "engine",
+        "text": "If the engine finds only an old copy of a definition DLL, then the engine shall not write State/Definitions from that old copy.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "engine-tests",
+        "text": "When the test moves a public type between two assemblies and builds one time, the engine-tests shall check that State/Definitions of the engine block and the tool block match the files of a second build.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Is the probable cause (old DLL copy loaded by DefinitionFile.Of) confirmed? It was not verified."
+    ]
+  },
+  "error": null
+}

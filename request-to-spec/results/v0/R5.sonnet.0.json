@@ -1,0 +1,56 @@
+{
+  "id": "R5",
+  "model": "sonnet",
+  "cost_usd": 0.014776000000000001,
+  "spec": {
+    "summary": "Fix two stale PackDefinition state files by making the build rewrite them, or by deleting them if no check reads them.",
+    "change_type": "chore",
+    "target": "engine-state",
+    "confidence": 0.8,
+    "status": "ready",
+    "actors": [
+      "engine build",
+      "reviewer"
+    ],
+    "entities": [
+      "Umpire.Kernels.PackDefinition.definition.json",
+      "Composition concept",
+      "Kernel:Composition part",
+      "State files"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "engine-state",
+        "text": "The engine-state files src/engine/State/Definitions/Umpire.Kernels.PackDefinition.definition.json and tests/Fixtures/Notes/State/Definitions/Umpire.Kernels.PackDefinition.definition.json shall not hold the concept Composition, the part Kernel:Composition or the old assembly name.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "engine-build",
+        "text": "When the build of a project runs, the engine-build shall write that project's PackDefinition state file again, if a check reads the file.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "engine-state",
+        "text": "If no check reads a stale PackDefinition state file, then the file shall be deleted.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "pull request",
+        "text": "The pull request shall state whether each file was rewritten by its build or deleted, with the evidence.",
+        "source": "request"
+      }
+    ],
+    "open_questions": [
+      "Why does the build not rewrite these two files today? The cause may be a bug in engine-build."
+    ]
+  },
+  "error": null
+}
