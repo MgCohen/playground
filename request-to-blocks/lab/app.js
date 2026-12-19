@@ -3,9 +3,9 @@
    Runs and edited config: db (configs/current, configs/<hash>, batches/<id>, runs/<id>). Model: sample. */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], sel: {sample: "P1", batch: "v1"}, busy: false, stop: false, openBatch: "v1"};
+const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], sel: {sample: "P1", batch: "v2"}, busy: false, stop: false, openBatch: "v2"};
 const KEYS = ["clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
-const BASE = [{id: "v1", name: "v1 · repository runs, with questions", tier: "claude -p: opus 1, sonnet 3", edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", edited: []}];
+const BASE = [{id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", edited: []}];
 
 /* ---------- code colors and fit (from the house style) ---------- */
 const color = text => text.split("\n").map(line => {
@@ -179,7 +179,7 @@ const sub = (sch, key) => key.split(".").reduce((s, k) => s.properties[k], sch);
 const SHAPES = [
   {id: "levels", name: "Levels"},
   {id: "request", name: "Request", note: "Free text: one change. The input of the flow.", tpl: () => ({key: "request", path: "$.request", type: "string", note: "Free text, or an issue with a title and a body"}), inst: r => valueNode(r.request || labelOf(r.sample)?.request, "request", "$.request")},
-  {id: "questions", name: "Questions", note: "The clarify step. The spec waits until each question has an answer: from you, or the default answer in a batch with no user.", tpl: () => { const n = schemaNode(S.data.schemas.clarify, "clarify", "$"); n.kids.push({key: "answers", path: "$.answers", type: "object", note: "Added by the flow: the answer of each question, and who gave it (you or default)", kids: [{key: "Q<n>", path: "$.answers.Q", type: "answer, by"}]}); return n; }, inst: r => r.clarify ? valueNode(r.clarify, "clarify", "$") : null},
+  {id: "questions", name: "Questions", note: "The clarify step reads the request and the facts, and asks only about the gaps that change the spec. Each question gets your answer, or stays open: then the spec and the blocks support each option.", tpl: () => { const n = schemaNode(S.data.schemas.clarify, "clarify", "$"); n.kids.unshift({key: "facts", path: "$.facts", type: "string", note: "Input: what the user already said. A sample fixture holds them for evals"}); n.kids.push({key: "answers", path: "$.answers", type: "object", note: "Added by the flow for each question: by you with an answer, or by open (no answer, support each option)", kids: [{key: "Q<n>", path: "$.answers.Q", type: "by: you | open, answer"}]}); return n; }, inst: r => r.clarify ? valueNode(r.clarify, "clarify", "$") : null},
   {id: "spec", name: "Spec", note: "Stage 1: change type, target and EARS lines. No open questions: the questions step closed them.", tpl: () => schemaNode(S.data.schemas.spec, "spec", "$"), inst: r => r.spec && valueNode(r.spec, "spec", "$")},
   {id: "scope", name: "Scope", level: 1, note: "Level 1: which systems the request touches, and the links between them.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "scope"), "scope", "$.scope"), inst: r => r.blocks && valueNode(r.blocks.scope, "scope", "$.scope")},
   {id: "provider", name: "Provider", level: 1, note: "Level 1: one provider for each needed feature that two or more systems give.", tpl: () => schemaNode(sub(S.data.schemas.blocks, "choose"), "choose", "$.choose"), inst: r => r.blocks && valueNode(r.blocks.choose, "choose", "$.choose")},
@@ -224,9 +224,9 @@ $("#subtabs").addEventListener("click", e => { const b = e.target.closest("butto
 
 /* ---------- Flow tab: graph, then steps with editable instructions ---------- */
 const FLOW = [
-  {id: "s1", name: "Clarify", by: "Model", in: "Request, context pack, system catalog", out: "Questions with default answers, assumptions", edit: [["clarify_prompt", "Instructions", "clarify/prompt.md"]]},
-  {id: "s2", name: "Answers", by: "You, or the default answers", in: "Questions", out: "An answer for each question", list: ["Batch option \"Stop and ask me\": the run waits on the Runs tab until you answer.", "Batch option \"Use default answers\": the run uses the default answer of each question. Evals use this option.", "The spec starts only when each question has an answer."]},
-  {id: "s3", name: "Spec", by: "Model", in: "Request, answers, context pack, system catalog", out: "Spec: change type, target, EARS lines", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
+  {id: "s1", name: "Clarify", by: "Model", in: "Request, facts, context pack, system catalog", out: "Questions with options, assumptions", edit: [["clarify_prompt", "Instructions", "clarify/prompt.md"]]},
+  {id: "s2", name: "Answers", by: "You", in: "Questions with options", out: "An answer, or open, for each question", list: ["The flow never answers a question itself.", "Batch option \"Stop and ask me\": the run waits on the Runs tab. For each question, select an option, write your own answer, or keep it open.", "Batch option \"Keep open\": each question stays open. Evals use this option, with the facts of each sample.", "An open question goes to the spec as one \"Where <option>\" line for each option. The blocks then support each option with a setting."]},
+  {id: "s3", name: "Spec", by: "Model", in: "Request, facts, answers, context pack, system catalog", out: "Spec: change type, target, EARS lines", edit: [["stage1_prompt", "Instructions", "stage1/prompt.md"], ["stage1_context", "Context pack", "stage1/notes-app.md"]]},
   {id: "s4", name: "Blocks", by: "Model", in: "Request, spec, both catalogs", out: "Scope, provider, features, steps, drafts", edit: [["stage2_prompt", "Instructions", "stage2/prompt.md"], ["systems", "System catalog", "catalog/systems.yaml"], ["primitives", "Primitive catalog", "catalog/primitives.yaml"]]},
   {id: "s5", name: "Code checks", by: "Code", in: "Spec, blocks, system catalog", out: "Failed checks", list: ["The output obeys the blocks schema.", "Each system, changed feature, reused feature and call is in the catalog.", "Each EARS line goes to a new or changed feature.", "Each new or changed feature has steps. A reused feature has none.", "Each call has a link, and each link has a call.", "Each on step has an event that a step or a catalog system publishes.", "Each provider choice obeys the rules. Code calculates in_use and preference again."]},
   {id: "s6", name: "Gold tests", by: "Code", in: "Blocks, hand labels", out: "Pass or fail for each test, step recall", list: ["Systems: the labelled systems, with an accepted change, and no other system.", "Links: the labelled links, plus only accepted links.", "Provider: the labelled pick for each choice.", "Changed: one of the expected changed features, and no other.", "Reused: the labelled reused features.", "New count: the number of new features is in the labelled range.", "Step recall: the labelled steps that the output has. A gold step can accept alternatives (move|transform)."]},
@@ -259,10 +259,11 @@ async function ask(system, schema, input, tier, signal) {
   throw {code: "schema", message: "no valid JSON after 2 tries", text: last};
 }
 const context = cfg => `${cfg.stage1_context}\n## System catalog\n\n${cfg.systems}`;
-const answersText = c => [...c.questions.map(q => `${q.id} ${q.question} -> ${c.answers[q.id]?.answer}`), ...c.assumptions.map(a => `Assumption: ${a}`)].join("\n") || "No questions.";
-async function clarify(r, cfg, tier, signal) { r.clarify = (await ask(cfg.clarify_prompt, S.data.schemas.clarify, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}`, tier, signal)).value; r.clarify.answers = {}; }
+const ansOf = (c, q) => { const a = c.answers?.[q.id]; return a?.by === "you" ? a.answer : a?.by === "open" ? "OPEN: support each option: " + (q.options || []).join(" | ") : (a?.answer ?? q.default_answer); };
+const answersText = c => [...c.questions.map(q => `${q.id} ${q.question} -> ${ansOf(c, q)}`), ...c.assumptions.map(a => `Assumption: ${a}`)].join("\n") || "No questions.";
+async function clarify(r, cfg, tier, signal) { r.clarify = (await ask(cfg.clarify_prompt, S.data.schemas.clarify, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}`, tier, signal)).value; r.clarify.facts = r.facts || ""; r.clarify.answers = {}; }
 async function finish(r, cfg, tier, signal) {
-  r.spec = (await ask(cfg.stage1_prompt, S.data.schemas.spec, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nANSWERS:\n${answersText(r.clarify)}`, tier, signal)).value;
+  r.spec = (await ask(cfg.stage1_prompt, S.data.schemas.spec, `CONTEXT:\n${context(cfg)}\nREQUEST:\n${r.request}\nFACTS:\n${r.facts || "None."}\nANSWERS:\n${answersText(r.clarify)}`, tier, signal)).value;
   const b = await ask(cfg.stage2_prompt, S.data.schemas.blocks, `REQUEST:\n${r.request}\nSPEC:\n${JSON.stringify(r.spec, null, 2)}\nSYSTEM CATALOG:\n${cfg.systems}\nPRIMITIVE CATALOG:\n${cfg.primitives}`, tier, signal);
   r.blocks = b.value; r.modelApplied = b.model;
 }
@@ -281,7 +282,7 @@ async function startBatch() {
   if (S.busy || !S.sample) return;
   const ids = [...document.querySelectorAll("#samplePick input:checked")].map(x => x.value);
   const own = $("#ownReq").value.trim();
-  const jobs0 = ids.map(i => ({sample: i, request: labelOf(i).request}));
+  const jobs0 = ids.map(i => ({sample: i, request: labelOf(i).request, facts: S.data.facts[i] || ""}));
   if (own) jobs0.push({sample: "X" + hash(own).slice(0, 4), request: own});
   if (!jobs0.length) { $("#runState").textContent = "Select a sample or write a request."; return; }
   const reps = +$("#reps").value, tier = $("#tier").value, mode = $("#qmode").value;
@@ -297,11 +298,11 @@ async function startBatch() {
   const worker = async () => {
     while (jobs.length && !S.stop) {
       const j = jobs.shift();
-      const r = {id: `${batch.id}.${j.sample}.${j.n}`, batch: batch.id, sample: j.sample, n: j.n, model: tier, request: j.request, config: cid, at: Date.now()};
+      const r = {id: `${batch.id}.${j.sample}.${j.n}`, batch: batch.id, sample: j.sample, n: j.n, model: tier, request: j.request, facts: j.facts, config: cid, at: Date.now()};
       try {
         await clarify(r, cfg, tier, S.ac.signal);
         if (r.clarify.questions.length && mode === "ask") r.waiting = true;
-        else { r.clarify.questions.forEach(q => r.clarify.answers[q.id] = {answer: q.default_answer, by: "default"}); await finish(r, cfg, tier, S.ac.signal); }
+        else { r.clarify.questions.forEach(q => r.clarify.answers[q.id] = {by: "open"}); await finish(r, cfg, tier, S.ac.signal); }
       } catch (e) { r.error = (e.code ? e.code + ": " : "") + (e.message || String(e)); if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; }
       S.runs.push(r); done++; prog(); renderRuns(); await saveRun(r);
     }
@@ -313,7 +314,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-answer]"); if (!b) return;
   const r = S.runs.find(x => x.id === b.dataset.answer); if (!r || !S.sample) return;
   const box = b.closest(".qform");
-  r.clarify.questions.forEach(q => { const v = box.querySelector(`[data-q="${q.id}"]`).value.trim(); r.clarify.answers[q.id] = v && v !== q.default_answer ? {answer: v, by: "you"} : {answer: q.default_answer, by: "default"}; });
+  r.clarify.questions.forEach(q => { const own = box.querySelector(`[data-q="${q.id}"]`).value.trim(); const pick = box.querySelector(`input[name="q_${r.id}_${q.id}"]:checked`)?.value; r.clarify.answers[q.id] = own ? {answer: own, by: "you"} : pick && pick !== "__open" ? {answer: pick, by: "you"} : {by: "open"}; });
   b.disabled = true; b.textContent = "Running...";
   const cfg = S.configs[r.config] || S.cfg;
   try { delete r.waiting; delete r._score; await finish(r, cfg, r.model, new AbortController().signal); } catch (er) { r.error = (er.code ? er.code + ": " : "") + (er.message || String(er)); }
@@ -337,9 +338,10 @@ document.addEventListener("click", e => { const o = e.target.closest("[data-open
 const stepsText = b => b.compose.map(c => `${c.feature}:\n` + c.steps.map(x => `  - ${x.op}: ${x.arg}${x.lines.length ? "   # " + x.lines.join(", ") : ""}`).join("\n")).join("\n");
 function questionsHTML(r) {
   const c = r.clarify; if (!c) return "";
-  if (r.waiting) return `<div class="qform"><div class="lbl">Questions · the spec waits for your answers</div>${c.questions.map(q => `<label class="qa"><span><b>${esc(q.id)}</b> ${esc(q.question)} ${chip("info", "changes " + q.changes)}</span><input type="text" data-q="${esc(q.id)}" value="${esc(q.default_answer)}"></label>`).join("")}<button class="btn" data-answer="${esc(r.id)}" ${S.sample ? "" : "disabled"}>Continue with these answers</button></div>`;
-  const rows = c.questions.map(q => [`<code>${esc(q.id)}</code>`, esc(q.question), esc(c.answers?.[q.id]?.answer ?? q.default_answer), chip(c.answers?.[q.id]?.by === "you" ? "ok" : "info", c.answers?.[q.id]?.by || "default")]);
-  return `<div><div class="lbl">Questions · ${c.questions.length}</div>${rows.length ? table(["ID", "Question", "Answer", "By"], rows) : "<p>No questions.</p>"}${c.assumptions.length ? `<ul class="src">${c.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</div>`;
+  const facts = c.facts ? `<p class="src">Facts: ${esc(c.facts)}</p>` : "";
+  if (r.waiting) return `<div class="qform"><div class="lbl">Questions · the spec waits for your answers</div>${facts}${c.questions.map(q => `<fieldset class="qa"><legend><b>${esc(q.id)}</b> ${esc(q.question)} ${chip("info", "changes " + q.changes)}</legend>${(q.options || []).map((o, i) => `<label class="opt"><input type="radio" name="q_${esc(r.id)}_${esc(q.id)}" value="${esc(o)}"> ${esc(o)}</label>`).join("")}<label class="opt"><input type="radio" name="q_${esc(r.id)}_${esc(q.id)}" value="__open" checked> Keep open: support each option</label><input type="text" data-q="${esc(q.id)}" placeholder="Or write your own answer"></fieldset>`).join("")}<button class="btn" data-answer="${esc(r.id)}" ${S.sample ? "" : "disabled"}>Continue with these answers</button></div>`;
+  const rows = c.questions.map(q => { const a = c.answers?.[q.id] || {}; const by = a.by || "default"; return [`<code>${esc(q.id)}</code>`, esc(q.question), by === "open" ? esc("Open: " + (q.options || []).join(" | ")) : esc(a.answer ?? q.default_answer), chip(by === "you" ? "ok" : by === "open" ? "warn" : "info", by)]; });
+  return `<div><div class="lbl">Questions · ${c.questions.length}</div>${facts}${rows.length ? table(["ID", "Question", "Answer", "By"], rows) : "<p>No questions.</p>"}${c.assumptions.length ? `<ul class="src">${c.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 function runItem(r) {
   const s = scoreRun(r); const req = r.request || labelOf(r.sample)?.request || "";

@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Clarify v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "questions",
+    "assumptions"
+  ],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "Missing facts that change the spec. The spec waits until each has an answer.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "question",
+          "changes",
+          "default_answer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^Q[0-9]+$",
+            "description": "Q1, Q2, Q3"
+          },
+          "question": {
+            "type": "string",
+            "description": "One question, answerable in a few words"
+          },
+          "changes": {
+            "enum": [
+              "target",
+              "change_type",
+              "requirement"
+            ],
+            "description": "What a different answer changes"
+          },
+          "default_answer": {
+            "type": "string",
+            "description": "The most probable answer. A run with no user uses it"
+          }
+        }
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string"
+      },
+      "description": "Small gaps that the flow fills with no question"
+    }
+  }
+}

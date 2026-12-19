@@ -177,23 +177,25 @@ def main(folder):
             sigs.add(signature(r["blocks"]))
             shapes.add(shape(r["blocks"]))
             miss = ", ".join(k for k, v in g.items() if not v) or "-"
-            rows.append(f"| {model} | {sid} | {r['spec']['change_type']} | {miss} | {hit}/{tot} ({n_ops}) | "
+            nq = len((r.get("clarify") or {}).get("questions", []))
+            t["questions"] += nq
+            rows.append(f"| {model} | {sid} | {r['spec']['change_type']} | {nq} | {miss} | {hit}/{tot} ({n_ops}) | "
                         f"{'; '.join(fails) or '-'} |")
         totals[model]["samples"] += 1
         totals[model]["stable"] += len(sigs) == 1 and len(rs) > 1
         totals[model]["shape_stable"] += len(shapes) == 1 and len(rs) > 1
         totals[model]["multi"] += len(rs) > 1
-    out += ["| Model | Runs | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per run | Same levels 1-2 | Same steps | Cost/run |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    out += ["| Model | Runs | Checks pass | All gold | Systems | Links | Provider | Changed | Reused | New count | Step recall | Steps per run | Same levels 1-2 | Same steps | Questions/run | Cost/run |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m, t in totals.items():
         n = t["runs"] - t["errors"]
         pct = lambda k: f"{100 * t[k] / n:.0f}%" if n else "-"
         stable = f"{int(t['shape_stable'])}/{int(t['multi'])} | {int(t['stable'])}/{int(t['multi'])}" if t["multi"] else "- | -"
         out.append(f"| {m} | {int(t['runs'])} | {pct('checks_ok')} | {pct('all_gold')} | {pct('systems')} | {pct('links')} | "
                    f"{pct('provider')} | {pct('changed')} | {pct('reused')} | {pct('new')} | "
-                   f"{100 * t['hit'] / max(t['tot'], 1):.0f}% | {t['ops'] / max(n, 1):.1f} | {stable} | {t['cost'] / max(t['runs'], 1):.3f} |")
-    out += ["", "## Runs", "", "| Model | Sample | Change type | Gold misses | Steps hit/gold (out) | Checks failed |",
-            "|---|---|---|---|---|---|"] + rows
+                   f"{100 * t['hit'] / max(t['tot'], 1):.0f}% | {t['ops'] / max(n, 1):.1f} | {stable} | {t['questions'] / max(n, 1):.1f} | {t['cost'] / max(t['runs'], 1):.3f} |")
+    out += ["", "## Runs", "", "| Model | Sample | Change type | Questions | Gold misses | Steps hit/gold (out) | Checks failed |",
+            "|---|---|---|---|---|---|---|"] + rows
     (folder / "score.md").write_text("\n".join(out) + "\n")
     print("\n".join(out))
 

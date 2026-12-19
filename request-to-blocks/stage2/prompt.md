@@ -47,7 +47,10 @@ A feature that only one system gives needs no choose entry.
 - If no primitive fits a step, use op "draft" and add a draft primitive in drafts.primitives.
 - If a needed feature has no system in the catalog, add it to drafts.systems and do not invent a system.
 
-## 5. No questions
+## 5. Open points
+An EARS line in the optional form ("Where ...") comes from an open question. Do not choose one option. Support each option: one setting, a `check` step on the setting before the steps of each option, and the systems and links that each option needs.
+
+## 6. No questions
 Do not ask questions. The spec has no open gaps. If a fact is still missing, use the catalog rules, and put a missing system or primitive in drafts.
 
 Write all text in short, simple English.

@@ -1,0 +1,242 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.13184099999999999,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Which lists must update after a delete: only the view where the user deleted the note, or other open views too?",
+        "changes": "requirement",
+        "options": [
+          "Only the view that did the delete",
+          "All open views of the same author"
+        ]
+      }
+    ],
+    "assumptions": [
+      "This is a bug fix in the list-notes view slice and NotebookPresenter, not a new feature.",
+      "The list updates after NoteDeleted succeeds, not before the repository confirms it.",
+      "If the delete fails (note not found), the list stays the same and shows the error.",
+      "No other system (notify-hub, search-index) is needed for this fix.",
+      "Create-note is not in scope, even if it has the same refresh problem."
+    ],
+    "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "After a note is deleted, the notes list must remove it right away, without a page refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteDeleted",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes view",
+        "text": "When NoteDeleted is published for a note, the list-notes view shall remove that note from the shown list without a page refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes view",
+        "text": "When the list-notes view updates after a delete, the list-notes view shall show the same notes that the repository returns for the author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "NotebookPresenter",
+        "text": "If the delete fails with a not found error, then the NotebookPresenter shall keep the list unchanged and show the error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "NotebookPresenter",
+        "text": "The NotebookPresenter shall remove a note from the list only after the repository confirms the delete with NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "list-notes view",
+        "text": "Where only the view that did the delete updates, the list-notes view shall update only in the view that sent the DeleteNoteRequest. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "list-notes view",
+        "text": "Where all open views of the same author update, the list-notes view shall remove the deleted note in each open view of that author. (Q1)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "refresh-list-on-note-deleted",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "refresh-list-on-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1",
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting list-update-scope is sender-view-only or all-author-views",
+            "lines": [
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "sender-view-only: view sent the DeleteNoteRequest",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "all-author-views: open views of the author of the note",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, shown list of each target view",
+            "lines": [
+              "R1",
+              "R4",
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, from note repository",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted, from note repository (no cached list)",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists; if not, keep list unchanged and return not found error to the view",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "show not found error in the view",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteDeleted, only after the repository confirms the delete",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "show-error",
+          "does": "Shows an error message to the user in the view",
+          "needed_by": "delete-note"
+        }
+      ],
+      "systems": [
+        {
+          "need": "Send live updates to all open views of one author",
+          "reason": "R6 option needs NoteDeleted to reach other open views of the same author; no catalog system pushes live updates to views."
+        }
+      ]
+    }
+  },
+  "error": null
+}

@@ -1,0 +1,333 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.158545,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How many tags can one note have?",
+        "changes": "requirement",
+        "options": [
+          "One tag only",
+          "Many tags"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "Can a user remove a tag from a note?",
+        "changes": "target",
+        "options": [
+          "Yes, add a remove-tag slice",
+          "No, not in this change"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "Does tag matching ignore upper and lower case?",
+        "changes": "requirement",
+        "options": [
+          "Yes, ignore case",
+          "No, exact match"
+        ]
+      }
+    ],
+    "assumptions": [
+      "A tag is a short text value stored on Note. It is not a new entity or system, and the search-index system is not used.",
+      "create-note gets an optional tag. A new command slice adds a tag to an existing note, raises a TagAdded event, and gives a not-found error when the note does not exist.",
+      "list-notes gets an optional tag filter. The filter works only inside the notes of one author. With no tag, the list stays the same as now.",
+      "A tag cannot be empty, has a max length like the title, and adding a tag the note already has does nothing.",
+      "log-note-created does not change."
+    ],
+    "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a tag to Note, set at create or added later, and let list-notes filter the notes of one author by one tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "CreateNoteRequest",
+      "AddTagRequest",
+      "TagAdded",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has a tag, the create-note slice shall store the tag on the new Note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "add-tag slice",
+        "text": "When an AddTagRequest names an existing note and a tag, the add-tag slice shall store the tag on the Note and raise TagAdded.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "add-tag slice",
+        "text": "If the note in an AddTagRequest does not exist, then the add-tag slice shall return a not-found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When the list-notes request has a tag, the list-notes slice shall return only the notes of that author that have the tag; with no tag it shall return all notes of the author as now.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "add-tag slice",
+        "text": "If a tag is empty or longer than the max length, then the add-tag slice shall reject the request with a validation error, and the create-note slice shall do the same.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "add-tag slice",
+        "text": "Where a note can have many tags, the add-tag slice shall keep the existing tags and do nothing when the tag is already on the note; where a note can have one tag only, it shall replace the existing tag. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "remove-tag slice",
+        "text": "Where tag removal is in this change, the remove-tag slice shall remove the tag from the Note and raise TagRemoved. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "list-notes slice",
+        "text": "Where tag matching ignores case, the list-notes slice shall match tags without regard to upper and lower case; otherwise it shall match tags exactly. (Q3)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "add-tag",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R3",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R4",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "remove-tag",
+        "status": "new",
+        "lines": [
+          "R7"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "tag, if given, not empty and not longer than max length",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "set tag on new note",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "add-tag",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "tag not empty and not longer than max length",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not-found error",
+            "lines": [
+              "R2",
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting: note can have many tags",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "many tags: tag not already on note, else do nothing",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "many tags: tag, note tags",
+            "lines": [
+              "R2",
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "one tag: replace tag of note",
+            "lines": [
+              "R2",
+              "R6"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "TagAdded",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "request has a tag; no tag keeps current behaviour",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting: tag match ignores case",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "ignore case: request tag to lower case",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author with the tag (case-blind or exact by setting)",
+            "lines": [
+              "R4",
+              "R8"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "remove-tag",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting: tag removal enabled",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not-found error",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "tag, note tags",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "TagRemoved",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

@@ -7,7 +7,7 @@ A spike of the full playbook flow: one change request in, three levels out. The 
 ```
 request text
   → clarify: claude -p, clarify/prompt.md, clarify/clarify.schema.json  → questions with default answers
-  → answers: the user, or the default answers (run.py uses the defaults)
+  → answers: the user answers each question, or keeps it open (run.py keeps all open, with the facts of each sample)
   → stage 1: claude -p, stage1/prompt.md, stage1/spec.schema.json      (from request-to-spec, prompt v1)
   → spec: change type, target, EARS lines R1..Rn
   → stage 2: claude -p, stage2/prompt.md, stage2/blocks.schema.json
@@ -77,7 +77,25 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
-## Results (v1: with the clarify step)
+## Results (v2: facts, and open points)
+
+The flow never answers a question itself. The clarify step gets the facts of the sample (`samples/facts.json`) and gives options for each question. A question with no answer stays open: the spec writes one "Where <option>" line for each option, and the blocks support each option with a setting.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| Code checks pass | 91% | 91% |
+| All gold tests pass | 64% | 61% |
+| Systems and links | 100% | 100% |
+| Step recall | 100% | 100% |
+| Steps for each run | 15.6 | 13.9 |
+| Questions for each run | 2.1 | 1.8 |
+| Cost for each run (USD) | 0.147 | 0.059 |
+
+- The facts fix the scope: systems and links are correct in all runs.
+- An open question makes the output wider: each option adds features and steps. Steps for each run go from about 7 to about 14. Most gold misses are extra changed features from an option, for example "a user must unarchive a note before a delete" changes `delete-note`.
+- The open questions are real gaps, for example "where does the email address of the author come from?".
+
+## Results (v1: with the clarify step and default answers)
 
 The spec has no questions: the clarify step asks them first, and the spec waits for the answers. `run.py` uses the default answers. The clarify step and stage 1 also read the system catalog.
 

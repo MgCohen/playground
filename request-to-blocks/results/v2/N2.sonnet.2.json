@@ -1,0 +1,313 @@
+{
+  "id": "N2",
+  "model": "sonnet",
+  "cost_usd": 0.0702688,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Can a note have one tag or many tags?",
+        "changes": "requirement",
+        "options": [
+          "One tag per note",
+          "Many tags per note"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What should happen when the same tag is added to a note twice, or tag text differs only by case?",
+        "changes": "requirement",
+        "options": [
+          "Ignore the duplicate; compare tags ignoring case",
+          "Return an error",
+          "Treat tags as case-sensitive; ignore exact duplicates"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "Should there be a way to remove a tag from a note?",
+        "changes": "change_type",
+        "options": [
+          "No, add only",
+          "Yes, add a remove-tag slice"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Adding a tag to an existing note is a new command slice (add-tag-to-note) with a NoteTagged event.",
+      "CreateNoteRequest gets an optional Tag field; the Note entity gets tags.",
+      "A tag is a non-empty text with a max length, like the title.",
+      "Adding a tag to a missing note returns a not found error, like delete-note.",
+      "list-notes gets an optional tag filter; with no tag it lists all notes of the author."
+    ],
+    "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add tags to notes (set on create, add to existing note) and filter the note list by one tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "Author",
+      "NoteTagged",
+      "CreateNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "CreateNoteRequest handler",
+        "text": "When a CreateNoteRequest has a Tag, the CreateNoteRequest handler shall store the tag on the new note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "add-tag-to-note slice",
+        "text": "When an author adds a tag to an existing note, the add-tag-to-note slice shall store the tag on the note and publish NoteTagged.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a tag filter is given, the list-notes slice shall return only the notes of the author that have this tag.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When no tag filter is given, the list-notes slice shall return all notes of the author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "add-tag-to-note slice",
+        "text": "If the note does not exist, then the add-tag-to-note slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "add-tag-to-note slice",
+        "text": "If the tag is empty or longer than the max length, then the add-tag-to-note slice shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "Note",
+        "text": "Where one tag per note is chosen, the Note shall hold at most one tag, and adding a tag shall set it (Q1).",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "Note",
+        "text": "Where many tags per note are chosen, the Note shall hold a set of tags, and adding a tag shall keep the existing tags (Q1).",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "add-tag-to-note",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "tag not empty and not longer than max length",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting tag mode is one tag",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "new note, set its tag",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting tag mode is many tags",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "tag, tags of new note",
+            "lines": [
+              "R1",
+              "R8"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "add-tag-to-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "tag not empty and not longer than max length",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting tag mode is one tag",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, set its single tag",
+            "lines": [
+              "R2",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting tag mode is many tags",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "tag, tags of note (keep existing tags)",
+            "lines": [
+              "R2",
+              "R8"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteTagged",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "tag filter is given",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, with tag",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "no tag filter is given",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

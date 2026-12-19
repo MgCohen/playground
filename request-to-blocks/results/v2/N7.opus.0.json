@@ -1,0 +1,310 @@
+{
+  "id": "N7",
+  "model": "opus",
+  "cost_usd": 0.13796499999999998,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "The read model is in memory, so it is empty after a restart. How should it get the notes that already exist?",
+        "changes": "requirement",
+        "options": [
+          "Load all notes from the note repository at startup",
+          "Start empty; only new events fill it",
+          "Replay past NoteCreated/NoteDeleted events at startup"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "Where should the code that updates the read model from events live?",
+        "changes": "target",
+        "options": [
+          "Inside the list-notes slice",
+          "In new automation slices (one per event)"
+        ]
+      }
+    ],
+    "assumptions": [
+      "The ListNotes output stays the same: the notes of one author, with Id, Author and Title.",
+      "The read model stores only the fields that ListNotes returns.",
+      "NoteCreated and NoteDeleted already carry enough data (Id, Author, Title) to update the read model.",
+      "A NoteDeleted event for a note that is not in the read model is ignored with no error.",
+      "No new system from the system catalog is needed; the change stays inside the notes app."
+    ],
+    "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make the ListNotes slice read from its own in-memory read model, fed by NoteCreated and NoteDeleted events, and not from the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "Author",
+      "NoteCreated event",
+      "NoteDeleted event"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "ListNotes read model",
+      "NoteRepository",
+      "NoteCreated",
+      "NoteDeleted"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read the notes of an author from its own in-memory read model and not from the NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall return the notes of one author with Id, Author and Title, as it does today.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When a NoteCreated event is published, the ListNotes read model shall add the note with its Id, Author and Title. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When a NoteDeleted event is published, the ListNotes read model shall remove the note with that Id. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "ListNotes read model",
+        "text": "If a NoteDeleted event names a note that is not in the read model, then the ListNotes read model shall ignore the event with no error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "ListNotes read model",
+        "text": "Where the read model loads existing notes at startup, the ListNotes read model shall load all notes from the NoteRepository when the app starts. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "ListNotes read model",
+        "text": "Where the read model starts empty, the ListNotes read model shall hold only notes from events published after the app starts. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "ListNotes read model",
+        "text": "Where past events are replayed, the ListNotes read model shall apply all past NoteCreated and NoteDeleted events in order when the app starts. (Q1)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-created",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-deleted",
+        "status": "new",
+        "lines": [
+          "R4",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "load-list-notes-model",
+        "status": "new",
+        "lines": [
+          "R6",
+          "R7",
+          "R8"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author with Id, Author, Title, from ListNotes read model (not NoteRepository)",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note with Id, Author, Title, ListNotes read model",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note with Id is in ListNotes read model; if not, ignore with no error",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note with Id, ListNotes read model",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "load-list-notes-model",
+        "steps": [
+          {
+            "op": "draft",
+            "arg": "on app start",
+            "lines": [
+              "R6",
+              "R7",
+              "R8"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting read-model-start-mode is load-from-repository",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "all notes, from NoteRepository",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "notes with Id, Author, Title, ListNotes read model",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting read-model-start-mode is start-empty (no load)",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting read-model-start-mode is replay-events",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "replay past NoteCreated and NoteDeleted events in order into ListNotes read model",
+            "lines": [
+              "R8"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "on-startup",
+          "does": "Starts a feature once when the app starts; no startup event is in the catalog",
+          "needed_by": "load-list-notes-model"
+        },
+        {
+          "name": "replay-events",
+          "does": "Reads all past events of given types from a store and applies them in order",
+          "needed_by": "load-list-notes-model"
+        }
+      ],
+      "systems": [
+        {
+          "need": "event store that keeps past NoteCreated and NoteDeleted events",
+          "reason": "The replay option (R8) needs past events; no catalog system stores events."
+        }
+      ]
+    }
+  },
+  "error": null
+}

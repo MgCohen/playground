@@ -1,0 +1,337 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.145609,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Note has only Id, Author and Title. What happens to the Markdown text after the first heading?",
+        "changes": "target",
+        "options": [
+          "Drop it; keep only the title",
+          "Add a Content field to Note and store it"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What happens to a file that has no heading?",
+        "changes": "requirement",
+        "options": [
+          "Reject that file with an error",
+          "Use the file name as the title"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "If one file is invalid, what happens to the other files?",
+        "changes": "requirement",
+        "options": [
+          "Import the valid files, report the bad ones",
+          "Reject the whole import; save no notes"
+        ]
+      }
+    ],
+    "assumptions": [
+      "This is a new command slice, import-notes, in the Notebook module. It takes the author ID and the files, like CreateNoteRequest.",
+      "No file-store or other system is needed, because the files come in the request.",
+      "Each imported title follows the create-note rules: the title is required and has a max length.",
+      "Each imported note publishes NoteCreated, so log-note-created writes one log line per note.",
+      "The first heading means the first heading line of any level (#, ##, ...). The title is its text without the # marks, trimmed."
+    ],
+    "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an import-notes command slice that turns each uploaded Markdown file into one note, with the first heading as the title.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "import-notes",
+    "confidence": 0.85,
+    "actors": [
+      "Author (user who uploads the Markdown files)"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "Markdown file",
+      "ImportNotesRequest",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotes handler",
+        "text": "When an ImportNotesRequest with an author ID and Markdown files is handled, the ImportNotes handler shall create one note for each valid file and publish one NoteCreated event for each created note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotes handler",
+        "text": "The ImportNotes handler shall set the note title to the text of the first heading line of any level, without the # marks and trimmed.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ImportNotes handler",
+        "text": "If a file gives an empty title or a title longer than the create-note max length, then the ImportNotes handler shall treat that file as invalid and report an error for it.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where the Markdown text is dropped, the ImportNotes handler shall store only the title and ignore the text after the first heading. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where Note has a Content field, the ImportNotes handler shall store the Markdown text after the first heading in the Content field of the note. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where files without a heading are rejected, the ImportNotes handler shall treat a file with no heading as invalid and report an error for it; where the file name is used, the ImportNotes handler shall use the file name without the extension as the title. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where partial import is chosen, if one or more files are invalid, the ImportNotes handler shall save the notes of the valid files and report each invalid file by name. (Q3)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "ImportNotes handler",
+        "text": "Where all-or-nothing import is chosen, if any file is invalid, the ImportNotes handler shall save no notes, publish no NoteCreated event, and report each invalid file by name. (Q3)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "author ID given, at least one Markdown file",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "first heading line of any level -> title, without # marks, trimmed",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting no-heading-mode = reject",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "file has a heading, else file invalid with error",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting no-heading-mode = file-name",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "file name without extension -> title when no heading",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty and not longer than create-note max length, else file invalid with error",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting body-mode = drop",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "drop text after first heading, keep title only",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting body-mode = content",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "Markdown text after first heading -> note Content field",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting import-mode = partial",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note of each valid file, notes",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated, one for each created note",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting import-mode = all-or-nothing",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "no file is invalid, else save no notes and publish no NoteCreated",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note of each file, notes",
+            "lines": [
+              "R1",
+              "R8"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated, one for each created note",
+            "lines": [
+              "R1",
+              "R8"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "invalid files -> error list by file name",
+            "lines": [
+              "R3",
+              "R6",
+              "R7",
+              "R8"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}
