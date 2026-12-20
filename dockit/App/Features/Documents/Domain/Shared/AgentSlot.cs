@@ -1,6 +1,7 @@
 namespace DocKit.Features.Documents.Domain.Shared;
 
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 
 public sealed record AgentSlot(
     string Slot,

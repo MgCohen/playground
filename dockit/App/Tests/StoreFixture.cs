@@ -1,9 +1,11 @@
 namespace DocKit.Tests;
 
 using DocKit.Plugins.Cli.Domain;
+using DocKit.Plugins.Cli.Infrastructure;
 using DocKit.Features.Documents.Slices.NewDocument;
 using DocKit.Features.Documents.Slices.SaveDocument;
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 using DocKit.Features.Documents.Slices.FillSheet;
 using DocKit.Features.Documents.Slices.RenderDocument;
 using DocKit.Features.Documents.Domain;

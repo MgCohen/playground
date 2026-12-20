@@ -1,4 +1,4 @@
-namespace DocKit.Features.Documents.Slices.ListLibrary;
+namespace DocKit.Features.Library.Slices.ListLibrary;
 
 using Umpire.Vsa.Contracts.Requests;
 

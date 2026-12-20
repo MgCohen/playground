@@ -8,15 +8,15 @@ using Umpire.Vsa.Infrastructure;
 
 public sealed class DocumentsModule : Module {
     protected override void Configure(IServiceCollection services) {
-        services.AddSingleton(provider => StoreFolder.Of(provider.GetService<HostArguments>()?["store"]));
-        services.AddSingleton<LibraryFiles>().AddSingleton<ILibrary>(p => p.GetRequiredService<LibraryFiles>());
-        services.AddSingleton<DocumentFolder>().AddScoped<IRepository<Document, string>, DocumentRepository>();
-        services.AddSingleton<SchemaCompiler>().AddSingleton<ISchemaCheck, SchemaChecker>();
+        services.AddScoped<LibraryView>().AddScoped<ILibrary>(p => p.GetRequiredService<LibraryView>());
+        services.AddSingleton<DocumentFolder>().AddSingleton<IndexDb>();
+        services.AddScoped<IRepository<Document, string>, DocumentRepository>();
+        services.AddScoped<SchemaCompiler>().AddScoped<ISchemaCheck, SchemaChecker>();
         services.AddSingleton<IRenders, Mustache>();
-        services.AddSingleton<IndexDb>().AddSingleton<IndexWriter>().AddSingleton<Rollups>();
-        services.AddSingleton<SqliteIndex>().AddSingleton<IndexQueries>().AddSingleton<IDocs, DocLookup>();
-        services.AddSingleton<DocReader>().AddSingleton<Tokens>().AddSingleton<Resolver>();
-        services.AddSingleton<PropValues>().AddSingleton<SlotWriter>().AddSingleton<DocumentEditor>();
-        services.AddSingleton<HumanOutput>().AddSingleton<AgentOutput>();
+        services.AddScoped<IndexWriter>().AddScoped<Rollups>().AddScoped<SqliteIndex>();
+        services.AddScoped<IndexQueries>().AddScoped<IDocs, DocLookup>();
+        services.AddScoped<DocReader>().AddScoped<Tokens>().AddScoped<Resolver>();
+        services.AddScoped<PropValues>().AddScoped<SlotWriter>().AddScoped<DocumentEditor>();
+        services.AddScoped<HumanOutput>().AddScoped<AgentOutput>();
     }
 }

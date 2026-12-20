@@ -8,6 +8,7 @@ Read `README.md` first. It gives the layout, the data model and the limits.
 - The build runs the rule engine. A finding is a build error. Do not change `.umpireconfig` to hide a finding.
 - No comments in C# code. One type in each file. Put the `using` directives inside the namespace.
 - Domain rules go in `Domain/`. `Infrastructure/` holds only storage and library details. Documents load and save through `IRepository<Document, string>`.
+- `Library` owns templates and blocks. `Documents` reads them only with `ReadLibraryCommand`.
 - The plugin `App/Plugins/Cli/` holds only base types. It does not use a feature.
 - Keep `State/` in git. The build writes it.
 - Data is JSON in `store/`. Do not put a document, a block or a template in C# code.

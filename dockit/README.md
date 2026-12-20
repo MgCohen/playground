@@ -5,7 +5,7 @@ A minimal C# spike of DocKit: each document is data, a list of filled blocks. On
 - **Source:** the DocKit spec (capabilities C1 to C24, use cases E1 to E6) and the DocKit relations spike.
 - **Result:** the two user flows work: fill a document from a dump, and adjust parts of it. 23 NUnit tests pass: one for each use case or relation rule, and one architecture test.
 - **Engine:** the app runs on the Umpire engine of vsa-template (`App<VsaKernel>`, `ConsoleHost`), version 0.2.0-preview.42. The rule engine checks each build, with `umpire.check.mode = "Error"`.
-- **Size:** about 1,600 lines of C# in 77 source files, 1 root project, 1 test project. The engine rules give one type in each file and three files in each slice.
+- **Size:** about 1,700 lines of C# in 83 source files, 1 root project, 1 test project. The engine rules give one type in each file and three files in each slice.
 
 ## Two user flows
 
@@ -40,7 +40,7 @@ Run both flows on a copy of the sample store: `./demo.sh`. Run the tests: `dotne
 
 ## Layout
 
-The spike is an Umpire app with the VSA pack. DocKit is one bounded context, so it has one feature module, `Documents`. Each slice has three files: request, response and handler. A handler is only an entry point: it reads the input, calls the domain, and saves through the repository.
+The spike is an Umpire app with the VSA pack. It has two feature modules. `Library` owns the templates and the blocks. `Documents` owns the documents, the index and the renders. Each slice has a request (or a command), a response (or a result) and a handler. A handler is only an entry point: it reads the input, calls the domain, and saves through the repository.
 
 ```
 dockit/
@@ -50,34 +50,49 @@ dockit/
 ├─ App/
 │  ├─ Program.cs            AppBuilder<DocKitApp>.WithHost(new ConsoleHost(args)).Run()
 │  ├─ DocKitApp.cs          App<VsaKernel>
+│  ├─ Features/Library/
+│  │  ├─ Domain/Shared/     TemplateDef, PropDef, SlotDef, BlockDef, FieldDef, LibrarySnapshot
+│  │  ├─ Infrastructure/    LibraryFiles (reads library.json, blocks/, templates/, formats/)
+│  │  └─ Slices/            ListLibrary (request: library), ReadLibrary (command for other modules)
 │  ├─ Features/Documents/
-│  │  ├─ DocumentsModule.cs registers the services of the module
 │  │  ├─ Domain/            Document (entity), DocumentEditor, PropValues, SlotWriter, DocReader,
-│  │  │                     Tokens, Resolver, HumanOutput, AgentOutput, RichText, PropValue, JsonPaths,
-│  │  │                     ILibrary, IDocs, ISchemaCheck, IRenders
-│  │  ├─ Domain/Shared/     TemplateDef, PropDef, SlotDef, BlockDef, FieldDef, AgentDoc and its parts
+│  │  │                     LibraryView, Tokens, Resolver, HumanOutput, AgentOutput, RichText, PropValue,
+│  │  │                     JsonPaths, ILibrary, IDocs, ISchemaCheck, IRenders
+│  │  ├─ Domain/Shared/     AgentDoc and its parts (the fill sheet)
 │  │  ├─ Infrastructure/    DocumentRepository (IRepository<Document, string>), DocumentFolder,
-│  │  │                     LibraryFiles, SQLite index, schema check, Mustache renders
-│  │  └─ Slices/            ListLibrary (library), NewDocument (new), SaveDocument (save),
-│  │                        RenderDocument (render), FillSheet (sheet), Backlinks, View
-│  ├─ Plugins/Cli/          DocKitHandler (base of each handler), DocKitException, JsonText, TextInput
+│  │  │                     SQLite index, schema check, Mustache renders
+│  │  └─ Slices/            NewDocument (new), SaveDocument (save), RenderDocument (render),
+│  │                        FillSheet (sheet), Backlinks, View
+│  ├─ Plugins/Cli/          DocKitHandler (base of each handler), DocKitException, JsonText,
+│  │                        TextInput, StoreFolder
 │  └─ Tests/                DocKit.Tests.csproj (NUnit, Umpire.Testing)
 ├─ agent/                   skills: fill.md, adjust.md
 ├─ store/                   sample library, templates, formats, documents
 └─ examples/                a dump and the agent files of the demo
 ```
 
+```mermaid
+flowchart LR
+    H[Documents handler] -->|ReadLibraryCommand| B[IBus]
+    B --> R[Library: ReadLibraryHandler]
+    R -->|LibrarySnapshot| H
+    H -->|Load| V[LibraryView]
+    H --> E[Document, DocumentEditor]
+    H --> P[IRepository of Document]
+```
+
 | Layer | Holds | Example |
 |---|---|---|
 | Domain | The rules of DocKit | `Document.NewId` (id from title), `DocumentEditor.Apply` (one change map), `DocReader.Prop` (link titles, rollups) |
 | Infrastructure | Only the details of storage and libraries | JSON files, SQLite, JsonSchema.Net, Stubble |
-| Slices | Entry points | `SaveDocumentHandler`: find, apply, save |
-| Plugin `Cli` | Base types of each layer | `DocKitHandler` prints the response and changes a `DocKitException` into an error result |
+| Slices | Entry points | `SaveDocumentHandler`: read the library, find, apply, save |
+| Plugin `Cli` | Base types and the store folder | `DocKitHandler` prints the response and changes a `DocKitException` into an error result |
 
 The rules of the engine that shape the code:
 
 - A Domain class does not use Infrastructure. So the domain uses interfaces (`ILibrary`, `ISchemaCheck`, `IRenders`, `IDocs`), and the infrastructure gives the implementations.
 - A response uses only the published domain (`Domain/Shared/`). So the definitions and the agent output are in `Domain/Shared/`.
+- A module reads another module only through its published domain and its commands. So `Documents` gets the library with `ReadLibraryCommand`, one call at the start of each handler. A shared handler base in `Slices/Shared/` is not permitted, so each handler has this line.
 - No comments in C# code, one type in each file, 120 characters in a line, 40 lines in a method.
 
 ## Build

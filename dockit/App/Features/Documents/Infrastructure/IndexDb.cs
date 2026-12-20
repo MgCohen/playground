@@ -1,5 +1,6 @@
 namespace DocKit.Features.Documents.Infrastructure;
 
+using DocKit.Plugins.Cli.Infrastructure;
 using Microsoft.Data.Sqlite;
 
 public sealed class IndexDb : IDisposable {

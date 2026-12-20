@@ -1,4 +1,4 @@
-namespace DocKit.Features.Documents.Infrastructure;
+namespace DocKit.Plugins.Cli.Infrastructure;
 
 using DocKit.Plugins.Cli.Domain;
 using DocKit.Features.Documents.Domain;

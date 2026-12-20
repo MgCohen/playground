@@ -1,4 +1,4 @@
-namespace DocKit.Features.Documents.Domain.Shared;
+namespace DocKit.Features.Library.Domain.Shared;
 
 public sealed record TemplateDef(string Id, string Name, List<PropDef> Props, List<SlotDef> Slots) {
     public PropDef? Prop(string idOrName) =>

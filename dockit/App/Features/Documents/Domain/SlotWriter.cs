@@ -4,6 +4,7 @@ using DocKit.Plugins.Cli.Domain;
 using System.Text.Json.Nodes;
 using DocKit.Features.Documents.Domain;
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 
 public sealed class SlotWriter(ILibrary library, ISchemaCheck checker, Tokens tokens) {
     public List<string> Write(Document doc, SlotDef slot, JsonObject content) {

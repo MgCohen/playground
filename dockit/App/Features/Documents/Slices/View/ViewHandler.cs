@@ -1,21 +1,26 @@
 namespace DocKit.Features.Documents.Slices.View;
 
 using System.Text.RegularExpressions;
-using DocKit.Features.Documents.Domain;
-using DocKit.Plugins.Cli.Domain;
 using DocKit.Features.Documents.Domain.Shared;
-using DocKit.Plugins.Cli.Handlers.Requests;
+using DocKit.Features.Documents.Domain;
 using DocKit.Features.Documents.Infrastructure;
+using DocKit.Features.Library.Domain.Shared;
+using DocKit.Features.Library.Slices.ReadLibrary;
+using DocKit.Plugins.Cli.Domain;
+using DocKit.Plugins.Cli.Handlers.Requests;
+using Umpire.Messages.Contracts;
 
-sealed partial class ViewHandler(ILibrary library, IndexQueries index, DocReader reader)
+sealed partial class ViewHandler(
+    IBus bus, LibraryView library, IndexQueries index, DocReader reader)
     : DocKitHandler<ViewRequest, ViewResponse> {
-    protected override Task<ViewResponse> Handle(ViewRequest request, CancellationToken ct) {
+    protected override async Task<ViewResponse> Handle(ViewRequest request, CancellationToken ct) {
+        library.Load((await bus.Publish(new ReadLibraryCommand(), ct)).Value.Library);
         var template = library.Template(request.Template);
         var where = (request.Where ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var rows = index.View(template.Id, where.Select(FilterOf), request.Sort, request.Desc, request.Limit);
         var columns = new[] { "title" }.Concat(template.Props.Select(p => p.Name)).ToList();
-        return Task.FromResult(new ViewResponse(template.Id, columns, [.. rows.Select(r => Cells(template, r))]));
+        return new ViewResponse(template.Id, columns, [.. rows.Select(r => Cells(template, r))]);
     }
 
     protected override string Shown(ViewResponse response) => string.Join(Environment.NewLine,

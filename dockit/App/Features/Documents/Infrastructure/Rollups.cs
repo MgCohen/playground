@@ -3,6 +3,7 @@ namespace DocKit.Features.Documents.Infrastructure;
 using DocKit.Plugins.Cli.Domain;
 using DocKit.Features.Documents.Domain;
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 
 public sealed class Rollups(IndexDb db, ILibrary library) {
     public void Update(string id) {

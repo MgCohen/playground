@@ -18,20 +18,29 @@ public sealed class SqliteIndex {
         CREATE INDEX IF NOT EXISTS refs_dst ON refs(dst, field);
         """;
 
+    readonly IndexDb db;
     readonly IndexWriter writer;
     readonly Rollups rollups;
     readonly ILibrary library;
     readonly DocumentFolder files;
+    bool ready;
 
     public SqliteIndex(IndexDb db, IndexWriter writer, Rollups rollups, ILibrary library, DocumentFolder files) {
-        (Db, this.writer, this.rollups, this.library, this.files) = (db, writer, rollups, library, files);
-        db.Exec(Tables);
-        if (IsStale()) {
-            Rebuild();
-        }
+        (this.db, this.writer, this.rollups, this.library, this.files) = (db, writer, rollups, library, files);
     }
 
-    public IndexDb Db { get; }
+    public IndexDb Db {
+        get {
+            if (!ready) {
+                ready = true;
+                db.Exec(Tables);
+                if (IsStale()) {
+                    Rebuild();
+                }
+            }
+            return db;
+        }
+    }
 
     public static string Table(string template) => "t_" + template.Replace('-', '_');
 

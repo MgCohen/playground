@@ -1,6 +1,7 @@
 namespace DocKit.Features.Documents.Domain;
 
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 
 public sealed class DocReader(IDocs docs, ILibrary library) {
     public IDocs Docs => docs;

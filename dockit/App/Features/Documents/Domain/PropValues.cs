@@ -3,6 +3,7 @@ namespace DocKit.Features.Documents.Domain;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 using DocKit.Plugins.Cli.Domain;
 
 public sealed class PropValues(DocReader reader, Tokens tokens) {

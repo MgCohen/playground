@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 using DocKit.Features.Documents.Domain;
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 using Microsoft.Data.Sqlite;
 
 public sealed class IndexQueries(SqliteIndex index, ILibrary library) {

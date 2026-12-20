@@ -1,4 +1,4 @@
-namespace DocKit.Features.Documents.Domain.Shared;
+namespace DocKit.Features.Library.Domain.Shared;
 
 public sealed record FieldDef(
     string Type,

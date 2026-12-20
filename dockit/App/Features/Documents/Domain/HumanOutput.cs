@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DocKit.Features.Documents.Domain;
 using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Library.Domain.Shared;
 
 public sealed partial class HumanOutput(ILibrary library, IRenders renders, Resolver resolver, DocReader reader) {
     public string Render(Document doc, string format) {
