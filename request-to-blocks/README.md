@@ -78,6 +78,18 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
+## Results (v10: a note field in each step)
+
+The v9 check fails came from notes in `arg`, for example `notify-hub.send-push (AuthorId on event...)`. The code compares `arg` to the catalog, so the extra text failed the check. Change: each step has an optional `note` field (blocks schema v2), and the stage 2 prompt says that `arg` of publish, on and call is only the name. `run.py --stage2-from results/v9` keeps the v9 specs and runs stage 2 only.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| Checks pass | 100% (v9: 96%) | 98% (v9: 100%) |
+| All gold tests pass | 100% | 93% (v9: 100%) |
+
+- No `arg` has extra text now (0 of 166 publish, on and call steps). The models use `note` often (about 250 steps).
+- Sonnet stage 2 varies from run to run on the same specs: a link from `notes` to its own `create-note` (N8, 2 runs), `list-notes` changed in M2 (1 run), an invented feature `notebook` (N2, 1 run). These are not about the note field.
+
 ## Results (v9: a called provider feature is not modified)
 
 One rule in stage 1: a feature of another system that the change only calls is not modified, also when the call carries new content. This fixes the v8 Sonnet misses on M1 and N5.

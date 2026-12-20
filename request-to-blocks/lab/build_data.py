@@ -1,4 +1,4 @@
-"""Write lab/data.json from the repository files: config, schemas, samples, labels and the baseline runs (v0 to v9).
+"""Write lab/data.json from the repository files: config, schemas, samples, labels and the baseline runs (v0 to v10).
 
 Usage: python lab/build_data.py   (then publish lab/index.html, lab/app.js and lab/data.json)
 """
@@ -18,6 +18,6 @@ data = {
     "answer_sheets": json.loads(rd("samples/answers.json")),
     "samples": [{**l, "request": rd(f"samples/requests/{l['id']}.md").strip()} for l in json.loads(rd("samples/labels.json"))],
     "baseline": [{**json.loads(pathlib.Path(f).read_text()), "n": int(f.split(".")[-2]), "batch": v}
-                 for v in ("v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9") for f in sorted(glob.glob(str(ROOT / f"results/{v}/*.json")))],
+                 for v in ("v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10") for f in sorted(glob.glob(str(ROOT / f"results/{v}/*.json")))],
 }
 (ROOT / "lab" / "data.json").write_text(json.dumps(data, separators=(",", ":")))

@@ -1,0 +1,256 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.020361,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-notes-from-markdown",
+      "request": "Import notes from Markdown files.",
+      "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Uploaded files are read from the request itself (not the file-store system), so no new system is used.",
+          "Each imported note follows the create-note rules: title required and max length. A file with a too-long title is skipped.",
+          "The result gives the count of notes created and the names of skipped files.",
+          "Each created note publishes NoteCreated, so log-note-created also runs for imported notes.",
+          "The title is the first heading of any level, with the # marks and spaces removed. Files are read as UTF-8 text."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": {
+        "summary": "Add a new slice that imports Markdown files uploaded by a user and creates one note from each file.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "import-notes",
+        "actors": [
+          "user"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteCreated",
+          "Markdown file"
+        ],
+        "capabilities": [
+          {
+            "id": "import-notes",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Import notes from Markdown files"
+          },
+          {
+            "id": "B2",
+            "title": "Skip files that cannot make a note"
+          },
+          {
+            "id": "B3",
+            "title": "See the import result"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "ImportNotesHandler",
+            "text": "When a user uploads Markdown files, the ImportNotesHandler shall create one note for each valid file with the user as author.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "ImportNotesHandler",
+            "text": "The ImportNotesHandler shall use the first heading of a file, with the # marks and spaces removed, as the note title.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ImportNotesHandler",
+            "text": "When a note is created from a file, the ImportNotesHandler shall publish NoteCreated.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "ImportNotesHandler",
+            "text": "If a file has no heading, then the ImportNotesHandler shall skip the file.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "ImportNotesHandler",
+            "text": "If the title of a file is longer than the maximum length, then the ImportNotesHandler shall skip the file.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "ImportNotesHandler",
+            "text": "When the import ends, the ImportNotesHandler shall return the count of notes created and the names of skipped files.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "file-store",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "file-store",
+              "uses": "read-file"
+            },
+            {
+              "from": "notes",
+              "to": "notes",
+              "uses": "create-note"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "import-notes",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "reused",
+            "lines": []
+          },
+          {
+            "system": "file-store",
+            "id": "read-file",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "import-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "uploaded Markdown files of user",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "file-store.read-file",
+                "lines": [
+                  "R1"
+                ],
+                "note": "for each file"
+              },
+              {
+                "op": "validate",
+                "arg": "file has a heading",
+                "lines": [
+                  "R4"
+                ],
+                "note": "if not, skip the file and keep its name"
+              },
+              {
+                "op": "transform",
+                "arg": "first heading, remove # marks and spaces, title",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "title not longer than max length",
+                "lines": [
+                  "R5"
+                ],
+                "note": "if too long, skip the file and keep its name"
+              },
+              {
+                "op": "call",
+                "arg": "notes.create-note",
+                "lines": [
+                  "R1",
+                  "R3"
+                ],
+                "note": "author is the user; create-note publishes NoteCreated"
+              },
+              {
+                "op": "publish",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R3"
+                ],
+                "note": "once for each note created"
+              },
+              {
+                "op": "transform",
+                "arg": "import result, count of notes created and skipped file names",
+                "lines": [
+                  "R6"
+                ],
+                "note": "return the result when the import ends"
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v9/N8.sonnet.1.json"
+}

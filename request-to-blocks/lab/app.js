@@ -3,9 +3,9 @@
    Runs and edited config: db (configs/current, configs/<hash>, batches/<id>, runs/<id>). Model: sample. */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v9"};
+const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v10"};
 const KEYS = ["split_prompt", "clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
-const BASE = [{id: "v9", name: "v9 · a called provider feature is not modified", tier: "claude -p: opus 3, sonnet 3", at: 10, edited: []}, {id: "v8", name: "v8 · one change for each intent, behaviours in the spec", tier: "claude -p: opus 3, sonnet 3", at: 9, edited: []}, {id: "v7", name: "v7 · stage 2 reads the spec capabilities (stage 2 only, on the v6 specs)", tier: "claude -p: opus 3, sonnet 3", at: 8, edited: []}, {id: "v6", name: "v6 · repository runs, test user answers, 3 runs for each model", tier: "claude -p: opus 3, sonnet 3", at: 7, edited: []}, {id: "v5", name: "v5 · repository runs, facts for each change, free split size", tier: "claude -p: opus 1, sonnet 3", at: 6, edited: []}, {id: "v4", name: "v4 · repository runs, split and OpenSpec rules", tier: "claude -p: opus 1, sonnet 3", at: 5, edited: []}, {id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
+const BASE = [{id: "v10", name: "v10 · a note field in each step (stage 2 only, on the v9 specs)", tier: "claude -p: opus 3, sonnet 3", at: 11, edited: []}, {id: "v9", name: "v9 · a called provider feature is not modified", tier: "claude -p: opus 3, sonnet 3", at: 10, edited: []}, {id: "v8", name: "v8 · one change for each intent, behaviours in the spec", tier: "claude -p: opus 3, sonnet 3", at: 9, edited: []}, {id: "v7", name: "v7 · stage 2 reads the spec capabilities (stage 2 only, on the v6 specs)", tier: "claude -p: opus 3, sonnet 3", at: 8, edited: []}, {id: "v6", name: "v6 · repository runs, test user answers, 3 runs for each model", tier: "claude -p: opus 3, sonnet 3", at: 7, edited: []}, {id: "v5", name: "v5 · repository runs, facts for each change, free split size", tier: "claude -p: opus 1, sonnet 3", at: 6, edited: []}, {id: "v4", name: "v4 · repository runs, split and OpenSpec rules", tier: "claude -p: opus 1, sonnet 3", at: 5, edited: []}, {id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
 
 /* ---------- code colors and fit (from the house style) ---------- */
 const color = text => text.split("\n").map(line => {
@@ -231,7 +231,7 @@ const SHAPES = [
 ];
 const specOnly = sp => { const {confidence, ...rest} = sp; return rest; }; /* runs before v3 kept confidence in the spec */
 const asPlain = n => n.kids ? Object.fromEntries(n.kids.map(k => [k.key, asPlain(k)])) : n.vals ? n.vals.join(" | ") : n.val !== undefined ? n.val : n.type;
-const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v9", "v8", "v7", "v6", "v5", "v4", "v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
+const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v10", "v9", "v8", "v7", "v6", "v5", "v4", "v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
 
 function renderShapes() {
   const sh = SHAPES.find(x => x.id === S.sub) || SHAPES[0];
@@ -395,7 +395,7 @@ function renderRuns() {
   fitAll();
 }
 document.addEventListener("click", e => { const o = e.target.closest("[data-open]")?.dataset.open; if (o) { S.openBatch = o; renderRuns(); $("#batchHead").scrollIntoView({behavior: "smooth", block: "start"}); } });
-const stepsText = b => b.compose.map(c => `${c.feature}:\n` + c.steps.map(x => `  - ${x.op}: ${x.arg}${x.lines.length ? "   # " + x.lines.join(", ") : ""}`).join("\n")).join("\n");
+const stepsText = b => b.compose.map(c => `${c.feature}:\n` + c.steps.map(x => `  - ${x.op}: ${x.arg}${x.note ? "  (note: " + x.note + ")" : ""}${x.lines.length ? "   # " + x.lines.join(", ") : ""}`).join("\n")).join("\n");
 function questionsHTML(r) {
   const c = r.clarify; if (!c) return "";
   const facts = c.facts ? `<p class="src">Facts: ${esc(c.facts)}</p>` : "";

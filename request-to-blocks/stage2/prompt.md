@@ -44,6 +44,8 @@ A feature that only one system gives needs no choose entry.
   - read: the elements and the filter, for example "notes of author, not archived".
   - publish, on: the event name in PascalCase, for example NoteArchived.
   - call: "<system ID>.<feature ID>" of a linked system, for example smtp-mailer.send-email.
+- For publish, on and call, `arg` is only the name: no other words, no parentheses. Code compares it to the catalog.
+- To add a note to a step (a condition, a reason), put it in `note`, never in `arg`.
 - A feature that starts on an event begins with an "on" step.
 - Each "on" step needs an event that a step of this request publishes, or an event in the catalog.
 - Each step lists the EARS lines that it covers. A step can have [].

@@ -1,0 +1,333 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.052354,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "tag-notes",
+      "request": "Add tags to notes and filter the list by tag.",
+      "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can a user remove a tag from a note?",
+            "why": "If yes, the change needs a new remove-tag slice too.",
+            "options": [
+              "No, only set and add",
+              "Yes, remove one tag"
+            ],
+            "recommended": "No, only set and add"
+          }
+        ],
+        "assumptions": [
+          "The list-notes slice gets an optional tag filter. With no tag, it lists all notes of the author as today.",
+          "The tag filter uses the note repository. The search-index system is not used.",
+          "Tags compare without case and with spaces trimmed. Adding a tag that the note already has does nothing.",
+          "An empty tag or a tag longer than 30 characters gives a validation error, like the title rules.",
+          "There is no limit on the number of tags on one note."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": {
+        "summary": "Let notes have tags, set at create time or added later, and let the note list filter by one tag.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Tag",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "notebook",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "create-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "add-note-tag",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Set tags when creating a note"
+          },
+          {
+            "id": "B2",
+            "title": "Add a tag to an existing note"
+          },
+          {
+            "id": "B3",
+            "title": "Filter the note list by tag"
+          },
+          {
+            "id": "B4",
+            "title": "Reject an invalid tag"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "CreateNote handler",
+            "text": "When a CreateNoteRequest has tags, the CreateNote handler shall save the note with all of those tags.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "Note",
+            "text": "The Note shall hold many tags, with no limit on the number.",
+            "source": "request",
+            "capability": "notebook",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "AddNoteTag handler",
+            "text": "When an AddNoteTagRequest names an existing note and a new tag, the AddNoteTag handler shall add the tag to that note.",
+            "source": "request",
+            "capability": "add-note-tag",
+            "behavior": "B2"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "AddNoteTag handler",
+            "text": "When an AddNoteTagRequest gives a tag that the note already has, ignoring case and outer spaces, the AddNoteTag handler shall leave the note unchanged.",
+            "source": "inferred",
+            "capability": "add-note-tag",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "AddNoteTag handler",
+            "text": "If the note in an AddNoteTagRequest does not exist, then the AddNoteTag handler shall return a not found error.",
+            "source": "request",
+            "capability": "add-note-tag",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When a list request gives a tag, the ListNotes slice shall return only the notes of the author that have that tag, ignoring case and outer spaces.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R7",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When a list request gives no tag, the ListNotes slice shall return all notes of the author as today.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "CreateNote handler",
+            "text": "If a tag in a CreateNoteRequest is empty or longer than 30 characters, then the CreateNote handler shall return a validation error.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B4"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "AddNoteTag handler",
+            "text": "If the tag in an AddNoteTagRequest is empty or longer than 30 characters, then the AddNoteTag handler shall return a validation error.",
+            "source": "request",
+            "capability": "add-note-tag",
+            "behavior": "B4"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R8"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-note-tag",
+            "status": "new",
+            "lines": [
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R9"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "create-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "each tag not empty, max 30 chars",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "tags, note.tags",
+                "lines": [
+                  "R1",
+                  "R2"
+                ],
+                "note": "all given tags, no limit on count"
+              }
+            ]
+          },
+          {
+            "feature": "add-note-tag",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "tag not empty, max 30 chars",
+                "lines": [
+                  "R9"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "note by id",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists",
+                "lines": [
+                  "R5"
+                ],
+                "note": "else not found error"
+              },
+              {
+                "op": "check",
+                "arg": "tag not in note.tags",
+                "lines": [
+                  "R4"
+                ],
+                "note": "ignore case and outer spaces; if present, leave note unchanged"
+              },
+              {
+                "op": "add",
+                "arg": "tag, note.tags",
+                "lines": [
+                  "R2",
+                  "R3"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "tag given",
+                "lines": [
+                  "R6",
+                  "R7"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author, with tag",
+                "lines": [
+                  "R6"
+                ],
+                "note": "when tag given; ignore case and outer spaces"
+              },
+              {
+                "op": "read",
+                "arg": "notes of author",
+                "lines": [
+                  "R7"
+                ],
+                "note": "when no tag, as today"
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "No, only set and add. A tag can be set when a note is created and added to an existing note.",
+          "source": "sheet"
+        }
+      ]
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v9/N2.opus.0.json"
+}
