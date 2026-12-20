@@ -18,3 +18,6 @@ A repository for small tools, spikes and experiments. Each project is one folder
 | `doc-kit/` | One simple look for document blocks (tree, columns, graph, stack, folds). Notion export and artifact render. Spike done |
 | `session-orchestrator/` | A local supervisor for many Claude Code sessions: one writer for each session, free-text decisions, stacked default PRs |
 | `block-store/` | A spike of a Notion-like store with no editor: block documents, collections, templates, HTTP API. C# and Blazor |
+| `code-patterns-spike/` | A small CLI that composes C# code from patterns into named slots, like the Vercel UI SDK. Spike done |
+| `code-patterns-spike-v2/` | Version 2 of the code patterns spike: ports, an operation model, hosts and around steps. Spike done |
+| `prompt-to-spec-spike/` | A small CLI that turns a short intent into a spec of pattern names with an LLM. Spike done |
