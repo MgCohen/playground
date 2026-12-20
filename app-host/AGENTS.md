@@ -12,7 +12,7 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 - `AppBuilder<TApp>` is the one builder. An app does not write builder code: it composes in its one hook, `App.Compose`.
 - `App` has the lifecycle and one `SendAsync` that forwards to the host. It has no routing.
 - The base `AppHost` holds all routing. A host subclass adds only its transport, through `Channel`: it never calls the converter or the bus.
-- The host is selected at build time: one entry project for each target, with `AppHostApp` and `AppHostTarget` and no code. Do not add a selection at run time.
+- The host is selected in three layers: `AppHostTargets` at build time (the hosts in the artifact), `APPHOST_HOST` at run time (the host to start), and `AppEntry` (the agnostic entry). An entry project has no code. Do not infer the host from the input.
 - Each host has its own folder and project. Its parts are internal services of that project, so the host class stays small.
 - A library needs no reference to AppHost. A descriptor binds it.
 - Each default is a choice: register it with `TryAdd` after the app steps. The container (`WithContainer`) and the scope (`SendAsync(..., scope)`) are choices too.

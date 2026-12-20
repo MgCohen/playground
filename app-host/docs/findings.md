@@ -51,11 +51,13 @@ The core is about 1,500 lines. Each host class is 30 to 60 lines; all source wit
 
 ## Host integration
 
-The host is selected at build time, not at run time. A selection at run time needs a flag or an inference from the input, and the user rejected both.
+The host is selected in three layers. This follows prior art: Microsoft's MCP sample (one entry, `--http` or the `UseHttp` variable), AWS Lambda hosting (one app, the host comes from the environment) and ASP.NET Core hosting startup assemblies (a variable at deploy time).
 
-- Each target has one entry project with no code: `AppHostApp` names the app class, `AppHostTarget` names the host.
-- `src/AppHosting/build/AppHosting.Entry.targets` adds the reference to the host project and writes the entry into `obj`.
-- Each entry gives one artifact. A deploy uses only the artifact of its target. The console artifact has no ASP.NET Core files.
+- Build: `AppHostTargets` in the entry project gives the hosts of the artifact. `build/AppHosting.Entry.targets` references only those host projects and writes the entry into `obj`. A console-only artifact has no ASP.NET Core or MCP files.
+- Run: `APPHOST_HOST` selects the host. It is set one time in the deploy (Dockerfile, MCP client config, launch profile), not on each command.
+- Entry: `AppEntry.Run<TApp>(args, hosts)` selects and runs. It does not infer the host from the input. Several hosts and no variable, or an unknown name, is an error with exit code 2.
 - A holder of the app (Unity shell, test) uses `LocalHost` in code.
+
+Rejected: a flag on each command, an inference from the input, and one entry project for each host.
 
 Open: in the own repository, ship the targets file in a NuGet package (`build/` folder) or as a `dotnet new` template.

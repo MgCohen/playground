@@ -1,29 +1,34 @@
 <Project>
   <!--
-    Makes an entry project for one host target at build time. The project sets two properties and writes no code:
-      AppHostApp     the full name of the app class (a subclass of AppHosting.App)
-      AppHostTarget  the host: Console, Pipe, Web or Mcp
-    The build references the host project and writes Program: AppBuilder<AppHostApp>.WithHost(new <Target>Host(args)).Run().
+    Makes the entry project of an app. The project sets two properties and writes no code:
+      AppHostApp      the full name of the app class (a subclass of AppHosting.App)
+      AppHostTargets  the hosts in the artifact, for example "Console;Web". Empty: all hosts.
+    The build references only those host projects and writes Program:
+      AppEntry.Run<AppHostApp>(args, one HostOption for each target)
+    At run time, APPHOST_HOST selects the host. With one target, it is optional.
     Import this file at the end of the entry project.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <AppHostTargets Condition="'$(AppHostTargets)' == ''">Console;Pipe;Web;Mcp</AppHostTargets>
+    <AppHostHostsDir>$(MSBuildThisFileDirectory)../../</AppHostHostsDir>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(AppHostTarget)' != ''">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../../AppHosting.$(AppHostTarget)/AppHosting.$(AppHostTarget).csproj" />
+  <ItemGroup>
+    <AppHostTarget Include="$(AppHostTargets)" />
+    <ProjectReference Include="@(AppHostTarget->'$(AppHostHostsDir)AppHosting.%(Identity)/AppHosting.%(Identity).csproj')" />
   </ItemGroup>
 
   <Target Name="AppHostWriteEntry" BeforeTargets="CoreCompile">
+    <Error Condition="'$(AppHostApp)' == ''" Text="Set AppHostApp to the full name of the app class." />
+    <Error Condition="!Exists('$(AppHostHostsDir)AppHosting.%(AppHostTarget.Identity)/AppHosting.%(AppHostTarget.Identity).csproj')"
+           Text="The host target '%(AppHostTarget.Identity)' does not exist. The targets are: Console, Pipe, Web, Mcp." />
     <PropertyGroup>
       <AppHostEntryFile>$(IntermediateOutputPath)AppHostEntry.g.cs</AppHostEntryFile>
+      <AppHostOptions>@(AppHostTarget->'new global::AppHosting.HostOption("%(Identity)", a => new global::AppHosting.Hosts.%(Identity)Host(a))', ', ')</AppHostOptions>
     </PropertyGroup>
-    <Error Condition="'$(AppHostApp)' == ''" Text="Set AppHostApp to the full name of the app class." />
-    <Error Condition="'$(AppHostTarget)' == ''" Text="Set AppHostTarget to the host: Console, Pipe, Web or Mcp." />
-    <Error Condition="!Exists('$(MSBuildThisFileDirectory)../../AppHosting.$(AppHostTarget)/AppHosting.$(AppHostTarget).csproj')"
-           Text="The host target '$(AppHostTarget)' does not exist. The targets are: Console, Pipe, Web, Mcp." />
     <WriteLinesToFile File="$(AppHostEntryFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
-                      Lines="// Written by AppHosting.Entry.targets. Do not edit.;return await global::AppHosting.AppBuilder&lt;global::$(AppHostApp)&gt;.WithHost(new global::AppHosting.Hosts.$(AppHostTarget)Host(args)).Run()%3B" />
+                      Lines="// Written by AppHosting.Entry.targets. Do not edit.;return await global::AppHosting.AppEntry.Run&lt;global::$(AppHostApp)&gt;(args, $(AppHostOptions))%3B" />
     <ItemGroup>
       <Compile Include="$(AppHostEntryFile)" />
       <FileWrites Include="$(AppHostEntryFile)" />

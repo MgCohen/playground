@@ -22,27 +22,35 @@ public sealed class CalculatorOperations : IOperationSource {
 }
 ```
 
-The host is selected at build time. Make one entry project for each target. It has no code:
+The host is selected in three layers:
+
+1. **Build:** `AppHostTargets` gives the hosts in the artifact. The build references only those host projects.
+2. **Run:** the environment variable `APPHOST_HOST` selects the host to start. With one host in the artifact, it is optional.
+3. **Entry:** one generated line, `AppEntry.Run<TApp>(args, hosts)`. The app and the library do not know which host runs.
+
+The entry project of an app has no code:
 
 ```xml
-<!-- samples/entries/Calculator.Web/Calculator.Web.csproj -->
+<!-- samples/Calculator.Entry/Calculator.Entry.csproj -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AppHostApp>Calculator.App.CalculatorApp</AppHostApp>  <!-- the app class -->
-    <AppHostTarget>Web</AppHostTarget>                     <!-- Console, Pipe, Web or Mcp -->
+    <AppHostTargets>Console;Pipe;Web;Mcp</AppHostTargets>  <!-- empty: all hosts -->
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../Calculator.App/Calculator.App.csproj" /></ItemGroup>
-  <Import Project="../../../src/AppHosting/build/AppHosting.Entry.targets" />
+  <ItemGroup><ProjectReference Include="../Calculator.App/Calculator.App.csproj" /></ItemGroup>
+  <Import Project="../../src/AppHosting/build/AppHosting.Entry.targets" />
 </Project>
 ```
 
-The build adds a reference to the host project of the target and writes the entry into `obj`:
+The build writes the entry into `obj`:
 
 ```csharp
-return await AppBuilder<CalculatorApp>.WithHost(new WebHost(args)).Run();
+return await AppEntry.Run<CalculatorApp>(args,
+    new HostOption("Console", a => new ConsoleHost(a)),
+    new HostOption("Web", a => new WebHost(a)) /* , ... */);
 ```
 
-Each entry gives one artifact. Publish and deploy only the target that you need. The console artifact has no ASP.NET Core and no MCP files.
+`AppEntry` does not guess. If the artifact has several hosts and `APPHOST_HOST` is missing, or names a host that is not in the artifact, the app writes the hosts that it has and exits with code 2.
 
 A holder of the app (Unity shell, test) uses `LocalHost` in code and needs only the app:
 
@@ -73,23 +81,24 @@ transport → host subclass ───────┤
 
 | Folder | Content |
 |---|---|
-| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
+| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, `AppEntry`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
 | `src/AppHosting.Console/` | `ConsoleHost`: `ConsoleCommand` (parse), `ConsoleOutput` (write) |
 | `src/AppHosting.Pipe/` | `PipeHost`: `PipeProtocol` (JSON lines) |
 | `src/AppHosting.Web/` | `WebHost`: `OperationEndpoints` (minimal API) |
 | `src/AppHosting.Mcp/` | `McpHost`: `McpTools` (official C# MCP SDK) |
-| `samples/` | `Calculator` (plain library), `Calculator.App` (app and descriptors, a library) and `entries/` (one entry project for each target) |
+| `samples/` | `Calculator` (plain library), `Calculator.App` (app and descriptors, a library) and `Calculator.Entry` (the entry project, no code) |
 | `tests/` | One test class for each concern; each host runs the same sample |
 
 ## Run
 
 ```bash
 dotnet test --solution AppHost.slnx
-dotnet run --project samples/entries/Calculator.Console -- calc add --a 2 --b 3
-echo '{"id":1,"operation":"calc/add","values":{"a":2,"b":3}}' | dotnet run --project samples/entries/Calculator.Pipe
-dotnet run --project samples/entries/Calculator.Web -- --urls http://localhost:5080   # GET /api, POST /api/calc/add
-dotnet run --project samples/entries/Calculator.Mcp                                   # MCP over stdio
-dotnet publish samples/entries/Calculator.Web -o out/web                             # deploy one target
+dotnet run --project samples/Calculator.Entry -- calc add --a 2 --b 3        # error: several hosts, no APPHOST_HOST
+APPHOST_HOST=console dotnet run --project samples/Calculator.Entry -- calc add --a 2 --b 3
+echo '{"id":1,"operation":"calc/add","values":{"a":2,"b":3}}' | APPHOST_HOST=pipe dotnet run --project samples/Calculator.Entry
+APPHOST_HOST=web dotnet run --project samples/Calculator.Entry -- --urls http://localhost:5080   # GET /api, POST /api/calc/add
+APPHOST_HOST=mcp dotnet run --project samples/Calculator.Entry                                   # MCP over stdio
+dotnet publish samples/Calculator.Entry -o out/console -p:AppHostTargets=Console               # a console-only artifact
 ```
 
 ## Spike findings
