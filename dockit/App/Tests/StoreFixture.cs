@@ -1,14 +1,16 @@
 namespace DocKit.Tests;
 
+using DocKit.Plugins.Cli.Domain;
 using DocKit.Features.Documents.Slices.NewDocument;
 using DocKit.Features.Documents.Slices.SaveDocument;
-using DocKit.Features.Render.Domain.Shared;
-using DocKit.Features.Render.Slices.FillSheet;
-using DocKit.Features.Render.Slices.RenderDocument;
-using DocKit.Plugins.Store.Domain;
-using DocKit.Plugins.Store.Infrastructure;
+using DocKit.Features.Documents.Domain.Shared;
+using DocKit.Features.Documents.Slices.FillSheet;
+using DocKit.Features.Documents.Slices.RenderDocument;
+using DocKit.Features.Documents.Domain;
+using DocKit.Features.Documents.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Umpire.Vsa.Contracts.Requests;
+using Umpire.Vsa.Infrastructure;
 using Umpire.Vsa.Testing.Unit;
 
 public abstract class StoreFixture : VsaUnitTest {
@@ -31,8 +33,10 @@ public abstract class StoreFixture : VsaUnitTest {
         Directory.Delete(Root, true);
     }
 
-    protected override void Configure(IServiceCollection services) =>
+    protected override void Configure(IServiceCollection services) {
         services.AddSingleton(_ => new StoreFolder(Root));
+        services.AddScoped<IRepository<Document, string>, DocumentRepository>();
+    }
 
     protected void Restart() {
         DisposeServices();
@@ -46,10 +50,13 @@ public abstract class StoreFixture : VsaUnitTest {
 
     protected string Render(string doc, string format = "md") => Send(new RenderDocumentRequest(doc, format)).Content;
 
+    protected Document? Load(string id) => new DocumentFolder(new StoreFolder(Root)).Load(id);
+
     protected AgentDoc Sheet(string doc) => Send(new FillSheetRequest(doc)).Sheet;
 
     protected SaveDocumentResponse Save(string doc, string json) => Send(new SaveDocumentRequest(doc, json));
 
     protected string NewBrief(string title, string project = "DocKit", double effort = 1) =>
-        Send(new NewDocumentRequest("concept-brief", title, "dump", $"Project={project}; Effort={effort}")).Id;
+        Send(new NewDocumentRequest("concept-brief", title, "dump",
+            $$"""{ "props.Project": "{{project}}", "props.Effort": {{effort}} }""")).Id;
 }

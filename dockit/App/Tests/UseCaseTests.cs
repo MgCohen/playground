@@ -1,8 +1,8 @@
 namespace DocKit.Tests;
 
+using DocKit.Plugins.Cli.Domain;
 using DocKit.Features.Documents.Slices.NewDocument;
-using DocKit.Plugins.Store.Domain;
-using DocKit.Plugins.Store.Infrastructure;
+using DocKit.Features.Documents.Domain;
 
 public sealed class UseCaseTests : StoreFixture {
     const string Idea = """
@@ -19,12 +19,12 @@ public sealed class UseCaseTests : StoreFixture {
         var created = Send(new NewDocumentRequest("concept-brief", "Export spike", "We export documents to Notion."));
         Assert.That(created.Slots, Is.EqualTo(new[] { "idea", "parts" }));
 
-        var result = Save(created.Id, $$"""{ "slots": { "idea": {{Idea}}, "parts": {{Parts}} } }""");
+        var result = Save(created.Id, $$"""{ "idea": {{Idea}}, "parts": {{Parts}} }""");
 
         Assert.That(result.Ok, Is.True, string.Join("; ", result.Errors.SelectMany(e => e.Value)));
         Assert.That(result.Saved, Is.EquivalentTo(new[] { "idea", "parts" }));
         Assert.That(Render(created.Id), Does.Contain("## Export of documents").And.Contain("| Notion | Slides |"));
-        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(created.Id).Context, Does.Contain("Notion"));
+        Assert.That(Load(created.Id)!.Context, Does.Contain("Notion"));
     }
 
     [Test]
@@ -32,16 +32,16 @@ public sealed class UseCaseTests : StoreFixture {
         var id = NewBrief("Export spike");
         var oneColumn = """{ "title": "Targets", "pillars": [ { "name": "Notion", "text": "Pages." } ] }""";
 
-        var result = Save(id, $$"""{ "slots": { "idea": {{Idea}}, "parts": {{oneColumn}} } }""");
+        var result = Save(id, $$"""{ "idea": {{Idea}}, "parts": {{oneColumn}} }""");
 
         Assert.That(result.Saved, Is.EqualTo(new[] { "idea" }));
         Assert.That(result.Errors["parts"], Has.Some.Contains("at least 2 items"));
-        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(id).Slots.ContainsKey("parts"), Is.False);
+        Assert.That(Load(id)!.Slots.ContainsKey("parts"), Is.False);
     }
 
     [Test]
     public void E1_SchemaCheckRefusesTwoLinesInALineField() {
-        var result = Save("dockit-brief", """{ "set": { "idea.title": "two\nlines" } }""");
+        var result = Save("dockit-brief", """{ "idea.title": "two\nlines" }""");
         Assert.That(result.Errors["idea"], Has.Some.Contains("/title"));
     }
 
@@ -49,7 +49,7 @@ public sealed class UseCaseTests : StoreFixture {
     public void E2_AValueChangeInAnotherDocumentShowsAtTheNextRender() {
         Assert.That(Render("dockit-brief"), Does.Contain("The lead of DocKit is Ana."));
 
-        Save("dockit", """{ "props": { "Lead": "Bea" } }""");
+        Save("dockit", """{ "props.Lead": "Bea" }""");
 
         Assert.That(Render("dockit-brief"), Does.Contain("The lead of DocKit is Bea."));
     }
@@ -70,7 +70,7 @@ public sealed class UseCaseTests : StoreFixture {
     [Test]
     public void E3_EachDocumentGetsTheSameRenderOfABlock() {
         var id = NewBrief("Export spike");
-        Save(id, $$"""{ "slots": { "idea": {{Idea}} } }""");
+        Save(id, $$"""{ "idea": {{Idea}} }""");
 
         var html = Render(id, "html");
 
@@ -87,7 +87,7 @@ public sealed class UseCaseTests : StoreFixture {
     [Test]
     public void E4_APatchChangesOnlyTheGivenField() {
         var result = Save("dockit-brief",
-            """{ "set": { "idea.topics[0].text": "Each block has a schema and renders." } }""");
+            """{ "idea.topics[0].text": "Each block has a schema and renders." }""");
 
         Assert.That(result.Ok, Is.True);
         var md = Render("dockit-brief");
@@ -97,7 +97,7 @@ public sealed class UseCaseTests : StoreFixture {
     [Test]
     public void E4_APatchCanAddAListItem() {
         var result = Save("dockit-brief",
-            """{ "set": { "idea.topics[2]": { "subtitle": "Views", "text": "Filter and sort." } } }""");
+            """{ "idea.topics[2]": { "subtitle": "Views", "text": "Filter and sort." } }""");
         Assert.That(result.Ok, Is.True);
         Assert.That(Render("dockit-brief"), Does.Contain("**Views**"));
     }

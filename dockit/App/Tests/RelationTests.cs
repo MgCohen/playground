@@ -1,8 +1,9 @@
 namespace DocKit.Tests;
 
-using DocKit.Features.Relations.Slices.Backlinks;
-using DocKit.Features.Relations.Slices.View;
-using DocKit.Plugins.Store.Domain;
+using DocKit.Plugins.Cli.Domain;
+using DocKit.Features.Documents.Slices.Backlinks;
+using DocKit.Features.Documents.Slices.View;
+using DocKit.Features.Documents.Domain;
 
 public sealed class RelationTests : StoreFixture {
     [Test]
@@ -19,7 +20,7 @@ public sealed class RelationTests : StoreFixture {
         NewBrief("Second brief", effort: 3);
         Assert.That(Row("DocKit"), Is.EqualTo(new[] { "DocKit", "Ana", "Active", "2", "8" }));
 
-        Save("Second brief", """{ "props": { "Effort": 10 } }""");
+        Save("Second brief", """{ "props.Effort": 10 }""");
         Assert.That(Row("DocKit")[4], Is.EqualTo("15"));
     }
 
@@ -36,7 +37,7 @@ public sealed class RelationTests : StoreFixture {
 
     [Test]
     public void ATextReferenceCanShowARollup() {
-        Save("dockit-brief", """{ "set": { "idea.topics[0].text": "{{DocKit.Briefs}} briefs use this project." } }""");
+        Save("dockit-brief", """{ "idea.topics[0].text": "{{DocKit.Briefs}} briefs use this project." }""");
         Assert.That(Render("dockit-brief"), Does.Contain("1 briefs use this project."));
     }
 
@@ -45,17 +46,17 @@ public sealed class RelationTests : StoreFixture {
         NewBrief("Twin");
         NewBrief("Twin");
 
-        var result = Save("dockit-brief", """{ "set": { "idea.topics[0].text": "See {{Twin.Status}}." } }""");
+        var result = Save("dockit-brief", """{ "idea.topics[0].text": "See {{Twin.Status}}." }""");
         Assert.That(result.Errors["idea"].Single(), Does.Contain("ambiguous"));
 
-        result = Save("dockit-brief", """{ "set": { "idea.topics[0].text": "Effort {{twin-2.Effort}}." } }""");
+        result = Save("dockit-brief", """{ "idea.topics[0].text": "Effort {{twin-2.Effort}}." }""");
         Assert.That(result.Ok, Is.True);
     }
 
     [Test]
     public void AReferenceCycleStopsWithAMarker() {
-        Save("dockit", """{ "props": { "Status": "see {{DocKit brief.Status}}" } }""");
-        Save("dockit-brief", """{ "props": { "Status": "see {{DocKit.Status}}" } }""");
+        Save("dockit", """{ "props.Status": "see {{DocKit brief.Status}}" }""");
+        Save("dockit-brief", """{ "props.Status": "see {{DocKit.Status}}" }""");
 
         var status = Sheet("dockit-brief").Props.Single(p => p.Name == "Status");
         Assert.That(status.Shows, Does.Contain("[cycle]"));
@@ -63,7 +64,7 @@ public sealed class RelationTests : StoreFixture {
 
     [Test]
     public void AMissingDocumentShowsAMarker() {
-        Save("dockit-brief", """{ "set": { "idea.topics[0].text": "Lead {{DocKit.Lead}}." } }""");
+        Save("dockit-brief", """{ "idea.topics[0].text": "Lead {{DocKit.Lead}}." }""");
         File.Delete(Path.Combine(Root, "docs", "dockit.json"));
         Restart();
 
@@ -92,7 +93,7 @@ public sealed class RelationTests : StoreFixture {
 
     [Test]
     public void ARollupCannotBeSet() {
-        var result = Save("dockit", """{ "props": { "Briefs": 4 } }""");
+        var result = Save("dockit", """{ "props.Briefs": 4 }""");
         Assert.That(result.Errors["props.Briefs"].Single(), Does.Contain("rollup"));
     }
 

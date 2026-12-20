@@ -1,11 +1,12 @@
 namespace DocKit.Features.Documents.Domain;
 
+using DocKit.Plugins.Cli.Domain;
 using System.Text.Json.Nodes;
-using DocKit.Plugins.Store.Domain;
-using DocKit.Plugins.Store.Domain.Shared;
+using DocKit.Features.Documents.Domain;
+using DocKit.Features.Documents.Domain.Shared;
 
 public sealed class SlotWriter(ILibrary library, ISchemaCheck checker, Tokens tokens) {
-    public List<string> Write(DocumentRecord doc, SlotDef slot, JsonObject content) {
+    public List<string> Write(Document doc, SlotDef slot, JsonObject content) {
         JsonObject parsed;
         try {
             parsed = Parse(library.Block(slot.Block).Schema, content.DeepClone().AsObject());

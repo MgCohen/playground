@@ -1,26 +1,21 @@
 namespace DocKit.Features.Documents.Slices.SaveDocument;
 
 using DocKit.Features.Documents.Domain;
-using DocKit.Plugins.Store.Domain;
-using DocKit.Plugins.Store.Handlers.Requests;
-using DocKit.Plugins.Store.Infrastructure;
+using DocKit.Plugins.Cli.Domain;
+using DocKit.Plugins.Cli.Handlers.Requests;
+using DocKit.Plugins.Cli.Infrastructure;
+using Umpire.Vsa.Infrastructure;
 
-sealed class SaveDocumentHandler(DocumentFiles files, SqliteIndex index, IDocs docs, DocumentChanges changes)
+sealed class SaveDocumentHandler(IDocs docs, IRepository<Document, string> repository, DocumentEditor editor)
     : DocKitHandler<SaveDocumentRequest, SaveDocumentResponse> {
-    protected override SaveDocumentResponse Handle(SaveDocumentRequest request) {
-        var doc = files.Get(docs.One(request.Doc));
-        var result = changes.Apply(doc, ChangesOf(request));
+    protected override async Task<SaveDocumentResponse> Handle(SaveDocumentRequest request, CancellationToken ct) {
+        var id = docs.One(request.Doc);
+        var doc = await repository.GetAsync(id, ct) ?? throw new DocKitException($"No document '{id}'.");
+        var result = editor.Apply(doc, TextInput.ReadObject(request.Changes));
         if (result.Saved.Count > 0) {
-            index.Update(doc, files.Save(doc));
+            repository.Add(doc);
+            await repository.SaveChangesAsync(ct);
         }
         return new(doc.Id, result.Saved, result.Errors);
-    }
-
-    static ChangeSet ChangesOf(SaveDocumentRequest request) {
-        if (request.Field is { } field) {
-            return ChangeSet.FromField(field, request.Value ?? throw new DocKitException("A field needs a value."));
-        }
-        var data = request.Data ?? Console.In.ReadToEnd();
-        return ChangeSet.FromJson(File.Exists(data) ? File.ReadAllText(data) : data);
     }
 }

@@ -1,40 +1,25 @@
 namespace DocKit.Features.Documents.Slices.NewDocument;
 
-using System.Text.RegularExpressions;
 using DocKit.Features.Documents.Domain;
-using DocKit.Plugins.Store.Domain;
-using DocKit.Plugins.Store.Handlers.Requests;
-using DocKit.Plugins.Store.Infrastructure;
+using DocKit.Plugins.Cli.Domain;
+using DocKit.Plugins.Cli.Handlers.Requests;
+using DocKit.Plugins.Cli.Infrastructure;
+using Umpire.Vsa.Infrastructure;
 
-sealed partial class NewDocumentHandler(ILibrary library, DocumentFiles files, SqliteIndex index, PropValues props)
+sealed class NewDocumentHandler(
+    ILibrary library, IDocs docs, IRepository<Document, string> repository, DocumentEditor editor)
     : DocKitHandler<NewDocumentRequest, NewDocumentResponse> {
-    protected override NewDocumentResponse Handle(NewDocumentRequest request) {
+    protected override async Task<NewDocumentResponse> Handle(NewDocumentRequest request, CancellationToken ct) {
         var template = library.Template(request.Template);
-        var doc = new DocumentRecord {
-            Id = NewId(request.Title),
-            Template = template.Id,
-            Title = request.Title,
-            Context = TextOf(request.Context),
-        };
-        foreach (var (name, values) in ChangeSet.PropsFromText(request.Props)) {
-            props.Set(doc, DocumentChanges.PropOf(template, name), values);
+        var id = Document.NewId(request.Title, taken => docs.Get(taken) is not null);
+        var context = request.Context is null ? "" : TextInput.Read(request.Context);
+        var doc = new Document(id, template.Id, request.Title, context);
+        var result = request.Changes is null ? null : editor.Apply(doc, TextInput.ReadObject(request.Changes));
+        if (result is { Errors.Count: > 0 }) {
+            throw new DocKitException(string.Join(" ", result.Errors.SelectMany(e => e.Value)));
         }
-        index.Update(doc, files.Save(doc));
+        repository.Add(doc);
+        await repository.SaveChangesAsync(ct);
         return new(doc.Id, template.Id, [.. template.Slots.Select(s => s.Id)]);
-    }
-
-    static string TextOf(string? context) =>
-        context is not null && File.Exists(context) ? File.ReadAllText(context) : context ?? "";
-
-    [GeneratedRegex("[^a-z0-9]+")]
-    private static partial Regex NotSlug();
-
-    string NewId(string title) {
-        var slug = NotSlug().Replace(title.ToLowerInvariant(), "-").Trim('-');
-        var id = slug;
-        for (var n = 2; files.Exists(id); n++) {
-            id = $"{slug}-{n}";
-        }
-        return id;
     }
 }

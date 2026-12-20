@@ -5,7 +5,7 @@ A minimal C# spike of DocKit: each document is data, a list of filled blocks. On
 - **Source:** the DocKit spec (capabilities C1 to C24, use cases E1 to E6) and the DocKit relations spike.
 - **Result:** the two user flows work: fill a document from a dump, and adjust parts of it. 23 NUnit tests pass: one for each use case or relation rule, and one architecture test.
 - **Engine:** the app runs on the Umpire engine of vsa-template (`App<VsaKernel>`, `ConsoleHost`), version 0.2.0-preview.42. The rule engine checks each build, with `umpire.check.mode = "Error"`.
-- **Size:** about 1,570 lines of C# in 78 source files, 1 root project, 1 test project. The engine rules give one type in each file and three files in each slice.
+- **Size:** about 1,600 lines of C# in 77 source files, 1 root project, 1 test project. The engine rules give one type in each file and three files in each slice.
 
 ## Two user flows
 
@@ -25,8 +25,14 @@ flowchart LR
 
 | Flow | Commands of the agent |
 |---|---|
-| Fill a document | `new`, `sheet`, `save --data` (all slots), `save --data` (failed slots only) |
-| Adjust a document | `sheet`, `save --data` (patch with `set`) or `save --field <path> --value <value>` |
+| Fill a document | `new`, `sheet`, `save` (all slots), `save` (failed slots only) |
+| Adjust a document | `sheet`, `save` (only the changed paths) |
+
+A change is one JSON map from path to value. A path is `title`, `props.<Name>`, a slot id (all content of the slot), or a field path in a slot:
+
+```json
+{ "title": "DocKit core", "props.Lead": "Bea", "parts": { "title": "...", "pillars": [] }, "idea.topics[1].text": "..." }
+```
 
 Each command is one request. The console host of Umpire selects the request by its name, and gives each `--option` to the request parameter with the same name. Example: `dockit render --doc dockit-brief --format md --store store`. The store folder comes from `--store`, else `$DOCKIT_STORE`, else `./store`.
 
@@ -34,7 +40,7 @@ Run both flows on a copy of the sample store: `./demo.sh`. Run the tests: `dotne
 
 ## Layout
 
-The spike is an Umpire app with the VSA pack: one root project, one folder for each module, one folder for each slice. A slice has three files: request, response and handler. The handlers derive from `DocKitHandler`, which prints the response and changes a `DocKitException` into an error result. The plugin module `Store` holds the shared domain and the infrastructure. Each feature module uses it.
+The spike is an Umpire app with the VSA pack. DocKit is one bounded context, so it has one feature module, `Documents`. Each slice has three files: request, response and handler. A handler is only an entry point: it reads the input, calls the domain, and saves through the repository.
 
 ```
 dockit/
@@ -44,40 +50,33 @@ dockit/
 ├─ App/
 │  ├─ Program.cs            AppBuilder<DocKitApp>.WithHost(new ConsoleHost(args)).Run()
 │  ├─ DocKitApp.cs          App<VsaKernel>
-│  ├─ Features/
-│  │  ├─ Library/           Slices: ListLibrary (library)
-│  │  ├─ Documents/         Domain: ChangeSet, DocumentChanges, PropValues, SlotWriter
-│  │  │                     Slices: NewDocument (new), SaveDocument (save)
-│  │  ├─ Render/            Domain: HumanOutput, AgentOutput; Domain/Shared: AgentDoc and its parts
-│  │  │                     Slices: RenderDocument (render), FillSheet (sheet)
-│  │  └─ Relations/         Slices: Backlinks (backlinks), View (view)
-│  ├─ Plugins/Store/
-│  │  ├─ Domain/Shared/     TemplateDef, PropDef, SlotDef, BlockDef, FieldDef, ...
-│  │  ├─ Domain/            DocumentRecord, RichText, PropValue, Tokens, Resolver, JsonPaths,
+│  ├─ Features/Documents/
+│  │  ├─ DocumentsModule.cs registers the services of the module
+│  │  ├─ Domain/            Document (entity), DocumentEditor, PropValues, SlotWriter, DocReader,
+│  │  │                     Tokens, Resolver, HumanOutput, AgentOutput, RichText, PropValue, JsonPaths,
 │  │  │                     ILibrary, IDocs, ISchemaCheck, IRenders
-│  │  ├─ Infrastructure/    files, SQLite index, schema check, Mustache renders
-│  │  └─ Handlers/Requests/ DocKitHandler (base of each handler)
+│  │  ├─ Domain/Shared/     TemplateDef, PropDef, SlotDef, BlockDef, FieldDef, AgentDoc and its parts
+│  │  ├─ Infrastructure/    DocumentRepository (IRepository<Document, string>), DocumentFolder,
+│  │  │                     LibraryFiles, SQLite index, schema check, Mustache renders
+│  │  └─ Slices/            ListLibrary (library), NewDocument (new), SaveDocument (save),
+│  │                        RenderDocument (render), FillSheet (sheet), Backlinks, View
+│  ├─ Plugins/Cli/          DocKitHandler (base of each handler), DocKitException, JsonText, TextInput
 │  └─ Tests/                DocKit.Tests.csproj (NUnit, Umpire.Testing)
 ├─ agent/                   skills: fill.md, adjust.md
 ├─ store/                   sample library, templates, formats, documents
 └─ examples/                a dump and the agent files of the demo
 ```
 
-| Class | One job |
-|---|---|
-| `SaveDocumentHandler` | Reads the change set, applies it, saves the file and the index |
-| `ChangeSet` | Reads the JSON of the agent, or one field and value |
-| `DocumentChanges` | Applies title, properties, slots and patches. Gives errors for each slot |
-| `SlotWriter` | Parses tokens and checks one slot |
-| `PropValues` | Converts one property value (link, number, text) |
-| `SqliteIndex` | Keeps the index in step with the files |
-| `IndexWriter` | Writes the rows and refs of one document |
-| `Rollups` | Calculates the stored rollups of one document |
-| `IndexQueries` | All reads of the index |
+| Layer | Holds | Example |
+|---|---|---|
+| Domain | The rules of DocKit | `Document.NewId` (id from title), `DocumentEditor.Apply` (one change map), `DocReader.Prop` (link titles, rollups) |
+| Infrastructure | Only the details of storage and libraries | JSON files, SQLite, JsonSchema.Net, Stubble |
+| Slices | Entry points | `SaveDocumentHandler`: find, apply, save |
+| Plugin `Cli` | Base types of each layer | `DocKitHandler` prints the response and changes a `DocKitException` into an error result |
 
 The rules of the engine that shape the code:
 
-- A Domain class does not use Infrastructure. So the feature domains use interfaces of the plugin domain (`ILibrary`, `ISchemaCheck`, `IRenders`, `IDocs`), and the plugin infrastructure gives the implementations.
+- A Domain class does not use Infrastructure. So the domain uses interfaces (`ILibrary`, `ISchemaCheck`, `IRenders`, `IDocs`), and the infrastructure gives the implementations.
 - A response uses only the published domain (`Domain/Shared/`). So the definitions and the agent output are in `Domain/Shared/`.
 - No comments in C# code, one type in each file, 120 characters in a line, 40 lines in a method.
 
@@ -113,8 +112,8 @@ dotnet restore DocKit.slnx --configfile <config with the feed folder and nuget.o
       "text": [ "The lead of ", { "$ref": "dockit", "prop": "title" }, " is ", { "$ref": "dockit", "prop": "j_lead" }, "." ] } ] } } }
 ```
 
-- **Typed records** hold each shape that the code knows: `TemplateDef`, `BlockDef`, `FieldDef`, `DocumentRecord`, `PropValue`, `RichText`. The JSON reader makes them one time, at the edge.
-- **JSON nodes** hold only slot content, because a block gives its shape at run time. Only `SlotWriter`, `DocumentChanges`, `ChangeSet`, `SchemaChecker`, the two outputs and `IndexWriter` read slot content.
+- **Typed records** hold each shape that the code knows: `TemplateDef`, `BlockDef`, `FieldDef`, `Document`, `PropValue`, `RichText`. The JSON reader makes them one time, at the edge.
+- **JSON nodes** hold only slot content, because a block gives its shape at run time. Only `SlotWriter`, `DocumentEditor`, `SchemaChecker`, the two outputs and `IndexWriter` read slot content.
 - A **property** has a fixed id. The index has one column for each property id. Views, rollups and `$ref` read properties.
 - A **slot** holds block data. A text field is a string, or a list of parts with `$ref`.
 - A **block schema** uses a short form: `line`, `text`, `number`, `bool`, `list`, `block`. The `block` type puts a child block in a field. The checker compiles the short form to JSON Schema.
@@ -145,7 +144,7 @@ dotnet restore DocKit.slnx --configfile <config with the feed folder and nuget.o
 
 ## Limits of the spike
 
-- The console host reads `--name value` only. A value that starts with `-` is lost, so `save` reads stdin when it has no `--data` and no `--field`. A flag needs a value, for example `--desc true`.
+- The console host reads `--name value` only. A value that starts with `-` is lost, so `save` reads stdin when it has no `--changes`. A flag needs a value, for example `--desc true`.
 - A command line with no command name stops with a stack trace from the console host.
 - A slot cannot change its block yet. A block change (E4) needs a refill command that reads the kept context.
 - A rollup of a rollup is not calculated. A rollup updates one level only.
