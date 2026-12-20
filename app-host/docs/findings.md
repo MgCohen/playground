@@ -60,4 +60,6 @@ The host is selected in three layers. This follows prior art: Microsoft's MCP sa
 
 Rejected: a flag on each command, an inference from the input, and one entry project for each host.
 
+Open: the format of the build layer. The user prefers a manifest file to the `AppHostTargets` property; check it later.
+
 Open: in the own repository, ship the targets file in a NuGet package (`build/` folder) or as a `dotnet new` template.
