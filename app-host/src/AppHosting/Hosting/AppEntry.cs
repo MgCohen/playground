@@ -11,9 +11,17 @@ public static class AppEntry {
     /// <summary>The environment variable that selects the host.</summary>
     public const string Variable = "APPHOST_HOST";
 
-    /// <summary>Selects the host from <see cref="Variable"/> and runs the app on it. Exit code 2 if the selection fails.</summary>
-    public static Task<int> Run<TApp>(string[] args, params HostOption[] hosts) where TApp : App =>
-        Run<TApp>(args, Environment.GetEnvironmentVariable(Variable), hosts);
+    static readonly List<HostOption> registered = [];
+
+    /// <summary>The hosts in this artifact. The build registers them from the manifest.</summary>
+    public static IReadOnlyList<HostOption> Hosts => registered;
+
+    /// <summary>Adds hosts to the artifact. The code that the build writes calls it once, at load.</summary>
+    public static void Register(params HostOption[] hosts) => registered.AddRange(hosts);
+
+    /// <summary>Selects a registered host from <see cref="Variable"/> and runs the app on it. Exit code 2 if the selection fails.</summary>
+    public static Task<int> Run<TApp>(string[] args) where TApp : App =>
+        Run<TApp>(args, Environment.GetEnvironmentVariable(Variable), [.. registered]);
 
     /// <summary>Runs the app on the host with this name. With one host, the name is optional.</summary>
     public static async Task<int> Run<TApp>(string[] args, string? name, params HostOption[] hosts) where TApp : App {

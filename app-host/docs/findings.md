@@ -1,6 +1,6 @@
 # Spike findings
 
-The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 37 tests pass: each host, the host selector, the lifecycle, the metadata, and each swap (container, scope, converter, stages).
+The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 41 tests pass: each host, the host selection, the lifecycle, the metadata, and each swap (container, scope, converter, stages).
 
 ## What moved, and how it changed
 
@@ -53,13 +53,15 @@ The core is about 1,500 lines. Each host class is 30 to 60 lines; all source wit
 
 The host is selected in three layers. This follows prior art: Microsoft's MCP sample (one entry, `--http` or the `UseHttp` variable), AWS Lambda hosting (one app, the host comes from the environment) and ASP.NET Core hosting startup assemblies (a variable at deploy time).
 
-- Build: `AppHostTargets` in the entry project gives the hosts of the artifact. `build/AppHosting.Entry.targets` references only those host projects and writes the entry into `obj`. A console-only artifact has no ASP.NET Core or MCP files.
+- Build: the manifest `apphost.json` gives the hosts of the artifact. `build/AppHosting.Entry.targets` reads it at evaluation (so restore sees the host references), references only those host projects, and writes a module initializer into `obj` that registers them in `AppEntry`. `-p:AppHostTargets=Console` overrides it. A console-only artifact has no ASP.NET Core or MCP files.
 - Run: `APPHOST_HOST` selects the host. It is set one time in the deploy (Dockerfile, MCP client config, launch profile), not on each command.
-- Entry: `AppEntry.Run<TApp>(args, hosts)` selects and runs. It does not infer the host from the input. Several hosts and no variable, or an unknown name, is an error with exit code 2.
+- Entry: `Program.cs` is one line, `AppEntry.Run<TApp>(args)`. It selects and runs. It does not infer the host from the input. Several hosts and no variable, or an unknown name, is an error with exit code 2.
 - A holder of the app (Unity shell, test) uses `LocalHost` in code.
 
 Rejected: a flag on each command, an inference from the input, and one entry project for each host.
 
-Open: the format of the build layer. The user prefers a manifest file to the `AppHostTargets` property; check it later.
+The app is one project: `Core/` (the library), `AppHost/` (app class, descriptors), `apphost.json` and `Program.cs`. `Core/` stays free of AppHost by convention only; a separate library project is still possible.
+
+Spike limit: MSBuild reads the manifest with a regular expression, so only the `"hosts"` list is read. The own repository can read it with a build task, or ship the import as an MSBuild SDK (`<Project Sdk="AppHosting.Sdk">`).
 
 Open: in the own repository, ship the targets file in a NuGet package (`build/` folder) or as a `dotnet new` template.

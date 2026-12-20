@@ -2,7 +2,7 @@ namespace AppHosting.Tests;
 
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
-using Calculator.App;
+using Calculator.AppHost;
 using Microsoft.Extensions.DependencyInjection;
 
 // Each default is a choice: the container, the scope, the converter, and the pipeline stages.

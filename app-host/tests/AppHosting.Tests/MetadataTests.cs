@@ -1,6 +1,6 @@
 namespace AppHosting.Tests;
 
-using Calculator.App;
+using Calculator.AppHost;
 using Microsoft.Extensions.DependencyInjection;
 
 public class MetadataTests {

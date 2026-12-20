@@ -1,6 +1,6 @@
 namespace AppHosting.Tests;
 
-using Calculator.App;
+using Calculator.AppHost;
 
 // The code that holds the app sends with app.SendAsync. It needs no reference to the host.
 public class LocalTests {

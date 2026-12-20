@@ -1,37 +1,42 @@
 <Project>
   <!--
-    Makes the entry project of an app. The project sets two properties and writes no code:
-      AppHostApp      the full name of the app class (a subclass of AppHosting.App)
-      AppHostTargets  the hosts in the artifact, for example "Console;Web". Empty: all hosts.
-    The build references only those host projects and writes Program:
-      AppEntry.Run<AppHostApp>(args, one HostOption for each target)
-    At run time, APPHOST_HOST selects the host. With one target, it is optional.
-    Import this file at the end of the entry project.
+    Makes an app project an entry. Import this file at the end of the project.
+    The manifest apphost.json, next to the project, gives the hosts in the artifact:
+      { "hosts": ["Console", "Web"] }
+    No manifest, or no "hosts": all hosts. A publish can override it: -p:AppHostTargets=Console
+    The build references only those host projects and writes one file that registers them in AppEntry.
+    Program.cs stays one line: return await AppEntry.Run<MyApp>(args);
+    At run time, APPHOST_HOST selects the host. With one host, it is optional.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AppHostTargets Condition="'$(AppHostTargets)' == ''">Console;Pipe;Web;Mcp</AppHostTargets>
+    <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
     <AppHostHostsDir>$(MSBuildThisFileDirectory)../../</AppHostHostsDir>
+    <!-- Read at evaluation, so that restore sees the host references. -->
+    <_AppHostJson Condition="Exists('$(AppHostManifest)')">$([System.IO.File]::ReadAllText('$(AppHostManifest)'))</_AppHostJson>
+    <_AppHostList Condition="'$(AppHostTargets)' == '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_AppHostJson)', '&quot;hosts&quot;\s*:\s*\['))">$([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostJson)', '(?s)^.*"hosts"\s*:\s*\[([^\]]*)\].*$', '$1'))</_AppHostList>
+    <AppHostTargets Condition="'$(AppHostTargets)' == '' and '$(_AppHostList)' != ''">$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostList)', '[\s"]', '').Replace(',', ';'))))</AppHostTargets>
+    <AppHostTargets Condition="'$(AppHostTargets)' == ''">Console;Pipe;Web;Mcp</AppHostTargets>
   </PropertyGroup>
 
   <ItemGroup>
     <AppHostTarget Include="$(AppHostTargets)" />
     <ProjectReference Include="@(AppHostTarget->'$(AppHostHostsDir)AppHosting.%(Identity)/AppHosting.%(Identity).csproj')" />
+    <None Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
   </ItemGroup>
 
-  <Target Name="AppHostWriteEntry" BeforeTargets="CoreCompile">
-    <Error Condition="'$(AppHostApp)' == ''" Text="Set AppHostApp to the full name of the app class." />
+  <Target Name="AppHostWriteRegistration" BeforeTargets="CoreCompile">
     <Error Condition="!Exists('$(AppHostHostsDir)AppHosting.%(AppHostTarget.Identity)/AppHosting.%(AppHostTarget.Identity).csproj')"
-           Text="The host target '%(AppHostTarget.Identity)' does not exist. The targets are: Console, Pipe, Web, Mcp." />
+           Text="The host '%(AppHostTarget.Identity)' in $(AppHostManifest) does not exist. The hosts are: Console, Pipe, Web, Mcp." />
     <PropertyGroup>
-      <AppHostEntryFile>$(IntermediateOutputPath)AppHostEntry.g.cs</AppHostEntryFile>
+      <AppHostRegistrationFile>$(IntermediateOutputPath)AppHostRegistration.g.cs</AppHostRegistrationFile>
       <AppHostOptions>@(AppHostTarget->'new global::AppHosting.HostOption("%(Identity)", a => new global::AppHosting.Hosts.%(Identity)Host(a))', ', ')</AppHostOptions>
     </PropertyGroup>
-    <WriteLinesToFile File="$(AppHostEntryFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
-                      Lines="// Written by AppHosting.Entry.targets. Do not edit.;return await global::AppHosting.AppEntry.Run&lt;global::$(AppHostApp)&gt;(args, $(AppHostOptions))%3B" />
+    <WriteLinesToFile File="$(AppHostRegistrationFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="// Written by AppHosting.Entry.targets from the manifest. Do not edit.;#pragma warning disable CA2255;file static class AppHostRegistration {;    [global::System.Runtime.CompilerServices.ModuleInitializer];    internal static void Register() => global::AppHosting.AppEntry.Register($(AppHostOptions))%3B;}" />
     <ItemGroup>
-      <Compile Include="$(AppHostEntryFile)" />
-      <FileWrites Include="$(AppHostEntryFile)" />
+      <Compile Include="$(AppHostRegistrationFile)" />
+      <FileWrites Include="$(AppHostRegistrationFile)" />
     </ItemGroup>
   </Target>
 </Project>

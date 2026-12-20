@@ -5,7 +5,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AppHosting.Hosts;
-using Calculator.App;
+using Calculator.AppHost;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 

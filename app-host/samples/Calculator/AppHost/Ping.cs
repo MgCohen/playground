@@ -1,4 +1,4 @@
-namespace Calculator.App;
+namespace Calculator.AppHost;
 
 using AppHosting;
 
