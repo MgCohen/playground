@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using DocKit.Features.Documents.Domain;
 using DocKit.Host;
 using DocKit.Plugins.Store;
 using DocKit.Plugins.Text;
@@ -12,21 +11,21 @@ public sealed record GetFieldRequest(string Address) : IRequest<GetFieldResponse
 
 public sealed record GetFieldResponse(string Address, JsonNode? Value, string? Shows);
 
-public sealed class GetFieldHandler(FileStore store, DocumentEdits edits, Tokens tokens, Resolver resolver, IDocs docs)
+public sealed class GetFieldHandler(LibraryFiles library, DocumentFiles files, Tokens tokens, Resolver resolver, IDocs docs)
     : IHandler<GetFieldRequest, GetFieldResponse>
 {
     public GetFieldResponse Handle(GetFieldRequest request)
     {
         var (docRef, path) = JsonPaths.Address(request.Address);
-        var id = edits.Resolve(docRef);
-        var doc = store.Get(id);
+        var id = docs.One(docRef);
+        var doc = files.Get(id);
         if (path == "") return new(request.Address, doc, null);
 
         JsonNode? raw;
         if (path == "title") raw = Doc.Title(doc);
         else if (path.StartsWith("props."))
         {
-            var def = store.Template(Doc.Template(doc)).Prop(path[6..]) ?? throw new DocKitException($"No property '{path[6..]}'.");
+            var def = library.Template(Doc.Template(doc)).Prop(path[6..]) ?? throw new DocKitException($"No property '{path[6..]}'.");
             raw = docs.Prop(id, def.Id);
         }
         else raw = JsonPaths.Get(Doc.Slots(doc), path);

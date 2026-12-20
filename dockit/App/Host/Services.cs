@@ -15,22 +15,21 @@ public static class Services
     public static ServiceProvider ForStore(string root)
     {
         var s = new ServiceCollection();
-        s.AddSingleton(new FileStore(root));
-        s.AddSingleton<SchemaChecker>();
-        s.AddSingleton<SqliteIndex>();
-        s.AddSingleton<IDocs, DocLookup>();
-        s.AddSingleton<Tokens>();
-        s.AddSingleton<Resolver>();
-        s.AddSingleton<Mustache>();
+        s.AddSingleton(new StoreFolder(root));
+        s.AddSingleton<LibraryFiles>().AddSingleton<DocumentFiles>();
+        s.AddSingleton<SchemaCompiler>().AddSingleton<SchemaChecker>();
+        s.AddSingleton<IndexDb>().AddSingleton<IndexTables>().AddSingleton<IndexWriter>().AddSingleton<Rollups>()
+         .AddSingleton<Freshness>().AddSingleton<SqliteIndex>().AddSingleton<IndexQueries>().AddSingleton<IDocs, DocLookup>();
+        s.AddSingleton<Tokens>().AddSingleton<Resolver>().AddSingleton<Mustache>();
+        s.AddSingleton<PropValues>().AddSingleton<SlotWriter>().AddSingleton<HumanOutput>().AddSingleton<AgentOutput>();
         s.AddSingleton<Bus>();
-        s.AddSingleton<DocumentEdits>();
-        s.AddSingleton<HumanOutput>();
-        s.AddSingleton<AgentOutput>();
 
         foreach (var type in typeof(Services).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false }))
             foreach (var i in type.GetInterfaces().Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IHandler<,>)))
                 s.AddTransient(i, type);
 
-        return s.BuildServiceProvider();
+        var provider = s.BuildServiceProvider();
+        provider.GetRequiredService<SqliteIndex>(); // Checks the index at start, and rebuilds it if it is stale.
+        return provider;
     }
 }

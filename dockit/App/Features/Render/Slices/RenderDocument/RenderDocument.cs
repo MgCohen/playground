@@ -1,4 +1,3 @@
-using System.Text.Json;
 using DocKit.Features.Render.Domain;
 using DocKit.Host;
 using DocKit.Plugins.Store;
@@ -11,14 +10,14 @@ public sealed record RenderDocumentRequest(string Doc, string Format) : IRequest
 
 public sealed record RenderDocumentResponse(string Doc, string Format, string Content);
 
-public sealed class RenderDocumentHandler(FileStore store, IDocs docs, HumanOutput human, AgentOutput agent)
+public sealed class RenderDocumentHandler(DocumentFiles files, IDocs docs, HumanOutput human, AgentOutput agent)
     : IHandler<RenderDocumentRequest, RenderDocumentResponse>
 {
     public RenderDocumentResponse Handle(RenderDocumentRequest request)
     {
-        var doc = store.Get(docs.One(request.Doc));
+        var doc = files.Get(docs.One(request.Doc));
         var content = request.Format == "agent"
-            ? JsonSerializer.Serialize(agent.Build(doc), FileStore.Json)
+            ? JsonText.Write(agent.Build(doc))
             : human.Render(doc, request.Format);
         return new(Doc.Id(doc), request.Format, content);
     }

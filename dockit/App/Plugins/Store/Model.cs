@@ -42,3 +42,14 @@ public static class Doc
     public static JsonObject Props(JsonObject d) => (JsonObject)(d["props"] ??= new JsonObject());
     public static JsonObject Slots(JsonObject d) => (JsonObject)(d["slots"] ??= new JsonObject());
 }
+
+// One field of a block schema, with its value in the slot data (null if the data has none).
+public sealed record Field(string Name, string Type, JsonObject Def, JsonNode? Value)
+{
+    public JsonObject Of => Def["of"]!.AsObject();
+    public string Block => Def["block"]!.GetValue<string>();
+    public bool Optional => Def["optional"]?.GetValue<bool>() == true;
+
+    public static IEnumerable<Field> In(JsonObject schema, JsonNode? data = null) =>
+        schema.Select(kv => new Field(kv.Key, kv.Value!["type"]!.GetValue<string>(), kv.Value.AsObject(), data?[kv.Key]));
+}

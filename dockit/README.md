@@ -4,7 +4,7 @@ A minimal C# spike of DocKit: each document is data, a list of filled blocks. On
 
 - **Source:** the DocKit spec (capabilities C1 to C24, use cases E1 to E6) and the DocKit relations spike.
 - **Result:** the two user flows work: fill a document from a dump, and adjust parts of it. 22 NUnit tests pass, one for each use case or relation rule.
-- **Size:** about 1,500 lines of C#, 1 root project, 1 test project.
+- **Size:** about 1,700 lines of C#, 1 root project, 1 test project.
 
 ## Two user flows
 
@@ -31,29 +31,43 @@ Run both flows on a copy of the sample store: `./demo.sh`. Run the tests: `dotne
 
 ## Layout
 
-The spike uses the VSA shape of the vsa-template repository, with no Umpire packages: one root project, one folder for each feature, one folder for each slice. A slice holds its request, its response and its handler. `Bus` sends each request to the handler of its type.
+The spike uses the VSA shape of the vsa-template repository, with no Umpire packages: one root project, one folder for each feature, one folder for each slice. A slice holds its request, its response, its handler and its CLI command. `Bus` sends each request to the handler of its type. Each class has one job, and no class has more than 80 lines.
 
 ```
 dockit/
 ├─ DocKit.csproj            root project: compiles App/, except App/Tests/
 ├─ App/
-│  ├─ Host/                 Program.cs (CLI), Bus.cs, Services.cs
+│  ├─ Host/                 Program (CLI root), Cli (send and print), Bus, Services
 │  ├─ Features/
 │  │  ├─ Library/           Slices: ListBlocks, ListTemplates
-│  │  ├─ Documents/         Domain: DocumentEdits.  Slices: NewDocument, SaveDocument, GetField
-│  │  ├─ Render/            Domain: HumanOutput, AgentOutput.  Slices: RenderDocument
+│  │  ├─ Documents/         Domain: PropValues, SlotWriter, SlotChanges
+│  │  │                     Slices: NewDocument, SaveDocument (save, set), GetField
+│  │  ├─ Render/            Domain: HumanOutput, AgentOutput.  Slices: RenderDocument (render, sheet)
 │  │  └─ Relations/         Slices: Refs, Backlinks, View, Reindex
 │  ├─ Plugins/
-│  │  ├─ Store/             model records, JSON file store, field paths
-│  │  ├─ Schema/            block schema to JSON Schema (JsonSchema.Net)
-│  │  ├─ Text/              tokens and the $ref resolver
-│  │  ├─ Index/             SQLite typed index, refs, stored rollups
+│  │  ├─ Store/             StoreFolder, LibraryFiles, DocumentFiles, Model, Field, JsonPaths, JsonText
+│  │  ├─ Schema/            SchemaCompiler (short form to JSON Schema), SchemaChecker (JsonSchema.Net)
+│  │  ├─ Text/              Tokens, Resolver, IDocs
+│  │  ├─ Index/             IndexDb, IndexTables, IndexWriter, Rollups, Freshness,
+│  │  │                     SqliteIndex (rebuild, update), IndexQueries, DocLookup
 │  │  └─ Renders/           Mustache (Stubble)
 │  └─ Tests/                DocKit.Tests.csproj (NUnit)
 ├─ agent/                   skills: fill.md, adjust.md
 ├─ store/                   sample library, templates, formats, documents
 └─ examples/                a dump and the agent files of the demo
 ```
+
+| Class | One job |
+|---|---|
+| `SaveDocumentHandler` | Coordinates a save: title, properties, slots, index |
+| `SlotChanges` | Gives the new data of each slot from full slots and patches |
+| `SlotWriter` | Parses tokens and checks one slot |
+| `PropValues` | Converts one property value (link, number, text) |
+| `SqliteIndex` | Rebuild from all files, update after one save |
+| `IndexWriter` | Writes the rows and refs of one document |
+| `Rollups` | Calculates the stored rollups of one document |
+| `Freshness` | Finds a stale index at start |
+| `IndexQueries` | All reads of the index |
 
 ## Data model
 

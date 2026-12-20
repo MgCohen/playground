@@ -2,8 +2,8 @@ using System.Text.Json.Nodes;
 using DocKit.Features.Documents.Domain;
 using DocKit.Host;
 using DocKit.Plugins.Index;
-using DocKit.Plugins.Schema;
 using DocKit.Plugins.Store;
+using DocKit.Plugins.Text;
 
 namespace DocKit.Features.Documents.Slices.SaveDocument;
 
@@ -11,7 +11,7 @@ namespace DocKit.Features.Documents.Slices.SaveDocument;
 //   Slots  slot id -> all data of the slot (a fill)
 //   Set    "slot.path" -> one value (a patch, for example "idea.topics[1].text")
 //   Props  property name or id -> value; Title -> a rename
-// Each slot is checked alone. A slot that passes is saved; a slot that fails is kept as it was.
+// Each slot is checked alone. A slot that passes is saved; a slot that fails keeps its old data.
 public sealed record SaveDocumentRequest(string Doc, JsonObject? Slots = null, JsonObject? Set = null, JsonObject? Props = null, string? Title = null)
     : IRequest<SaveDocumentResponse>;
 
@@ -20,59 +20,38 @@ public sealed record SaveDocumentResponse(string Doc, List<string> Saved, Dictio
     public bool Ok => Errors.Count == 0;
 }
 
-public sealed class SaveDocumentHandler(FileStore store, SqliteIndex index, SchemaChecker schema, DocumentEdits edits)
+public sealed class SaveDocumentHandler(LibraryFiles library, DocumentFiles files, SqliteIndex index, IDocs docs, PropValues props, SlotWriter slots)
     : IHandler<SaveDocumentRequest, SaveDocumentResponse>
 {
     public SaveDocumentResponse Handle(SaveDocumentRequest request)
     {
-        var doc = store.Get(edits.Resolve(request.Doc));
-        var tpl = store.Template(Doc.Template(doc));
+        var doc = files.Get(docs.One(request.Doc));
+        var tpl = library.Template(Doc.Template(doc));
         var saved = new List<string>();
         var errors = new Dictionary<string, List<string>>();
 
-        if (request.Title is { } title) { doc["title"] = title; saved.Add("title"); }
-
-        foreach (var (name, value) in request.Props ?? [])
+        void Try(string key, Action write)
         {
-            var key = "props." + name;
-            try
-            {
-                var def = tpl.Prop(name) ?? throw new DocKitException($"'{name}' is not a property of '{tpl.Id}'.");
-                Doc.Props(doc)[def.Id] = edits.Prop(def, value);
-                saved.Add("props." + def.Name);
-            }
+            try { write(); saved.Add(key); }
             catch (DocKitException e) { errors[key] = [e.Message]; }
         }
 
-        var changed = new Dictionary<string, JsonNode?>();
-        foreach (var (slot, data) in request.Slots ?? [])
-            changed[slot] = data?.DeepClone();
-        foreach (var (address, value) in request.Set ?? [])
-        {
-            var dot = address.IndexOfAny(['.', '[']);
-            var slot = dot < 0 ? address : address[..dot];
-            var path = dot < 0 ? "" : address[dot..].TrimStart('.');
-            if (path == "") { changed[slot] = value?.DeepClone(); continue; }
-            var data = changed.GetValueOrDefault(slot) as JsonObject ?? Doc.Slots(doc)[slot]?.DeepClone() as JsonObject ?? new JsonObject();
-            try { JsonPaths.Set(data, path, value?.DeepClone()); changed[slot] = data; }
-            catch (DocKitException e) { errors[address] = [e.Message]; }
-        }
+        if (request.Title is { } title) Try("title", () => doc["title"] = title);
 
-        foreach (var (slot, data) in changed)
-        {
-            try
+        foreach (var (name, value) in request.Props ?? [])
+            Try("props." + name, () =>
             {
-                var def = tpl.Slot(slot) ?? throw new DocKitException($"'{slot}' is not a slot of '{tpl.Id}'.");
-                var parsed = edits.ParseTokens(def.Block, data);
-                var problems = schema.Check(def.Block, parsed);
-                if (problems.Count > 0) { errors[slot] = problems; continue; }
-                Doc.Slots(doc)[slot] = parsed;
-                saved.Add(slot);
-            }
-            catch (DocKitException e) { errors[slot] = [e.Message]; }
+                var def = tpl.Prop(name) ?? throw new DocKitException($"'{name}' is not a property of '{tpl.Id}'.");
+                Doc.Props(doc)[def.Id] = props.Convert(def, value);
+            });
+
+        foreach (var (slot, data) in SlotChanges.From(doc, request.Slots, request.Set, errors))
+        {
+            var problems = tpl.Slot(slot) is { } def ? slots.Write(doc, def, data) : [$"'{slot}' is not a slot of '{tpl.Id}'."];
+            if (problems.Count == 0) saved.Add(slot); else errors[slot] = problems;
         }
 
-        if (saved.Count > 0) index.Upsert(doc, store.Save(doc));
+        if (saved.Count > 0) index.Update(doc, files.Save(doc));
         return new(Doc.Id(doc), saved, errors);
     }
 }

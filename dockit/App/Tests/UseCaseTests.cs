@@ -28,7 +28,7 @@ public class UseCaseTests : StoreFixture
         Assert.That(result.Ok, Is.True, string.Join("; ", result.Errors.SelectMany(e => e.Value)));
         Assert.That(result.Saved, Is.EquivalentTo(new[] { "idea", "parts" }));
         Assert.That(Render(created.Id), Does.Contain("## Export of documents").And.Contain("| Notion | Slides |"));
-        Assert.That(new FileStore(Root).Get(created.Id)["context"]!.GetValue<string>(), Does.Contain("Notion"));
+        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(created.Id)["context"]!.GetValue<string>(), Does.Contain("Notion"));
     }
 
     [Test]
@@ -41,7 +41,7 @@ public class UseCaseTests : StoreFixture
 
         Assert.That(result.Saved, Is.EqualTo(new[] { "idea" }));
         Assert.That(result.Errors["parts"], Has.Some.Contains("at least 2 items"));
-        Assert.That(new FileStore(Root).Get(id)["slots"]!["parts"], Is.Null);
+        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(id)["slots"]!["parts"], Is.Null);
     }
 
     [Test]
@@ -115,7 +115,7 @@ public class UseCaseTests : StoreFixture
     public void E5_TheSheetGivesSlotInstructionFieldGuidesAndContext()
     {
         var id = NewBrief("Export spike");
-        var sheet = JsonSerializer.Deserialize<AgentDoc>(Bus.Send(new RenderDocumentRequest(id, "agent")).Content, FileStore.Json)!;
+        var sheet = JsonSerializer.Deserialize<AgentDoc>(Bus.Send(new RenderDocumentRequest(id, "agent")).Content, JsonText.Options)!;
 
         Assert.That(sheet.Context, Is.EqualTo("dump"));
         Assert.That(sheet.LibraryGuide, Does.Contain("Simplified Technical English"));

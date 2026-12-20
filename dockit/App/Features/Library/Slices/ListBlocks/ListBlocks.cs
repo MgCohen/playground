@@ -10,14 +10,10 @@ public sealed record BlockInfo(string Id, string? Use, string? Avoid, JsonObject
 
 public sealed record ListBlocksResponse(string LibraryGuide, List<BlockInfo> Blocks);
 
-public sealed class ListBlocksHandler(FileStore store) : IHandler<ListBlocksRequest, ListBlocksResponse>
+public sealed class ListBlocksHandler(LibraryFiles library) : IHandler<ListBlocksRequest, ListBlocksResponse>
 {
-    public ListBlocksResponse Handle(ListBlocksRequest request) => new(
-        store.LibraryGuide,
-        store.Blocks.Values.OrderBy(b => b.Id).Select(b => new BlockInfo(
-            b.Id,
-            b.Guide["use"]?.GetValue<string>(),
-            b.Guide["avoid"]?.GetValue<string>(),
-            b.Schema,
-            Directory.GetFiles(b.Folder, "*.mustache").Select(Path.GetFileNameWithoutExtension).OfType<string>().Order().ToArray())).ToList());
+    public ListBlocksResponse Handle(ListBlocksRequest request) => new(library.Guide, library.Blocks.Values.OrderBy(b => b.Id).Select(Info).ToList());
+
+    static BlockInfo Info(BlockDef b) => new(b.Id, b.Guide["use"]?.GetValue<string>(), b.Guide["avoid"]?.GetValue<string>(), b.Schema,
+        Directory.GetFiles(b.Folder, "*.mustache").Select(f => Path.GetFileNameWithoutExtension(f)!).Order().ToArray());
 }

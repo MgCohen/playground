@@ -11,7 +11,7 @@ public sealed record RefInfo(string Field, string Kind, string Target, string? T
 
 public sealed record RefsResponse(string Doc, List<RefInfo> Refs);
 
-public sealed class RefsHandler(SqliteIndex index, IDocs docs) : IHandler<RefsRequest, RefsResponse>
+public sealed class RefsHandler(IndexQueries index, IDocs docs) : IHandler<RefsRequest, RefsResponse>
 {
     public RefsResponse Handle(RefsRequest request)
     {

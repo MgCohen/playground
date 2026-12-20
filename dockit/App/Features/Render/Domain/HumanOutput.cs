@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using DocKit.Host;
 using DocKit.Plugins.Renders;
 using DocKit.Plugins.Store;
@@ -7,55 +8,43 @@ using DocKit.Plugins.Text;
 namespace DocKit.Features.Render.Domain;
 
 // HTML or Markdown for people: content only. Guides and slot instructions never go here.
-public sealed class HumanOutput(FileStore store, Mustache mustache, Resolver resolver, IDocs docs)
+// Each block renders with its own file; the page render of the format puts the blocks together.
+public sealed partial class HumanOutput(LibraryFiles library, Mustache mustache, Resolver resolver, IDocs docs)
 {
+    [GeneratedRegex(@"\n{3,}")]
+    private static partial Regex BlankLines();
+
     public string Render(JsonObject doc, string format)
     {
-        var tpl = store.Template(Doc.Template(doc));
-        var slots = new List<object>();
-        foreach (var slot in tpl.Slots)
-            if (Doc.Slots(doc)[slot.Id] is JsonObject data)
-                slots.Add(new Dictionary<string, object> { ["id"] = slot.Id, ["body"] = Block(slot.Block, data, format) });
-
-        var props = tpl.Props
-            .Select(p => (p.Name, Value: resolver.Show(docs.Prop(Doc.Id(doc), p.Id))))
-            .Where(p => p.Value != "")
-            .Select(p => (object)new Dictionary<string, object> { ["name"] = p.Name, ["value"] = p.Value })
-            .ToList();
-
-        var page = mustache.Render(format, store.Format(format), new Dictionary<string, object>
+        var tpl = library.Template(Doc.Template(doc));
+        var page = mustache.Render(format, library.Format(format), new Dictionary<string, object>
         {
             ["title"] = Doc.Title(doc),
             ["template"] = tpl.Name,
-            ["props"] = props,
-            ["slots"] = slots,
+            ["props"] = tpl.Props
+                .Select(p => new Dictionary<string, object> { ["name"] = p.Name, ["value"] = resolver.Show(docs.Prop(Doc.Id(doc), p.Id)) })
+                .Where(p => (string)p["value"] != "").ToList(),
+            ["slots"] = tpl.Slots
+                .Where(s => Doc.Slots(doc)[s.Id] is JsonObject)
+                .Select(s => new Dictionary<string, object> { ["id"] = s.Id, ["body"] = Block(s.Block, Doc.Slots(doc)[s.Id]!, format) }).ToList(),
         });
-        return System.Text.RegularExpressions.Regex.Replace(page, @"\n{3,}", "\n\n").Trim() + "\n";
+        return BlankLines().Replace(page, "\n\n").Trim() + "\n";
     }
 
-    string Block(string blockId, JsonObject data, string format)
+    string Block(string blockId, JsonNode data, string format)
     {
-        var block = store.Block(blockId);
+        var block = library.Block(blockId);
         var template = block.Render(format) ?? throw new DocKitException($"Block '{blockId}' has no '{format}' render.");
-        return mustache.Render(format, template, View(block.Schema, data, format));
-    }
+        return mustache.Render(format, template, View(block.Schema, data));
 
-    // The values that a render file reads: text with its $ref values, lists, and child blocks as finished output.
-    Dictionary<string, object> View(JsonObject fields, JsonObject data, string format)
-    {
-        var view = new Dictionary<string, object>();
-        foreach (var (name, def) in fields)
-        {
-            var value = data[name];
-            if (value is null) continue;
-            view[name] = def!["type"]!.GetValue<string>() switch
+        // The values that a render file reads: text with its $ref values, lists, and child blocks as finished output.
+        Dictionary<string, object> View(JsonObject schema, JsonNode item) =>
+            Field.In(schema, item).Where(f => f.Value is not null).ToDictionary(f => f.Name, f => f.Type switch
             {
-                "list" => value.AsArray().Select(i => (object)View(def["of"]!.AsObject(), i!.AsObject(), format)).ToList(),
-                "block" => Block(def["block"]!.GetValue<string>(), value.AsObject(), format),
-                "bool" => value.GetValue<bool>(),
-                _ => resolver.Show(value),
-            };
-        }
-        return view;
+                "list" => f.Value!.AsArray().Select(i => (object)View(f.Of, i!)).ToList(),
+                "block" => Block(f.Block, f.Value!, format),
+                "bool" => f.Value!.GetValue<bool>(),
+                _ => (object)resolver.Show(f.Value),
+            });
     }
 }

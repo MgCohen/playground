@@ -4,83 +4,74 @@ using DocKit.Plugins.Text;
 
 namespace DocKit.Features.Render.Domain;
 
-// The agent output (open question Q2, default): JSON with one entry for each field, in groups by slot.
-// Each slot gives its slot instruction; each field gives its address, its value in token form and its guide.
+// The agent output (Q2 default): JSON with one entry for each field, in groups by slot.
+// It is also the fill sheet: for an empty slot, each field has a path and a guide but no value.
 public sealed record AgentDoc(string Doc, string Title, string Template, string LibraryGuide, string Context, List<AgentProp> Props, List<AgentSlot> Slots);
 
 public sealed record AgentProp(string Name, string Type, JsonNode? Value, string? Shows);
 
 public sealed record AgentSlot(string Slot, string Block, string Instructions, string? Use, string? Avoid, bool Filled, JsonObject Shape, List<AgentField> Fields);
 
-public sealed record AgentField(string Path, JsonNode? Value, string? Shows, string? Guide);
+public sealed record AgentField(string Path, string? Value, string? Shows, string? Guide);
 
-public sealed class AgentOutput(FileStore store, Tokens tokens, Resolver resolver, IDocs docs)
+public sealed class AgentOutput(LibraryFiles library, Tokens tokens, Resolver resolver, IDocs docs)
 {
     public AgentDoc Build(JsonObject doc)
     {
-        var id = Doc.Id(doc);
-        var tpl = store.Template(Doc.Template(doc));
-        var props = tpl.Props.Select(p =>
-        {
-            var raw = docs.Prop(id, p.Id);
-            var shows = resolver.Show(raw);
-            var value = p.Type == "link" ? JsonValue.Create(shows) : raw is null ? null : (JsonNode)tokens.Unparse(raw);
-            return new AgentProp(p.Name, p.Type, value, value is null || value.ToString() == shows ? null : shows);
-        }).ToList();
+        var tpl = library.Template(Doc.Template(doc));
+        var props = tpl.Props.Select(p => Prop(Doc.Id(doc), p)).ToList();
+        var slots = tpl.Slots.Select(s => Slot(s, Doc.Slots(doc)[s.Id])).ToList();
+        return new AgentDoc(Doc.Id(doc), Doc.Title(doc), tpl.Id, library.Guide, doc["context"]?.GetValue<string>() ?? "", props, slots);
+    }
 
-        var slots = tpl.Slots.Select(s =>
-        {
-            var block = store.Block(s.Block);
-            var data = Doc.Slots(doc)[s.Id];
-            var fields = new List<AgentField>();
-            Leaves(block, block.Schema, data, s.Id, fields);
-            return new AgentSlot(s.Id, s.Block, s.Instructions,
-                block.Guide["use"]?.GetValue<string>(), block.Guide["avoid"]?.GetValue<string>(),
-                data is not null, Shape(block.Schema), fields);
-        }).ToList();
+    AgentProp Prop(string id, PropDef p)
+    {
+        var raw = docs.Prop(id, p.Id);
+        var shows = resolver.Show(raw);
+        var value = raw is null ? null : p.Type == "link" ? shows : tokens.Unparse(raw);
+        return new AgentProp(p.Name, p.Type, value, value is null || value == shows ? null : shows);
+    }
 
-        return new AgentDoc(id, Doc.Title(doc), tpl.Id, store.LibraryGuide, doc["context"]?.GetValue<string>() ?? "", props, slots);
+    AgentSlot Slot(SlotDef s, JsonNode? data)
+    {
+        var block = library.Block(s.Block);
+        var fields = new List<AgentField>();
+        AddFields(block, block.Schema, data, s.Id, "", fields);
+        return new AgentSlot(s.Id, s.Block, s.Instructions, block.Guide["use"]?.GetValue<string>(), block.Guide["avoid"]?.GetValue<string>(),
+            data is not null, Shape(block.Schema), fields);
+    }
+
+    // One entry for each leaf field. An empty list gives one entry with "[]" in the path.
+    void AddFields(BlockDef block, JsonObject schema, JsonNode? data, string path, string guideKey, List<AgentField> output)
+    {
+        foreach (var f in Field.In(schema, data))
+        {
+            var at = $"{path}.{f.Name}";
+            var key = guideKey == "" ? f.Name : $"{guideKey}.{f.Name}";
+            if (f.Type == "list" && f.Value is JsonArray { Count: > 0 } items)
+                for (int i = 0; i < items.Count; i++) AddFields(block, f.Of, items[i], $"{at}[{i}]", key, output);
+            else if (f.Type == "list")
+                AddFields(block, f.Of, null, at + "[]", key, output);
+            else if (f.Type == "block")
+                AddFields(library.Block(f.Block), library.Block(f.Block).Schema, f.Value, at, "", output);
+            else
+            {
+                var value = f.Value is null ? null : tokens.Unparse(f.Value);
+                var shows = f.Value is null ? null : resolver.Show(f.Value);
+                output.Add(new AgentField(at, value, shows == value ? null : shows, block.FieldGuide(key)));
+            }
+        }
     }
 
     // The schema of the block, with each child block written in full.
-    JsonObject Shape(JsonObject fields)
+    JsonObject Shape(JsonObject schema)
     {
-        var shape = fields.DeepClone().AsObject();
-        foreach (var (name, def) in fields)
+        var shape = schema.DeepClone().AsObject();
+        foreach (var f in Field.In(schema))
         {
-            if (def!["type"]!.GetValue<string>() == "block")
-                shape[name]!["fields"] = Shape(store.Block(def["block"]!.GetValue<string>()).Schema);
-            else if (def["of"] is JsonObject of)
-                shape[name]!["of"] = Shape(of);
+            if (f.Type == "block") shape[f.Name]!["fields"] = Shape(library.Block(f.Block).Schema);
+            if (f.Type == "list") shape[f.Name]!["of"] = Shape(f.Of);
         }
         return shape;
-    }
-
-    // An empty list gives one entry with "[]" in the path, so the agent sees the fields of an item.
-    void Leaves(BlockDef block, JsonObject fields, JsonNode? data, string at, List<AgentField> output, string guideAt = "")
-    {
-        foreach (var (name, def) in fields)
-        {
-            var path = $"{at}.{name}";
-            var key = guideAt == "" ? name : $"{guideAt}.{name}";
-            var value = data?[name];
-            switch (def!["type"]!.GetValue<string>())
-            {
-                case "list":
-                    var items = value as JsonArray;
-                    if (items is null || items.Count == 0) Leaves(block, def["of"]!.AsObject(), null, path + "[]", output, key);
-                    else for (int i = 0; i < items.Count; i++) Leaves(block, def["of"]!.AsObject(), items[i], $"{path}[{i}]", output, key);
-                    break;
-                case "block":
-                    var child = store.Block(def["block"]!.GetValue<string>());
-                    Leaves(child, child.Schema, value, path, output);
-                    break;
-                default:
-                    var text = value is null ? null : tokens.Unparse(value);
-                    var shows = value is null ? null : resolver.Show(value);
-                    output.Add(new AgentField(path, text, shows == text ? null : shows, block.FieldGuide(key)));
-                    break;
-            }
-        }
     }
 }

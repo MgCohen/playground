@@ -13,19 +13,19 @@ public sealed record ViewRequest(string Template, string[]? Where = null, string
 
 public sealed record ViewResponse(string Template, string[] Columns, List<string?[]> Rows);
 
-public sealed partial class ViewHandler(FileStore store, SqliteIndex index, IDocs docs) : IHandler<ViewRequest, ViewResponse>
+public sealed partial class ViewHandler(LibraryFiles library, IndexQueries index, IDocs docs) : IHandler<ViewRequest, ViewResponse>
 {
     [GeneratedRegex(@"^(.+?)(!=|<=|>=|=|<|>)(.*)$")]
-    private static partial Regex Filter();
+    private static partial Regex FilterText();
 
     public ViewResponse Handle(ViewRequest request)
     {
-        var tpl = store.Template(request.Template);
+        var tpl = library.Template(request.Template);
         var where = (request.Where ?? []).Select(w =>
         {
-            var m = Filter().Match(w);
+            var m = FilterText().Match(w);
             if (!m.Success) throw new DocKitException($"Filter '{w}' has no operator.");
-            return (m.Groups[1].Value.Trim(), m.Groups[2].Value, m.Groups[3].Value.Trim());
+            return new Filter(m.Groups[1].Value.Trim(), m.Groups[2].Value, m.Groups[3].Value.Trim());
         });
         var rows = index.View(tpl.Id, where, request.Sort, request.Desc, request.Limit);
 

@@ -11,7 +11,7 @@ public sealed record Backlink(string Doc, string? Title, string Field, string Ki
 
 public sealed record BacklinksResponse(string Doc, List<Backlink> Backlinks);
 
-public sealed class BacklinksHandler(SqliteIndex index, IDocs docs) : IHandler<BacklinksRequest, BacklinksResponse>
+public sealed class BacklinksHandler(IndexQueries index, IDocs docs) : IHandler<BacklinksRequest, BacklinksResponse>
 {
     public BacklinksResponse Handle(BacklinksRequest request)
     {
