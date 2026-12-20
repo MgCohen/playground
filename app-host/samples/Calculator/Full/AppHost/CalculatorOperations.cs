@@ -1,7 +1,8 @@
-namespace Calculator.AppHost;
+namespace Calculator.Full;
 
 using System.ComponentModel;
 using AppHosting;
+using Calculator.Core;
 
 // A hand-written descriptor: it binds operations to the methods of the library.
 public sealed class CalculatorOperations : IOperationSource {

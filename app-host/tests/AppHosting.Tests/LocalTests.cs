@@ -1,6 +1,6 @@
 namespace AppHosting.Tests;
 
-using Calculator.AppHost;
+using Calculator.Full;
 
 // The code that holds the app sends with app.SendAsync. It needs no reference to the host.
 public class LocalTests {
@@ -62,8 +62,8 @@ public class LocalTests {
     public async Task A_JSON_value_binds_to_a_complex_parameter() {
         var result = await app.SendAsync(Operation.Of("notes/add", ("text", "hi"), ("tags", "[\"a\",\"b\"]")));
 
-        Assert.That(result.Value, Is.TypeOf<Calculator.Note>());
-        Assert.That(((Calculator.Note)result.Value!).Tags, Is.EqualTo(new[] { "a", "b" }));
+        Assert.That(result.Value, Is.TypeOf<Calculator.Core.Note>());
+        Assert.That(((Calculator.Core.Note)result.Value!).Tags, Is.EqualTo(new[] { "a", "b" }));
     }
 
     [Test]
@@ -72,7 +72,7 @@ public class LocalTests {
 
         var result = await app.SendAsync(Operation.Of("notes/list"));
 
-        Assert.That(((IReadOnlyList<Calculator.Note>)result.Value!).Count, Is.EqualTo(1));
+        Assert.That(((IReadOnlyList<Calculator.Core.Note>)result.Value!).Count, Is.EqualTo(1));
     }
 
     [Test]

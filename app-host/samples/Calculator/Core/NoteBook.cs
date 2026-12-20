@@ -1,4 +1,4 @@
-namespace Calculator;
+namespace Calculator.Core;
 
 public sealed class NoteBook {
     readonly object gate = new();

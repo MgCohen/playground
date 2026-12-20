@@ -22,6 +22,13 @@ public sealed class AppComposition {
         return this;
     }
 
+    // Exposes each public method of TTarget as an operation. TTarget is a singleton, unless the app registers it.
+    public AppComposition Expose<TTarget>(string? group = null) where TTarget : class {
+        Services.TryAddSingleton<TTarget>();
+        Services.AddSingleton<IOperationSource>(new InlineSource(set => set.AddType(typeof(TTarget), group)));
+        return this;
+    }
+
     public AppComposition AddOperations(Action<OperationSet> describe) {
         ArgumentNullException.ThrowIfNull(describe);
         Services.AddSingleton<IOperationSource>(new InlineSource(describe));

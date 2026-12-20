@@ -1,6 +1,6 @@
 # Spike findings
 
-The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 41 tests pass: each host, the host selection, the lifecycle, the metadata, and each swap (container, scope, converter, stages).
+The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 44 tests pass: each host, the host selection, the lifecycle, the metadata, and each swap (container, scope, converter, stages).
 
 ## What moved, and how it changed
 
@@ -60,8 +60,16 @@ The host is selected in three layers. This follows prior art: Microsoft's MCP sa
 
 Rejected: a flag on each command, an inference from the input, and one entry project for each host.
 
-The app is one project: `Core/` (the library), `AppHost/` (app class, descriptors), `apphost.json` and `Program.cs`. `Core/` stays free of AppHost by convention only; a separate library project is still possible.
+An app is one project with a manifest and a one-line `Program.cs`. Three levels of use, each on the same library (`samples/Calculator/Core/`, its own project so the three samples share it):
 
-Spike limit: MSBuild reads the manifest with a regular expression, so only the `"hosts"` list is read. The own repository can read it with a build task, or ship the import as an MSBuild SDK (`<Project Sdk="AppHosting.Sdk">`).
+- Default: no class. The manifest exposes library types (`"expose"`: each public method is an operation), and can list `"services"` and `"operations"` (descriptor types). `AppEntry.Run(args)` runs `AppEntry.DefaultApp`.
+- Minimal: the same, plus one tweak: `AppEntry.Run(args, app => ...)`. No class.
+- Full: your `App` class, descriptors and handlers. `AppEntry.Run<TApp>(args, builder => ...)` changes the builder.
+
+There is one builder. A consumer changes it with steps (`WithStep`) and `With...` calls, not with a subclass of `AppBuilder`.
+
+The build writes typed code from the manifest (a module initializer that calls `AppEntry.Register` and `AppEntry.Compose`), so nothing reads the manifest at run time. The registry in `AppEntry` is static: one app for each process.
+
+Spike limit: MSBuild reads the `"hosts"` list with a regular expression at evaluation (restore must see the host references). An inline build task reads the rest. The own repository can use a source generator on `apphost.json` (it also gives the SDK-integrated level: find handler types at build), and ship the import as an MSBuild SDK (`<Project Sdk="AppHosting.Sdk">`).
 
 Open: in the own repository, ship the targets file in a NuGet package (`build/` folder) or as a `dotnet new` template.

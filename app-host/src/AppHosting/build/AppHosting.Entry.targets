@@ -1,11 +1,16 @@
 <Project>
   <!--
     Makes an app project an entry. Import this file at the end of the project.
-    The manifest apphost.json, next to the project, gives the hosts in the artifact:
-      { "hosts": ["Console", "Web"] }
-    No manifest, or no "hosts": all hosts. A publish can override it: -p:AppHostTargets=Console
-    The build references only those host projects and writes one file that registers them in AppEntry.
-    Program.cs stays one line: return await AppEntry.Run<MyApp>(args);
+    The manifest apphost.json, next to the project:
+      {
+        "hosts": ["Console", "Web"],                     the hosts in the artifact (none: all hosts)
+        "services": ["My.Lib.Clock"],                    singletons to register
+        "operations": ["My.App.MyOperations"],           descriptors (IOperationSource or [Operation] classes)
+        "expose": { "calc": "My.Lib.Calculator" }        each public method of the type is an operation of the group
+      }
+    A publish can override the hosts: -p:AppHostTargets=Console
+    The build references only those host projects and writes one file that registers the hosts and the
+    composition in AppEntry, as typed code. Program.cs stays one line: return await AppEntry.Run(args);
     At run time, APPHOST_HOST selects the host. With one host, it is optional.
   -->
   <PropertyGroup>
@@ -25,18 +30,73 @@
     <None Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
   </ItemGroup>
 
+  <UsingTask TaskName="AppHostWriteRegistrationTask" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Manifest ParameterType="System.String" Required="true" />
+      <Hosts ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <OutputFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Xml" />
+      <Using Namespace="System.Xml.Linq" />
+      <Using Namespace="System.Runtime.Serialization.Json" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string Name(string type) => "global::" + type.Trim();
+        string Text(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        var compose = new List<string>();
+        if (System.IO.File.Exists(Manifest)) {
+            try {
+                // The JSON reader of netstandard gives the JSON as XML: an object member is an element, an array has item elements.
+                var bytes = System.IO.File.ReadAllBytes(Manifest);
+                XElement root;
+                using (var reader = JsonReaderWriterFactory.CreateJsonReader(bytes, XmlDictionaryReaderQuotas.Max)) root = XElement.Load(reader);
+                IEnumerable<string> Items(string name) => root.Element(name)?.Elements().Select(e => e.Value) ?? Enumerable.Empty<string>();
+                foreach (var type in Items("services"))
+                    compose.Add("global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<" + Name(type) + ">(app.Services);");
+                foreach (var type in Items("operations"))
+                    compose.Add("app.AddOperations<" + Name(type) + ">();");
+                foreach (var group in root.Element("expose")?.Elements() ?? Enumerable.Empty<XElement>())
+                    compose.Add("app.Expose<" + Name(group.Value) + ">(" + Text(group.Name.LocalName) + ");");
+            } catch (Exception e) when (e is XmlException || e is System.Runtime.Serialization.SerializationException) {
+                Log.LogError("The manifest " + Manifest + " is not valid: " + e.Message);
+                return false;
+            }
+        }
+        var hosts = string.Join(", ", Hosts.Select(h => "new global::AppHosting.HostOption(" + Text(h.ItemSpec) + ", a => new global::AppHosting.Hosts." + h.ItemSpec + "Host(a))"));
+        var code = new StringBuilder()
+            .AppendLine("// Written by AppHosting.Entry.targets from the manifest. Do not edit.")
+            .AppendLine("#pragma warning disable CA2255")
+            .AppendLine("file static class AppHostRegistration {")
+            .AppendLine("    [global::System.Runtime.CompilerServices.ModuleInitializer]")
+            .AppendLine("    internal static void Register() {")
+            .AppendLine("        global::AppHosting.AppEntry.Register(" + hosts + ");");
+        if (compose.Count > 0) {
+            code.AppendLine("        global::AppHosting.AppEntry.Compose(static app => {");
+            foreach (var line in compose) code.AppendLine("            " + line);
+            code.AppendLine("        });");
+        }
+        code.AppendLine("    }").AppendLine("}");
+        var text = code.ToString();
+        if (!System.IO.File.Exists(OutputFile) || System.IO.File.ReadAllText(OutputFile) != text) {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(OutputFile));
+            System.IO.File.WriteAllText(OutputFile, text);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
   <Target Name="AppHostWriteRegistration" BeforeTargets="CoreCompile">
     <Error Condition="!Exists('$(AppHostHostsDir)AppHosting.%(AppHostTarget.Identity)/AppHosting.%(AppHostTarget.Identity).csproj')"
            Text="The host '%(AppHostTarget.Identity)' in $(AppHostManifest) does not exist. The hosts are: Console, Pipe, Web, Mcp." />
-    <PropertyGroup>
-      <AppHostRegistrationFile>$(IntermediateOutputPath)AppHostRegistration.g.cs</AppHostRegistrationFile>
-      <AppHostOptions>@(AppHostTarget->'new global::AppHosting.HostOption("%(Identity)", a => new global::AppHosting.Hosts.%(Identity)Host(a))', ', ')</AppHostOptions>
-    </PropertyGroup>
-    <WriteLinesToFile File="$(AppHostRegistrationFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
-                      Lines="// Written by AppHosting.Entry.targets from the manifest. Do not edit.;#pragma warning disable CA2255;file static class AppHostRegistration {;    [global::System.Runtime.CompilerServices.ModuleInitializer];    internal static void Register() => global::AppHosting.AppEntry.Register($(AppHostOptions))%3B;}" />
+    <AppHostWriteRegistrationTask Manifest="$(AppHostManifest)" Hosts="@(AppHostTarget)" OutputFile="$(IntermediateOutputPath)AppHostRegistration.g.cs" />
+  </Target>
+
+  <Target Name="AppHostAddRegistration" BeforeTargets="CoreCompile" AfterTargets="AppHostWriteRegistration">
     <ItemGroup>
-      <Compile Include="$(AppHostRegistrationFile)" />
-      <FileWrites Include="$(AppHostRegistrationFile)" />
+      <Compile Include="$(IntermediateOutputPath)AppHostRegistration.g.cs" />
+      <FileWrites Include="$(IntermediateOutputPath)AppHostRegistration.g.cs" />
     </ItemGroup>
   </Target>
 </Project>

@@ -34,6 +34,11 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return this;
     }
 
+    public AppBuilder<TApp> WithStep(Action<AppComposition> apply) {
+        ArgumentNullException.ThrowIfNull(apply);
+        return WithStep(new Step(apply));
+    }
+
     // The container is a choice: give a function that builds a provider from the service collection.
     public AppBuilder<TApp> WithContainer(Func<IServiceCollection, IServiceProvider> build) {
         container = build ?? throw new ArgumentNullException(nameof(build));

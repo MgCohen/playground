@@ -36,6 +36,20 @@ public sealed class OperationSet {
         return this;
     }
 
+    // Adds each public method of TTarget as an operation, with no attributes: for a library that knows nothing of AppHost.
+    // The group is the given name, else the type name. The scope gives the TTarget instance.
+    public OperationSet AddType<TTarget>(string? group = null) where TTarget : class => AddType(typeof(TTarget), group);
+
+    internal OperationSet AddType(Type target, string? group) {
+        var methods = target.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(method => !method.IsSpecialName);
+        foreach (var method in methods) {
+            var name = OperationNames.Of(group ?? target.Name, AsyncName(method.Name));
+            Add(new OperationEntry(name, null, method, null, method.IsStatic ? null : target));
+        }
+        return this;
+    }
+
     OperationSet Add(OperationEntry entry) {
         if (entries.Any(e => string.Equals(e.Name, entry.Name, StringComparison.OrdinalIgnoreCase))) {
             throw new InvalidOperationException($"The operation '{entry.Name}' is in the descriptor two times.");

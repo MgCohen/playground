@@ -1,6 +1,6 @@
 namespace AppHosting.Tests;
 
-using Calculator.AppHost;
+using Calculator.Full;
 
 // The calculator app, with its services visible to the test.
 public sealed class ProbeApp : CalculatorApp {

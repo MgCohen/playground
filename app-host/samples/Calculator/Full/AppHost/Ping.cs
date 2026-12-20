@@ -1,6 +1,7 @@
-namespace Calculator.AppHost;
+namespace Calculator.Full;
 
 using AppHosting;
+using Calculator.Core;
 
 // A typed message and its handler, for code that holds the app (for example a Unity shell).
 public sealed record Ping(string Name) : IMessage<string>;

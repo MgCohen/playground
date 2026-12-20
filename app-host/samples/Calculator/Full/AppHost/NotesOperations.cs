@@ -1,6 +1,7 @@
-namespace Calculator.AppHost;
+namespace Calculator.Full;
 
 using AppHosting;
+using Calculator.Core;
 
 // Attributes on a class that the app owns. The scope gives the instance.
 [Operations("notes")]

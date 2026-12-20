@@ -29,19 +29,19 @@ public class EntryTests {
 
     [Test]
     public async Task A_failed_selection_exits_with_2() {
-        Assert.That(await AppEntry.Run<Calculator.AppHost.CalculatorApp>([], "mcp", Console), Is.EqualTo(2));
+        Assert.That(await AppEntry.Run<Calculator.Full.CalculatorApp>([], "mcp", [Console]), Is.EqualTo(2));
     }
 
     [Test]
     public async Task The_selected_host_runs_the_app() {
         var console = new HostOption("Console", args => new Hosts.ConsoleHost(args));
         string[] args = ["calc", "add", "--a", "2", "--b", "3"];
-        Assert.That(await AppEntry.Run<Calculator.AppHost.CalculatorApp>(args, "console", console), Is.EqualTo(0));
+        Assert.That(await AppEntry.Run<Calculator.Full.CalculatorApp>(args, "console", [console]), Is.EqualTo(0));
     }
 
     [Test]
     public void The_build_registers_the_hosts_of_the_manifest() {
-        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(typeof(Calculator.AppHost.CalculatorApp).Module.ModuleHandle);
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(typeof(Calculator.Full.CalculatorApp).Module.ModuleHandle);
         Assert.That(AppEntry.Hosts.Select(host => host.Name), Is.EquivalentTo(new[] { "Console", "Pipe", "Web", "Mcp" }));
     }
 }

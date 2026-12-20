@@ -1,4 +1,4 @@
-namespace Calculator;
+namespace Calculator.Core;
 
 // A plain library: it does not know AppHost.
 public sealed class Calculator {
