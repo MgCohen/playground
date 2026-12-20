@@ -3,8 +3,9 @@
 A minimal C# spike of DocKit: each document is data, a list of filled blocks. One JSON source gives the human output (HTML, Markdown) and the agent output. The spike checks the shape of the code before the full version in its own repository.
 
 - **Source:** the DocKit spec (capabilities C1 to C24, use cases E1 to E6) and the DocKit relations spike.
-- **Result:** the two user flows work: fill a document from a dump, and adjust parts of it. 22 NUnit tests pass, one for each use case or relation rule.
-- **Size:** about 1,550 lines of C# in 35 source files, 1 root project, 1 test project.
+- **Result:** the two user flows work: fill a document from a dump, and adjust parts of it. 23 NUnit tests pass: one for each use case or relation rule, and one architecture test.
+- **Engine:** the app runs on the Umpire engine of vsa-template (`App<VsaKernel>`, `ConsoleHost`), version 0.2.0-preview.42. The rule engine checks each build, with `umpire.check.mode = "Error"`.
+- **Size:** about 1,570 lines of C# in 78 source files, 1 root project, 1 test project. The engine rules give one type in each file and three files in each slice.
 
 ## Two user flows
 
@@ -17,42 +18,46 @@ flowchart LR
     F -->|save all slots| K
     K -->|errors for each slot| F
     A[User: change in words] --> J[Agent: adjust skill]
-    J -->|render agent, save patch| K
+    J -->|sheet, save patch| K
     K --> S[(JSON files)]
     K --> I[(SQLite index)]
 ```
 
 | Flow | Commands of the agent |
 |---|---|
-| Fill a document | `new`, `sheet`, `save` (all slots), `save` (failed slots only) |
-| Adjust a document | `render --format agent`, `save` (patch with `set`) |
+| Fill a document | `new`, `sheet`, `save --data` (all slots), `save --data` (failed slots only) |
+| Adjust a document | `sheet`, `save --data` (patch with `set`) or `save --field <path> --value <value>` |
+
+Each command is one request. The console host of Umpire selects the request by its name, and gives each `--option` to the request parameter with the same name. Example: `dockit render --doc dockit-brief --format md --store store`. The store folder comes from `--store`, else `$DOCKIT_STORE`, else `./store`.
 
 Run both flows on a copy of the sample store: `./demo.sh`. Run the tests: `dotnet test DocKit.slnx`.
 
 ## Layout
 
-The spike uses the VSA shape of the vsa-template repository, with no Umpire packages: one root project, one folder for each feature, one folder for each slice. A slice is one file: its request, its response, its handler and its CLI command. The slices are only the commands of the two user flows, plus `backlinks` and `view` for the relations. `Bus` sends each request to the handler of its type. Each class has one job, and no class has more than 80 lines.
+The spike is an Umpire app with the VSA pack: one root project, one folder for each module, one folder for each slice. A slice has three files: request, response and handler. The handlers derive from `DocKitHandler`, which prints the response and changes a `DocKitException` into an error result. The plugin module `Store` holds the shared domain and the infrastructure. Each feature module uses it.
 
 ```
 dockit/
-├─ DocKit.csproj            root project: compiles App/, except App/Tests/
+├─ DocKit.csproj            root project: Umpire.Console, Umpire.Vsa, Umpire.Engine
+├─ .umpireconfig            rule values of the engine (check mode Error)
+├─ State/                   state of the architecture check (written by the build, keep in git)
 ├─ App/
-│  ├─ Host/                 Program (CLI root), Cli (send and print), Bus, Services
+│  ├─ Program.cs            AppBuilder<DocKitApp>.WithHost(new ConsoleHost(args)).Run()
+│  ├─ DocKitApp.cs          App<VsaKernel>
 │  ├─ Features/
 │  │  ├─ Library/           Slices: ListLibrary (library)
-│  │  ├─ Documents/         Domain: PropValues, SlotWriter, SlotChanges
-│  │  │                     Slices: NewDocument (new), SaveDocument (save, set)
-│  │  ├─ Render/            Domain: HumanOutput, AgentOutput.  Slices: RenderDocument (render, sheet)
+│  │  ├─ Documents/         Domain: ChangeSet, DocumentChanges, PropValues, SlotWriter
+│  │  │                     Slices: NewDocument (new), SaveDocument (save)
+│  │  ├─ Render/            Domain: HumanOutput, AgentOutput; Domain/Shared: AgentDoc and its parts
+│  │  │                     Slices: RenderDocument (render), FillSheet (sheet)
 │  │  └─ Relations/         Slices: Backlinks (backlinks), View (view)
-│  ├─ Plugins/
-│  │  ├─ Store/             StoreFolder, LibraryFiles, DocumentFiles, Definitions, DocumentRecord,
-│  │  │                     Values (RichText, PropValue), JsonPaths, JsonText
-│  │  ├─ Schema/            SchemaCompiler (short form to JSON Schema), SchemaChecker (JsonSchema.Net)
-│  │  ├─ Text/              Tokens, Resolver, IDocs
-│  │  ├─ Index/             IndexDb, SqliteIndex (tables, stale check, rebuild, update),
-│  │  │                     IndexWriter, Rollups, IndexQueries, DocLookup
-│  │  └─ Renders/           Mustache (Stubble)
-│  └─ Tests/                DocKit.Tests.csproj (NUnit)
+│  ├─ Plugins/Store/
+│  │  ├─ Domain/Shared/     TemplateDef, PropDef, SlotDef, BlockDef, FieldDef, ...
+│  │  ├─ Domain/            DocumentRecord, RichText, PropValue, Tokens, Resolver, JsonPaths,
+│  │  │                     ILibrary, IDocs, ISchemaCheck, IRenders
+│  │  ├─ Infrastructure/    files, SQLite index, schema check, Mustache renders
+│  │  └─ Handlers/Requests/ DocKitHandler (base of each handler)
+│  └─ Tests/                DocKit.Tests.csproj (NUnit, Umpire.Testing)
 ├─ agent/                   skills: fill.md, adjust.md
 ├─ store/                   sample library, templates, formats, documents
 └─ examples/                a dump and the agent files of the demo
@@ -60,14 +65,32 @@ dockit/
 
 | Class | One job |
 |---|---|
-| `SaveDocumentHandler` | Coordinates a save: title, properties, slots, index |
-| `SlotChanges` | Gives the new data of each slot from full slots and patches |
+| `SaveDocumentHandler` | Reads the change set, applies it, saves the file and the index |
+| `ChangeSet` | Reads the JSON of the agent, or one field and value |
+| `DocumentChanges` | Applies title, properties, slots and patches. Gives errors for each slot |
 | `SlotWriter` | Parses tokens and checks one slot |
 | `PropValues` | Converts one property value (link, number, text) |
 | `SqliteIndex` | Keeps the index in step with the files |
 | `IndexWriter` | Writes the rows and refs of one document |
 | `Rollups` | Calculates the stored rollups of one document |
 | `IndexQueries` | All reads of the index |
+
+The rules of the engine that shape the code:
+
+- A Domain class does not use Infrastructure. So the feature domains use interfaces of the plugin domain (`ILibrary`, `ISchemaCheck`, `IRenders`, `IDocs`), and the plugin infrastructure gives the implementations.
+- A response uses only the published domain (`Domain/Shared/`). So the definitions and the agent output are in `Domain/Shared/`.
+- No comments in C# code, one type in each file, 120 characters in a line, 40 lines in a method.
+
+## Build
+
+The Umpire packages come from the GitHub Packages feed in `nuget.config`. Set `GITHUB_TOKEN` before a restore, for example to the output of `gh auth token`. If the feed is not available, make a local feed from the vsa-template repository at tag `v0.2.0-preview.42`:
+
+```bash
+dotnet pack pack.slnx -c Release -o <feed folder> -p:Version=0.2.0-preview.42
+dotnet restore DocKit.slnx --configfile <config with the feed folder and nuget.org>
+```
+
+`pack.slnx` lists each project under `src/`, as the publish workflow of vsa-template makes it.
 
 ## Data model
 
@@ -91,7 +114,7 @@ dockit/
 ```
 
 - **Typed records** hold each shape that the code knows: `TemplateDef`, `BlockDef`, `FieldDef`, `DocumentRecord`, `PropValue`, `RichText`. The JSON reader makes them one time, at the edge.
-- **JSON nodes** hold only slot content, because a block gives its shape at run time. Only `SlotWriter`, `SlotChanges`, `SchemaChecker`, the two outputs and `IndexWriter` read slot content.
+- **JSON nodes** hold only slot content, because a block gives its shape at run time. Only `SlotWriter`, `DocumentChanges`, `ChangeSet`, `SchemaChecker`, the two outputs and `IndexWriter` read slot content.
 - A **property** has a fixed id. The index has one column for each property id. Views, rollups and `$ref` read properties.
 - A **slot** holds block data. A text field is a string, or a list of parts with `$ref`.
 - A **block schema** uses a short form: `line`, `text`, `number`, `bool`, `list`, `block`. The `block` type puts a child block in a field. The checker compiles the short form to JSON Schema.
@@ -122,7 +145,8 @@ dockit/
 
 ## Limits of the spike
 
-- The JSON Schema errors of a text field are long, because text has two shapes (string or parts).
+- The console host reads `--name value` only. A value that starts with `-` is lost, so `save` reads stdin when it has no `--data` and no `--field`. A flag needs a value, for example `--desc true`.
+- A command line with no command name stops with a stack trace from the console host.
 - A slot cannot change its block yet. A block change (E4) needs a refill command that reads the kept context.
 - A rollup of a rollup is not calculated. A rollup updates one level only.
 - A link column in the index keeps the first id only. A lookup through many links reads the `refs` table.
@@ -134,10 +158,10 @@ dockit/
 
 - No LLM call inside DocKit. Reason: the agent writes the content, DocKit gives the sheet and checks the result.
 - No editor or front end. Reason: the spike checks the core and the agent layer.
-- No Umpire packages or rule engine. Reason: the spike uses only the VSA shape, so it does not depend on the state of the engine.
 
 ## Open questions
 
-- Q2 to Q9 of the spec: the spike uses each default. See the comments that name a question in the code.
+- Q2 to Q9 of the spec: the spike uses each default.
+- Umpire 0.2.0-preview.42 is old. The vsa-template refactor can change the host, the test base and the rules. Must the full version wait for the refactor?
 - Must a slot change its block with a refill command in V0, or only in V1?
 - Must the typed properties and the slots of a template go into the spec as two parts?

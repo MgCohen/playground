@@ -10,14 +10,14 @@ The user gives a context dump and a template. The user gets one filled document.
 ## Steps
 
 1. Find the template: `dockit library`. If the user does not name one, select the template whose slots fit the dump.
-2. Make the document: `dockit new <template> --title "<title>" --context <dump file>`. Give the properties that the dump states with `--prop Name=Value`.
-3. Get the sheet: `dockit sheet <doc>`.
+2. Make the document: `dockit new --template <template> --title "<title>" --context <dump file>`. Give the properties that the dump states with `--props "Name=Value; Name=Value"`.
+3. Get the sheet: `dockit sheet --doc <doc>`.
 4. Write one JSON file with all slots: `{ "slots": { "<slot>": { ... } }, "props": { ... } }`.
    - Use the `shape` of each slot for the fields.
    - Use the `instructions` of the slot for what to write, and the `guide` of each field for how to write it.
    - Use the `libraryGuide` for all text.
    - Use only facts from `context`. Do not add facts.
    - To show a value of another document, write a token: `{{Title.Field}}`.
-5. Save: `dockit save <doc> --data <file>`.
+5. Save: `dockit save --doc <doc> --data <file>`.
 6. If `ok` is false, fix only the slots in `errors`, and save only those slots again. Stop after 3 tries and tell the user which slots failed.
-7. Give the user the result: `dockit render <doc> --format md`, or the HTML file.
+7. Give the user the result: `dockit render --doc <doc> --format md`, or the HTML file.

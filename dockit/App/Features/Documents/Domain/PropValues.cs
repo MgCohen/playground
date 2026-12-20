@@ -1,41 +1,39 @@
-using System.Globalization;
-using DocKit.Host;
-using DocKit.Plugins.Store;
-using DocKit.Plugins.Text;
-
 namespace DocKit.Features.Documents.Domain;
 
-// Sets one property of a document from what the agent writes.
-// A link takes titles or ids and keeps ids. A number takes a number. A text takes tokens and keeps references.
-public sealed class PropValues(IDocs docs, Tokens tokens)
-{
-    public void Set(DocumentRecord doc, PropDef def, IReadOnlyList<string> values)
-    {
-        switch (def.Type)
-        {
+using System.Globalization;
+using DocKit.Plugins.Store.Domain;
+using DocKit.Plugins.Store.Domain.Shared;
+
+public sealed class PropValues(IDocs docs, Tokens tokens) {
+    public void Set(DocumentRecord doc, PropDef prop, IReadOnlyList<string> values) {
+        switch (prop.Type) {
             case "rollup":
-                throw new DocKitException($"'{def.Name}' is a rollup. DocKit calculates it.");
+                throw new DocKitException($"'{prop.Name}' is a rollup. DocKit calculates it.");
             case "link":
-                doc.Links[def.Id] = values.Select(v => Target(def, v)).ToList();
+                doc.Links[prop.Id] = [.. values.Select(v => Target(prop, v))];
                 break;
             case "number":
-                doc.Props[def.Id] = PropValue.Of(double.TryParse(Single(def, values), CultureInfo.InvariantCulture, out var n)
-                    ? n : throw new DocKitException($"'{def.Name}' must be a number."));
+                doc.Props[prop.Id] = PropValue.Of(Number(prop, Single(prop, values)));
                 break;
             default:
-                doc.Props[def.Id] = PropValue.Of(tokens.Parse(Single(def, values)));
+                doc.Props[prop.Id] = PropValue.Of(tokens.Parse(Single(prop, values)));
                 break;
         }
     }
 
-    string Target(PropDef def, string value)
-    {
+    static string Single(PropDef prop, IReadOnlyList<string> values) =>
+        values.Count == 1 ? values[0] : throw new DocKitException($"'{prop.Name}' takes one value.");
+
+    static double Number(PropDef prop, string value) =>
+        double.TryParse(value, CultureInfo.InvariantCulture, out var number)
+            ? number
+            : throw new DocKitException($"'{prop.Name}' must be a number.");
+
+    string Target(PropDef prop, string value) {
         var id = docs.One(value);
-        if (def.Target is { } target && docs.TemplateOf(id)!.Id != target)
-            throw new DocKitException($"'{def.Name}' links to template '{target}' only.");
+        if (prop.Target is { } target && docs.TemplateOf(id)!.Id != target) {
+            throw new DocKitException($"'{prop.Name}' links to template '{target}' only.");
+        }
         return id;
     }
-
-    static string Single(PropDef def, IReadOnlyList<string> values) =>
-        values.Count == 1 ? values[0] : throw new DocKitException($"'{def.Name}' takes one value.");
 }

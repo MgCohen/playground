@@ -1,22 +1,19 @@
-using DocKit.Features.Relations.Slices.Backlinks;
-using DocKit.Features.Relations.Slices.View;
-using DocKit.Host;
-
 namespace DocKit.Tests;
 
-// Links, values inside text, the typed index, stored rollups and views.
-public class RelationTests : StoreFixture
-{
+using DocKit.Features.Relations.Slices.Backlinks;
+using DocKit.Features.Relations.Slices.View;
+using DocKit.Plugins.Store.Domain;
+
+public sealed class RelationTests : StoreFixture {
     [Test]
-    public void BacklinksListLinksAndValuesInsideText()
-    {
-        var links = Bus.Send(new BacklinksRequest("dockit")).Backlinks;
-        Assert.That(links.Select(l => (l.Doc, l.Kind)).Distinct(), Is.EquivalentTo(new[] { ("dockit-brief", "link"), ("dockit-brief", "ref") }));
+    public void BacklinksListLinksAndValuesInsideText() {
+        var links = Send(new BacklinksRequest("dockit")).Backlinks;
+        Assert.That(links.Select(l => (l.Doc, l.Kind)).Distinct(),
+            Is.EquivalentTo(new[] { ("dockit-brief", "link"), ("dockit-brief", "ref") }));
     }
 
     [Test]
-    public void ARollupIsStoredAndUpdatedWhenALinkedDocumentSaves()
-    {
+    public void ARollupIsStoredAndUpdatedWhenALinkedDocumentSaves() {
         Assert.That(Row("DocKit"), Is.EqualTo(new[] { "DocKit", "Ana", "Active", "1", "5" }));
 
         NewBrief("Second brief", effort: 3);
@@ -27,27 +24,24 @@ public class RelationTests : StoreFixture
     }
 
     [Test]
-    public void AViewFiltersAndSortsOnTypedColumnsWithALookup()
-    {
+    public void AViewFiltersAndSortsOnTypedColumnsWithALookup() {
         NewBrief("Small", effort: 1);
         NewBrief("Large", effort: 8);
 
-        var view = Bus.Send(new ViewRequest("concept-brief", ["Effort>1"], "Effort", Desc: true));
+        var view = Send(new ViewRequest("concept-brief", "Effort>1", "Effort", Desc: true));
 
         Assert.That(view.Rows.Select(r => r[0]), Is.EqualTo(new[] { "Large", "DocKit brief" }));
         Assert.That(view.Rows[0][1], Is.EqualTo("DocKit"));
     }
 
     [Test]
-    public void ATextReferenceCanShowARollup()
-    {
+    public void ATextReferenceCanShowARollup() {
         Save("dockit-brief", """{ "set": { "idea.topics[0].text": "{{DocKit.Briefs}} briefs use this project." } }""");
         Assert.That(Render("dockit-brief"), Does.Contain("1 briefs use this project."));
     }
 
     [Test]
-    public void TwoDocumentsWithOneTitleNeedTheId()
-    {
+    public void TwoDocumentsWithOneTitleNeedTheId() {
         NewBrief("Twin");
         NewBrief("Twin");
 
@@ -59,8 +53,7 @@ public class RelationTests : StoreFixture
     }
 
     [Test]
-    public void AReferenceCycleStopsWithAMarker()
-    {
+    public void AReferenceCycleStopsWithAMarker() {
         Save("dockit", """{ "props": { "Status": "see {{DocKit brief.Status}}" } }""");
         Save("dockit-brief", """{ "props": { "Status": "see {{DocKit.Status}}" } }""");
 
@@ -69,8 +62,7 @@ public class RelationTests : StoreFixture
     }
 
     [Test]
-    public void AMissingDocumentShowsAMarker()
-    {
+    public void AMissingDocumentShowsAMarker() {
         Save("dockit-brief", """{ "set": { "idea.topics[0].text": "Lead {{DocKit.Lead}}." } }""");
         File.Delete(Path.Combine(Root, "docs", "dockit.json"));
         Restart();
@@ -79,8 +71,7 @@ public class RelationTests : StoreFixture
     }
 
     [Test]
-    public void AnEditOutsideDocKitIsInTheIndexAtTheNextStart()
-    {
+    public void AnEditOutsideDocKitIsInTheIndexAtTheNextStart() {
         var path = Path.Combine(Root, "docs", "dockit-brief.json");
         File.WriteAllText(path, File.ReadAllText(path).Replace("\"b_effort\": 5", "\"b_effort\": 7"));
         File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
@@ -90,8 +81,7 @@ public class RelationTests : StoreFixture
     }
 
     [Test]
-    public void AFileMoveToAnotherFolderKeepsTheDocument()
-    {
+    public void AFileMoveToAnotherFolderKeepsTheDocument() {
         Directory.CreateDirectory(Path.Combine(Root, "docs", "archive"));
         File.Move(Path.Combine(Root, "docs", "dockit.json"), Path.Combine(Root, "docs", "archive", "dockit.json"));
         Restart();
@@ -101,8 +91,7 @@ public class RelationTests : StoreFixture
     }
 
     [Test]
-    public void ARollupCannotBeSet()
-    {
+    public void ARollupCannotBeSet() {
         var result = Save("dockit", """{ "props": { "Briefs": 4 } }""");
         Assert.That(result.Errors["props.Briefs"].Single(), Does.Contain("rollup"));
     }
@@ -111,5 +100,5 @@ public class RelationTests : StoreFixture
     public void AnUnknownDocumentIsAnError() =>
         Assert.Throws<DocKitException>(() => Render("nothing"));
 
-    string?[] Row(string title) => Bus.Send(new ViewRequest("project", [$"title={title}"])).Rows.Single();
+    string?[] Row(string title) => Send(new ViewRequest("project", $"title={title}")).Rows.Single();
 }

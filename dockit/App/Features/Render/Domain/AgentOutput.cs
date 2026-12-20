@@ -1,75 +1,75 @@
-using System.Globalization;
-using System.Text.Json.Nodes;
-using DocKit.Plugins.Store;
-using DocKit.Plugins.Text;
-
 namespace DocKit.Features.Render.Domain;
 
-// The agent output (Q2 default): one entry for each field, in groups by slot.
-// It is also the fill sheet: for an empty slot, each field has a path and a guide but no value.
-public sealed record AgentDoc(string Doc, string Title, string Template, string LibraryGuide, string Context, List<AgentProp> Props, List<AgentSlot> Slots);
+using System.Globalization;
+using System.Text.Json.Nodes;
+using DocKit.Features.Render.Domain.Shared;
+using DocKit.Plugins.Store.Domain;
+using DocKit.Plugins.Store.Domain.Shared;
 
-public sealed record AgentProp(string Name, string Type, string? Value, string? Shows);
-
-public sealed record AgentSlot(string Slot, string Block, string Instructions, string? Use, string? Avoid, bool Filled,
-    Dictionary<string, FieldDef> Shape, List<AgentField> Fields);
-
-public sealed record AgentField(string Path, string? Value, string? Shows, string? Guide);
-
-public sealed class AgentOutput(LibraryFiles library, Tokens tokens, Resolver resolver, IDocs docs)
-{
-    public AgentDoc Build(DocumentRecord doc)
-    {
-        var tpl = library.Template(doc.Template);
-        return new AgentDoc(doc.Id, doc.Title, tpl.Id, library.Guide, doc.Context,
-            tpl.Props.Select(p => Prop(doc.Id, p)).ToList(),
-            tpl.Slots.Select(s => Slot(s, doc.Slots.GetValueOrDefault(s.Id))).ToList());
+public sealed class AgentOutput(ILibrary library, Tokens tokens, Resolver resolver, IDocs docs) {
+    public AgentDoc Build(DocumentRecord doc) {
+        var template = library.Template(doc.Template);
+        return new AgentDoc(doc.Id, doc.Title, template.Id, library.Guide, doc.Context,
+            [.. template.Props.Select(p => Prop(doc.Id, p))],
+            [.. template.Slots.Select(s => Slot(s, doc.Slots.GetValueOrDefault(s.Id)))]);
     }
 
-    AgentProp Prop(string id, PropDef p)
-    {
-        var raw = docs.Prop(id, p.Id);
+    AgentProp Prop(string id, PropDef prop) {
+        var raw = docs.Prop(id, prop.Id);
         var shows = resolver.Show(raw);
-        var value = raw is null ? null : raw.Number is { } n ? n.ToString(CultureInfo.InvariantCulture) : p.Type == "link" ? shows : tokens.Unparse(raw.Text!);
-        return new AgentProp(p.Name, p.Type, value, value is null || value == shows ? null : shows);
+        var value = raw switch {
+            null => null,
+            { Number: { } number } => number.ToString(CultureInfo.InvariantCulture),
+            _ when prop.Type == "link" => shows,
+            _ => tokens.Unparse(raw.Text!),
+        };
+        return new AgentProp(prop.Name, prop.Type, value, value is null || value == shows ? null : shows);
     }
 
-    AgentSlot Slot(SlotDef s, JsonObject? content)
-    {
-        var block = library.Block(s.Block);
+    AgentSlot Slot(SlotDef slot, JsonObject? content) {
+        var block = library.Block(slot.Block);
         var fields = new List<AgentField>();
-        AddFields(block, block.Schema, content, s.Id, "", fields);
-        return new AgentSlot(s.Id, s.Block, s.Instructions, block.Guide?.Use, block.Guide?.Avoid, content is not null, Shape(block.Schema), fields);
+        AddFields(block, block.Schema, content, new FieldPlace(slot.Id, ""), fields);
+        return new AgentSlot(slot.Id, slot.Block, slot.Instructions, block.Guide?.Use, block.Guide?.Avoid,
+            content is not null, Shape(block.Schema), fields);
     }
 
-    // One entry for each leaf field. An empty list gives one entry with "[]" in the path.
-    void AddFields(BlockDef block, Dictionary<string, FieldDef> schema, JsonNode? content, string path, string guideKey, List<AgentField> output)
-    {
-        foreach (var f in Field.In(schema, content))
-        {
-            var at = $"{path}.{f.Name}";
-            var key = guideKey == "" ? f.Name : $"{guideKey}.{f.Name}";
-            if (f.Type == "list" && f.Value is JsonArray { Count: > 0 } items)
-                for (int i = 0; i < items.Count; i++) AddFields(block, f.Def.Of!, items[i], $"{at}[{i}]", key, output);
-            else if (f.Type == "list")
-                AddFields(block, f.Def.Of!, null, at + "[]", key, output);
-            else if (f.Type == "block")
-                AddFields(library.Block(f.Def.Block!), library.Block(f.Def.Block!).Schema, f.Value, at, "", output);
-            else
-            {
-                var text = RichText.From(f.Value);
-                var value = text is null ? null : tokens.Unparse(text);
-                var shows = text is null ? null : resolver.Show(text);
-                output.Add(new AgentField(at, value, shows == value ? null : shows, block.FieldGuide(key)));
+    void AddFields(
+        BlockDef block,
+        Dictionary<string, FieldDef> schema,
+        JsonNode? content,
+        FieldPlace place,
+        List<AgentField> output) {
+        foreach (var field in Field.In(schema, content)) {
+            var at = place.Child(field.Name);
+            if (field.Type == "list" && field.Value is JsonArray { Count: > 0 } items) {
+                for (var i = 0; i < items.Count; i++) {
+                    AddFields(block, field.Def.Of!, items[i], at.Item(i), output);
+                }
+            } else if (field.Type == "list") {
+                AddFields(block, field.Def.Of!, null, at.Item(null), output);
+            } else if (field.Type == "block") {
+                var child = library.Block(field.Def.Block!);
+                AddFields(child, child.Schema, field.Value, at with { GuideKey = "" }, output);
+            } else {
+                output.Add(Leaf(block, field, at));
             }
         }
     }
 
-    // The schema of the block, with each child block written in full.
-    Dictionary<string, FieldDef> Shape(Dictionary<string, FieldDef> schema) => schema.ToDictionary(kv => kv.Key, kv => kv.Value.Type switch
-    {
-        "block" => kv.Value with { Fields = Shape(library.Block(kv.Value.Block!).Schema) },
-        "list" => kv.Value with { Of = Shape(kv.Value.Of!) },
-        _ => kv.Value,
-    });
+    AgentField Leaf(BlockDef block, Field field, FieldPlace at) {
+        var text = RichText.From(field.Value);
+        var value = text is null ? null : tokens.Unparse(text);
+        var shows = text is null ? null : resolver.Show(text);
+        var guide = block.Guide?.Fields?.GetValueOrDefault(at.GuideKey);
+        return new AgentField(at.Path, value, shows == value ? null : shows, guide);
+    }
+
+    Dictionary<string, FieldDef> Shape(Dictionary<string, FieldDef> schema) => schema.ToDictionary(
+        kv => kv.Key,
+        kv => kv.Value.Type switch {
+            "block" => kv.Value with { Fields = Shape(library.Block(kv.Value.Block!).Schema) },
+            "list" => kv.Value with { Of = Shape(kv.Value.Of!) },
+            _ => kv.Value,
+        });
 }
