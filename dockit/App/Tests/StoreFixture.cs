@@ -44,16 +44,11 @@ public abstract class StoreFixture
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
     }
 
-    protected static JsonObject Json(string text) => JsonNode.Parse(text)!.AsObject();
 
     protected string Render(string doc, string format = "md") => Bus.Send(new RenderDocumentRequest(doc, format)).Content;
 
-    protected SaveDocumentResponse Save(string doc, string json)
-    {
-        var o = Json(json);
-        return Bus.Send(new SaveDocumentRequest(doc, o["slots"]?.AsObject(), o["set"]?.AsObject(), o["props"]?.AsObject(), o["title"]?.GetValue<string>()));
-    }
+    protected SaveDocumentResponse Save(string doc, string json) => Bus.Send(SaveDocumentInput.Parse(doc, json));
 
     protected string NewBrief(string title, string project = "DocKit", double effort = 1) =>
-        Bus.Send(new NewDocumentRequest("concept-brief", title, "dump", Json($$"""{ "Project": "{{project}}", "Effort": {{effort}} }"""))).Id;
+        Bus.Send(new NewDocumentRequest("concept-brief", title, "dump", new() { ["Project"] = [project], ["Effort"] = [effort.ToString()] })).Id;
 }

@@ -13,14 +13,14 @@ public sealed class SchemaCompiler(LibraryFiles library)
 {
     public JsonObject Compile(string blockId) => Object(library.Block(blockId).Schema, [blockId]);
 
-    JsonObject Object(JsonObject schema, HashSet<string> parents)
+    JsonObject Object(Dictionary<string, FieldDef> schema, HashSet<string> parents)
     {
         var fields = Field.In(schema).ToList();
         return new JsonObject
         {
             ["type"] = "object",
             ["properties"] = new JsonObject(fields.Select(f => KeyValuePair.Create(f.Name, (JsonNode?)Type(f, parents)))),
-            ["required"] = new JsonArray(fields.Where(f => !f.Optional).Select(f => (JsonNode)f.Name).ToArray()),
+            ["required"] = new JsonArray(fields.Where(f => !f.Def.Optional).Select(f => (JsonNode)f.Name).ToArray()),
             ["additionalProperties"] = false,
         };
     }
@@ -33,13 +33,13 @@ public sealed class SchemaCompiler(LibraryFiles library)
             "text" => Text(),
             "number" => new JsonObject { ["type"] = "number" },
             "bool" => new JsonObject { ["type"] = "boolean" },
-            "list" => new JsonObject { ["type"] = "array", ["items"] = Object(f.Of, parents) },
-            "block" => Child(f.Block, parents),
+            "list" => new JsonObject { ["type"] = "array", ["items"] = Object(f.Def.Of!, parents) },
+            "block" => Child(f.Def.Block!, parents),
             _ => throw new DocKitException($"Unknown field type '{f.Type}'."),
         };
         var (min, max) = f.Type switch { "list" => ("minItems", "maxItems"), "number" => ("minimum", "maximum"), _ => ("minLength", "maxLength") };
-        if (f.Def["min"] is { } lo) s[min] = lo.DeepClone();
-        if (f.Def["max"] is { } hi) s[max] = hi.DeepClone();
+        if (f.Def.Min is { } lo) s[min] = lo;
+        if (f.Def.Max is { } hi) s[max] = hi;
         return s;
     }
 

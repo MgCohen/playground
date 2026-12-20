@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using DocKit.Host;
 
 namespace DocKit.Plugins.Store;
@@ -19,18 +19,18 @@ public sealed class DocumentFiles
 
     public bool Exists(string id) => PathOf(id) is not null;
 
-    public JsonObject? Load(string id) => PathOf(id) is { } path ? Read(path) : null;
+    public DocumentRecord? Load(string id) => PathOf(id) is { } path ? Read(path) : null;
 
-    public JsonObject Get(string id) => Load(id) ?? throw new DocKitException($"No document '{id}'.");
+    public DocumentRecord Get(string id) => Load(id) ?? throw new DocKitException($"No document '{id}'.");
 
-    public static JsonObject Read(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+    public static DocumentRecord Read(string path) => JsonSerializer.Deserialize<DocumentRecord>(File.ReadAllText(path), JsonText.Options)!;
 
     // Writes a temporary file first, so a failed write keeps the old file.
-    public string Save(JsonObject doc)
+    public string Save(DocumentRecord doc)
     {
-        var id = Doc.Id(doc);
+        var id = doc.Id;
         var path = PathOf(id) ?? Path.Combine(dir, id + ".json");
-        File.WriteAllText(path + ".tmp", doc.ToJsonString(JsonText.Options) + "\n");
+        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(doc, JsonText.Options) + "\n");
         File.Move(path + ".tmp", path, overwrite: true);
         paths[id] = path;
         return path;

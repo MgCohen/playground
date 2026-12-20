@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Text.Json.Nodes;
 using DocKit.Host;
 
 namespace DocKit.Features.Documents.Slices.NewDocument;
@@ -16,8 +15,8 @@ public static class NewDocumentCommand
         c.SetAction(p => cli.Send(p, () => new NewDocumentRequest(
             p.GetValue(template)!, p.GetValue(title)!,
             p.GetValue(context) is { } ctx ? Cli.ReadText(ctx) : null,
-            new JsonObject((p.GetValue(props) ?? []).Select(kv => kv.Split('=', 2)).Where(kv => kv.Length == 2)
-                .Select(kv => KeyValuePair.Create(kv[0], (JsonNode?)Cli.Value(kv[1])))))));
+            (p.GetValue(props) ?? []).Select(kv => kv.Split('=', 2)).Where(kv => kv.Length == 2)
+                .GroupBy(kv => kv[0]).ToDictionary(g => g.Key, g => g.Select(kv => kv[1]).ToList()))));
         return c;
     }
 }

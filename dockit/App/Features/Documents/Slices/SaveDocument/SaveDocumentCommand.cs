@@ -15,11 +15,7 @@ public static class SaveDocumentCommand
         var doc = new Argument<string>("doc") { Description = "Document id or title" };
         var data = new Option<string>("--data") { Required = true, Description = "JSON file or '-': { title?, props?, slots?, set? }" };
         var c = new Command("save", "Save a fill (all slots) or a patch (some fields). Each slot is checked.") { doc, data };
-        c.SetAction(p => cli.Send(p, () =>
-        {
-            var json = JsonNode.Parse(Cli.ReadText(p.GetValue(data)!))!.AsObject();
-            return new SaveDocumentRequest(p.GetValue(doc)!, json["slots"]?.AsObject(), json["set"]?.AsObject(), json["props"]?.AsObject(), json["title"]?.GetValue<string>());
-        }, code: r => r.Ok ? 0 : 2));
+        c.SetAction(p => cli.Send(p, () => SaveDocumentInput.Parse(p.GetValue(doc)!, Cli.ReadText(p.GetValue(data)!)), code: r => r.Ok ? 0 : 2));
         return c;
     }
 
@@ -35,8 +31,8 @@ public static class SaveDocumentCommand
             return path switch
             {
                 "title" => new SaveDocumentRequest(doc, Title: v.ToString()),
-                _ when path.StartsWith("props.") => new SaveDocumentRequest(doc, Props: new JsonObject { [path[6..]] = v }),
-                _ => new SaveDocumentRequest(doc, Set: new JsonObject { [path] = v }),
+                _ when path.StartsWith("props.") => new SaveDocumentRequest(doc, Props: SaveDocumentInput.Props(new JsonObject { [path[6..]] = v })),
+                _ => new SaveDocumentRequest(doc, Set: new() { [path] = v }),
             };
         }, code: r => r.Ok ? 0 : 2));
         return c;

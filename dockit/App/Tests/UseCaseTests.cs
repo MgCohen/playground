@@ -28,7 +28,7 @@ public class UseCaseTests : StoreFixture
         Assert.That(result.Ok, Is.True, string.Join("; ", result.Errors.SelectMany(e => e.Value)));
         Assert.That(result.Saved, Is.EquivalentTo(new[] { "idea", "parts" }));
         Assert.That(Render(created.Id), Does.Contain("## Export of documents").And.Contain("| Notion | Slides |"));
-        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(created.Id)["context"]!.GetValue<string>(), Does.Contain("Notion"));
+        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(created.Id).Context, Does.Contain("Notion"));
     }
 
     [Test]
@@ -41,7 +41,7 @@ public class UseCaseTests : StoreFixture
 
         Assert.That(result.Saved, Is.EqualTo(new[] { "idea" }));
         Assert.That(result.Errors["parts"], Has.Some.Contains("at least 2 items"));
-        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(id)["slots"]!["parts"], Is.Null);
+        Assert.That(new DocumentFiles(new StoreFolder(Root)).Get(id).Slots.ContainsKey("parts"), Is.False);
     }
 
     [Test]

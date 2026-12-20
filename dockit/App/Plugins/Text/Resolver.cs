@@ -1,25 +1,22 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
+using DocKit.Plugins.Store;
 
 namespace DocKit.Plugins.Text;
 
-// Reads the current value of each $ref at render time. Nothing is copied into the document.
+// Reads the current value of each reference at render time. Nothing is copied into the document.
 public sealed class Resolver(IDocs docs)
 {
     public const int MaxDepth = 4;
 
-    public string Show(JsonNode? node) => Show(node, []);
+    public string Show(RichText? text) => Show(text, []);
 
-    string Show(JsonNode? node, List<string> path) => node switch
-    {
-        null => "",
-        JsonArray parts => string.Concat(parts.Select(p => Show(p, path))),
-        JsonObject r when r["$ref"] is not null => Ref(r["$ref"]!.GetValue<string>(), r["prop"]!.GetValue<string>(), path),
-        JsonObject l when l["$link"] is JsonArray ids => string.Join(", ", ids.Select(i => docs.Title(i!.GetValue<string>()) ?? "[missing document]")),
-        JsonValue v when v.TryGetValue<double>(out var d) => d.ToString(CultureInfo.InvariantCulture),
-        JsonValue v => v.ToString(),
-        _ => node.ToJsonString(),
-    };
+    public string Show(PropValue? value) => Show(value, []);
+
+    string Show(PropValue? value, List<string> path) =>
+        value?.Number is { } n ? n.ToString(CultureInfo.InvariantCulture) : Show(value?.Text, path);
+
+    string Show(RichText? text, List<string> path) =>
+        text is null ? "" : string.Concat(text.Parts.Select(p => p.IsRef ? Ref(p.Ref!, p.Prop!, path) : p.Literal));
 
     string Ref(string id, string prop, List<string> path)
     {

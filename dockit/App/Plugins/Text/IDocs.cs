@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using DocKit.Host;
 using DocKit.Plugins.Store;
 
 namespace DocKit.Plugins.Text;
@@ -13,8 +13,8 @@ public interface IDocs
 
     TemplateDef? TemplateOf(string id);
 
-    // The raw value of one property: "title", a stored property, or a stored rollup.
-    JsonNode? Prop(string id, string propId);
+    // The value of one property as the reader sees it: "title", a stored value, the titles of a link, or a stored rollup.
+    PropValue? Prop(string id, string propId);
 }
 
 public static class DocsExtensions
@@ -25,9 +25,9 @@ public static class DocsExtensions
         var hits = docs.Find(idOrTitle);
         return hits.Count switch
         {
-            0 => throw new Host.DocKitException($"No document '{idOrTitle}'."),
+            0 => throw new DocKitException($"No document '{idOrTitle}'."),
             1 => hits[0],
-            _ => throw new Host.DocKitException($"'{idOrTitle}' is ambiguous: {string.Join(", ", hits)}. Use the id."),
+            _ => throw new DocKitException($"'{idOrTitle}' is ambiguous: {string.Join(", ", hits)}. Use the id."),
         };
     }
 }

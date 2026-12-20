@@ -14,19 +14,19 @@ public sealed partial class HumanOutput(LibraryFiles library, Mustache mustache,
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex BlankLines();
 
-    public string Render(JsonObject doc, string format)
+    public string Render(DocumentRecord doc, string format)
     {
-        var tpl = library.Template(Doc.Template(doc));
+        var tpl = library.Template(doc.Template);
         var page = mustache.Render(format, library.Format(format), new Dictionary<string, object>
         {
-            ["title"] = Doc.Title(doc),
+            ["title"] = doc.Title,
             ["template"] = tpl.Name,
             ["props"] = tpl.Props
-                .Select(p => new Dictionary<string, object> { ["name"] = p.Name, ["value"] = resolver.Show(docs.Prop(Doc.Id(doc), p.Id)) })
+                .Select(p => new Dictionary<string, object> { ["name"] = p.Name, ["value"] = resolver.Show(docs.Prop(doc.Id, p.Id)) })
                 .Where(p => (string)p["value"] != "").ToList(),
             ["slots"] = tpl.Slots
-                .Where(s => Doc.Slots(doc)[s.Id] is JsonObject)
-                .Select(s => new Dictionary<string, object> { ["id"] = s.Id, ["body"] = Block(s.Block, Doc.Slots(doc)[s.Id]!, format) }).ToList(),
+                .Where(s => doc.Slots.ContainsKey(s.Id))
+                .Select(s => new Dictionary<string, object> { ["id"] = s.Id, ["body"] = Block(s.Block, doc.Slots[s.Id], format) }).ToList(),
         });
         return BlankLines().Replace(page, "\n\n").Trim() + "\n";
     }
@@ -38,13 +38,13 @@ public sealed partial class HumanOutput(LibraryFiles library, Mustache mustache,
         return mustache.Render(format, template, View(block.Schema, data));
 
         // The values that a render file reads: text with its $ref values, lists, and child blocks as finished output.
-        Dictionary<string, object> View(JsonObject schema, JsonNode item) =>
+        Dictionary<string, object> View(Dictionary<string, FieldDef> schema, JsonNode item) =>
             Field.In(schema, item).Where(f => f.Value is not null).ToDictionary(f => f.Name, f => f.Type switch
             {
-                "list" => f.Value!.AsArray().Select(i => (object)View(f.Of, i!)).ToList(),
-                "block" => Block(f.Block, f.Value!, format),
+                "list" => f.Value!.AsArray().Select(i => (object)View(f.Def.Of!, i!)).ToList(),
+                "block" => Block(f.Def.Block!, f.Value!, format),
                 "bool" => f.Value!.GetValue<bool>(),
-                _ => (object)resolver.Show(f.Value),
+                _ => (object)resolver.Show(RichText.From(f.Value)),
             });
     }
 }

@@ -45,7 +45,8 @@ dockit/
 │  │  ├─ Render/            Domain: HumanOutput, AgentOutput.  Slices: RenderDocument (render, sheet)
 │  │  └─ Relations/         Slices: Refs, Backlinks, View, Reindex
 │  ├─ Plugins/
-│  │  ├─ Store/             StoreFolder, LibraryFiles, DocumentFiles, Model, Field, JsonPaths, JsonText
+│  │  ├─ Store/             StoreFolder, LibraryFiles, DocumentFiles, Definitions, DocumentRecord,
+│  │  │                     PropValue, RichText, Field, JsonPaths, JsonText
 │  │  ├─ Schema/            SchemaCompiler (short form to JSON Schema), SchemaChecker (JsonSchema.Net)
 │  │  ├─ Text/              Tokens, Resolver, IDocs
 │  │  ├─ Index/             IndexDb, IndexTables, IndexWriter, Rollups, Freshness,
@@ -83,12 +84,15 @@ dockit/
 ```json
 { "id": "dockit-brief", "template": "concept-brief", "title": "DocKit brief",
   "context": "DocKit keeps documents as data...",
-  "props": { "b_project": { "$link": ["dockit"] }, "b_effort": 5 },
+  "links": { "b_project": ["dockit"] },
+  "props": { "b_status": "draft", "b_effort": 5 },
   "slots": { "idea": { "title": "Block documents with live relations",
     "topics": [ { "subtitle": "Owner",
       "text": [ "The lead of ", { "$ref": "dockit", "prop": "title" }, " is ", { "$ref": "dockit", "prop": "j_lead" }, "." ] } ] } } }
 ```
 
+- **Typed records** hold each shape that the code knows: `TemplateDef`, `BlockDef`, `FieldDef`, `DocumentRecord`, `PropValue`, `RichText`. The JSON reader makes them one time, at the edge.
+- **JSON nodes** hold only slot content, because a block gives its shape at run time. Only `SlotWriter`, `SlotChanges`, `SchemaChecker`, the two outputs and `IndexWriter` read slot content.
 - A **property** has a fixed id. The index has one column for each property id. Views, rollups and `$ref` read properties.
 - A **slot** holds block data. A text field is a string, or a list of parts with `$ref`.
 - A **block schema** uses a short form: `line`, `text`, `number`, `bool`, `list`, `block`. The `block` type puts a child block in a field. The checker compiles the short form to JSON Schema.

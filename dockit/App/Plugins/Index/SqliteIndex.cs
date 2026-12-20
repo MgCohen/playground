@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using DocKit.Plugins.Store;
 
 namespace DocKit.Plugins.Index;
@@ -39,9 +38,9 @@ public sealed class SqliteIndex
     }
 
     // After a save: the rows of the document, then the rollups of each document it links to, before and after.
-    public void Update(JsonObject doc, string path) => db.InTransaction(() =>
+    public void Update(DocumentRecord doc, string path) => db.InTransaction(() =>
     {
-        var id = Doc.Id(doc);
+        var id = doc.Id;
         var before = LinkTargets(id);
         writer.Write(doc, path);
         foreach (var target in before.Union(LinkTargets(id)).Append(id)) rollups.Update(target);

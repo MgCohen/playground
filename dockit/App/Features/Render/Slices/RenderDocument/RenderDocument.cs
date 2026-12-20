@@ -19,6 +19,6 @@ public sealed class RenderDocumentHandler(DocumentFiles files, IDocs docs, Human
         var content = request.Format == "agent"
             ? JsonText.Write(agent.Build(doc))
             : human.Render(doc, request.Format);
-        return new(Doc.Id(doc), request.Format, content);
+        return new(doc.Id, request.Format, content);
     }
 }

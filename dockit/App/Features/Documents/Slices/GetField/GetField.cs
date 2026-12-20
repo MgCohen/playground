@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using DocKit.Host;
 using DocKit.Plugins.Store;
@@ -6,7 +8,7 @@ using DocKit.Plugins.Text;
 namespace DocKit.Features.Documents.Slices.GetField;
 
 // Reads one field by its address "doc#slot.path", "doc#props.Name" or "doc#title". "doc" alone gives the file.
-// Text comes back in token form, so the agent can edit it and save it again.
+// Text comes back in token form, so the agent can edit it and save it again. Shows is what a reader sees.
 public sealed record GetFieldRequest(string Address) : IRequest<GetFieldResponse>;
 
 public sealed record GetFieldResponse(string Address, JsonNode? Value, string? Shows);
@@ -17,26 +19,30 @@ public sealed class GetFieldHandler(LibraryFiles library, DocumentFiles files, T
     public GetFieldResponse Handle(GetFieldRequest request)
     {
         var (docRef, path) = JsonPaths.Address(request.Address);
-        var id = docs.One(docRef);
-        var doc = files.Get(id);
-        if (path == "") return new(request.Address, doc, null);
+        var doc = files.Get(docs.One(docRef));
+        if (path == "") return new(request.Address, JsonSerializer.SerializeToNode(doc, JsonText.Options), null);
+        if (path == "title") return new(request.Address, doc.Title, null);
+        if (path.StartsWith("props.")) return Prop(request.Address, doc, path[6..]);
 
-        JsonNode? raw;
-        if (path == "title") raw = Doc.Title(doc);
-        else if (path.StartsWith("props."))
-        {
-            var def = library.Template(Doc.Template(doc)).Prop(path[6..]) ?? throw new DocKitException($"No property '{path[6..]}'.");
-            raw = docs.Prop(id, def.Id);
-        }
-        else raw = JsonPaths.Get(Doc.Slots(doc), path);
-
-        return raw switch
-        {
-            JsonValue or JsonArray { Count: > 0 } when IsText(raw) => new(request.Address, tokens.Unparse(raw), resolver.Show(raw)),
-            JsonObject l when l["$link"] is not null => new(request.Address, raw.DeepClone(), resolver.Show(raw)),
-            _ => new(request.Address, raw?.DeepClone(), null),
-        };
+        var content = JsonPaths.Get(JsonSerializer.SerializeToNode(doc.Slots), path);
+        return content is JsonObject || content is null || content is JsonArray a && a.Any(x => x is JsonObject o && o["$ref"] is null)
+            ? new(request.Address, content?.DeepClone(), null)
+            : Text(request.Address, RichText.From(content)!);
     }
 
-    static bool IsText(JsonNode? n) => n is JsonValue || n is JsonArray a && a.All(p => p is JsonValue || p is JsonObject o && o["$ref"] is not null);
+    GetFieldResponse Prop(string address, DocumentRecord doc, string name)
+    {
+        var def = library.Template(doc.Template).Prop(name) ?? throw new DocKitException($"No property '{name}'.");
+        var value = docs.Prop(doc.Id, def.Id);
+        if (value?.Number is { } n) return new(address, n.ToString(CultureInfo.InvariantCulture), null);
+        if (def.Type == "link") return new(address, resolver.Show(value), null);
+        return value?.Text is { } text ? Text(address, text) : new(address, null, null);
+    }
+
+    GetFieldResponse Text(string address, RichText text)
+    {
+        var value = tokens.Unparse(text);
+        var shows = resolver.Show(text);
+        return new(address, value, shows == value ? null : shows);
+    }
 }
