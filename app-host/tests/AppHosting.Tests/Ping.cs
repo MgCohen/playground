@@ -1,9 +1,8 @@
-namespace Calculator.Full;
+namespace AppHosting.Tests;
 
 using AppHosting;
-using Calculator.Core;
 
-// A typed message and its handler, for code that holds the app (for example a Unity shell).
+// A typed message and its handler, for tests of code that holds the app. Only tests use it.
 public sealed record Ping(string Name) : IMessage<string>;
 
 public sealed class PingHandler : IHandler<Ping, string> {

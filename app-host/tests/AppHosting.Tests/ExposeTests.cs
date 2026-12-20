@@ -4,10 +4,10 @@ using Calculator.Core;
 
 // The default use: a manifest exposes a library type with no descriptor and no app class.
 public class ExposeTests {
-    AppEntry.DefaultApp app = null!;
+    DefaultApp app = null!;
 
     [SetUp]
-    public void Start() => app = AppBuilder<AppEntry.DefaultApp>.WithHost(new LocalHost())
+    public void Start() => app = AppBuilder<DefaultApp>.WithHost(new LocalHost())
         .WithStep(composition => composition.Expose<Calculator>("calc").Expose<NoteBook>("notes"))
         .Run();
 

@@ -10,7 +10,7 @@
       }
     A publish can override the hosts: -p:AppHostTargets=Console
     The build references only those host projects and writes one file that registers the hosts and the
-    composition in AppEntry, as typed code. Program.cs stays one line: return await AppEntry.Run(args);
+    composition in AppBuilder, as typed code. Program.cs stays one line: return await AppBuilder.Create(args).Run();
     At run time, APPHOST_HOST selects the host. With one host, it is optional.
   -->
   <PropertyGroup>
@@ -71,9 +71,9 @@
             .AppendLine("file static class AppHostRegistration {")
             .AppendLine("    [global::System.Runtime.CompilerServices.ModuleInitializer]")
             .AppendLine("    internal static void Register() {")
-            .AppendLine("        global::AppHosting.AppEntry.Register(" + hosts + ");");
+            .AppendLine("        global::AppHosting.AppBuilder.Register(" + hosts + ");");
         if (compose.Count > 0) {
-            code.AppendLine("        global::AppHosting.AppEntry.Compose(static app => {");
+            code.AppendLine("        global::AppHosting.AppBuilder.AddComposition(static app => {");
             foreach (var line in compose) code.AppendLine("            " + line);
             code.AppendLine("        });");
         }

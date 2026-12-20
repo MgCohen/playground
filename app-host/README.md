@@ -6,7 +6,7 @@ The plan and the design decisions: [AppHost: analysis and spike plan](https://cl
 
 ## Use
 
-An app is one project: a manifest, one line in `Program.cs`, and the classes that it needs. Three levels use the same library, `samples/Calculator/Core/`:
+An app is one project: a manifest, one line in `Program.cs`, and the classes that it needs. Three levels use the same library source, `samples/Calculator/Core/`. Each sample is one project that compiles it:
 
 | Level | You write |
 |---|---|
@@ -26,40 +26,42 @@ An app is one project: a manifest, one line in `Program.cs`, and the classes tha
 
 ```csharp
 // Program.cs
-return await AppEntry.Run(args);
+return await AppBuilder.Create(args).Run();
 ```
 
 Each public method of an exposed type is an operation: `calc/add`, `notes/all`. The manifest can also list `"services"` (singletons) and `"operations"` (descriptor types). The build writes typed code from the manifest, so nothing reads the manifest at run time.
 
-**Minimal** (`samples/Calculator/Minimal/`): the same manifest, and one tweak:
+**Minimal** (`samples/Calculator/Minimal/`): the same manifest, and one change to the builder (here: the logs go to the standard error):
 
 ```csharp
-return await AppEntry.Run(args, app => app.AddOperations(set => set
-    .Add("calc/twice", "Adds a number to itself.", (Calculator calculator, double a) => calculator.Add(a, a))));
+return await AppBuilder.Create(args)
+    .WithServices(services => services.AddLogging(logs => logs.AddConsole(...)))
+    .Run();
 ```
 
-**Full** (`samples/Calculator/Full/`): your app class composes in its one hook, and the entry changes the builder:
+**Full** (`samples/Calculator/Full/`): your app class composes in its one hook and uses the lifecycle hooks. It adds infrastructure (a stage that logs each call), not behavior:
 
 ```csharp
 public class CalculatorApp : App {
     protected override void Compose(AppComposition app) {
-        app.Services.AddSingleton<Calculator>().AddHandler<PingHandler>();
-        app.AddOperations<CalculatorOperations>();   // a hand-written descriptor
+        app.Services.AddSingleton<Calculator>().AddSingleton<IAfterCall, CallLog>();
+        app.AddOperations<CalculatorOperations>();   // a descriptor: it maps library methods to operations
     }
+    protected override void OnStart() => ...;
 }
 
-return await AppEntry.Run<CalculatorApp>(args, builder => builder.WithServices(services => services.AddAudit()));
+return await AppBuilder<CalculatorApp>.Create(args).WithServices(...).Run();
 ```
 
-There is one builder, `AppBuilder<TApp>`. Change it with steps and `With...` calls, not with a subclass.
+The API is `AppBuilder`, `App` and `AppHost`. `AppBuilder.Create(args)` selects the host (below) and adds the composition of the manifest. There is one builder: change it with steps and `With...` calls, not with a subclass. AppHost adds no behavior to the library: the operations are the library methods.
 
 The host is selected in three layers:
 
 1. **Build:** the manifest `apphost.json` gives the hosts in the artifact. The build references only those host projects and writes one file into `obj` that registers them and the composition of the manifest. No manifest: all hosts. A publish can override it: `-p:AppHostTargets=Console`.
 2. **Run:** the environment variable `APPHOST_HOST` selects the host to start. Set it one time in the deploy (Dockerfile, MCP client config, launch profile), not on each command. With one host in the artifact, it is optional.
-3. **Entry:** `AppEntry.Run(args)` or `AppEntry.Run<TApp>(args)` selects the host and runs `AppBuilder<TApp>`. The app and the library do not know which host runs.
+3. **Entry:** `AppBuilder.Create(args)` (the default app) or `AppBuilder<TApp>.Create(args)` selects the host. The app and the library do not know which host runs.
 
-`AppEntry` does not guess. If the artifact has several hosts and `APPHOST_HOST` is missing, or names a host that is not in the artifact, the app writes the hosts that it has and exits with code 2.
+The builder does not guess. If the artifact has several hosts and `APPHOST_HOST` is missing, or names a host that is not in the artifact, the app writes the hosts that it has and exits with code 2.
 
 A holder of the app (Unity shell, test) uses `LocalHost` in code and needs only the app:
 
@@ -90,12 +92,12 @@ transport → host subclass ───────┤
 
 | Folder | Content |
 |---|---|
-| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, `AppEntry`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
+| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, `HostOption`, `DefaultApp`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
 | `src/AppHosting.Console/` | `ConsoleHost`: `ConsoleCommand` (parse), `ConsoleOutput` (write) |
 | `src/AppHosting.Pipe/` | `PipeHost`: `PipeProtocol` (JSON lines) |
 | `src/AppHosting.Web/` | `WebHost`: `OperationEndpoints` (minimal API) |
 | `src/AppHosting.Mcp/` | `McpHost`: `McpTools` (official C# MCP SDK) |
-| `samples/Calculator/` | `Core/` (the library, no AppHost) and three apps on it: `Default/`, `Minimal/`, `Full/` |
+| `samples/Calculator/` | `Core/` (the library source, no AppHost) and three apps, one project each: `Default/`, `Minimal/`, `Full/` |
 | `tests/` | One test class for each concern; each host runs the same sample |
 
 ## Run
@@ -104,7 +106,7 @@ transport → host subclass ───────┤
 dotnet test --solution AppHost.slnx
 dotnet run --project samples/Calculator/Default -- calc add --a 2 --b 3   # error: several hosts, no APPHOST_HOST
 APPHOST_HOST=console dotnet run --project samples/Calculator/Default -- calc add --a 2 --b 3
-APPHOST_HOST=console dotnet run --project samples/Calculator/Minimal -- calc twice --a 4
+APPHOST_HOST=console dotnet run --project samples/Calculator/Full -- calc add --a 2 --b 3   # logs on the standard error
 echo '{"id":1,"operation":"calc/add","values":{"a":2,"b":3}}' | APPHOST_HOST=pipe dotnet run --project samples/Calculator/Full
 APPHOST_HOST=web dotnet run --project samples/Calculator/Full -- --urls http://localhost:5080   # GET /api, POST /api/calc/add
 APPHOST_HOST=mcp dotnet run --project samples/Calculator/Full                                   # MCP over stdio

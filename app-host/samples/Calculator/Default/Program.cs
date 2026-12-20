@@ -1,2 +1,4 @@
-// Default use: no class of your own. The manifest gives the hosts and the operations.
-return await AppHosting.AppEntry.Run(args);
+using AppHosting;
+
+// Default use: no class of your own. apphost.json gives the hosts and the operations.
+return await AppBuilder.Create(args).Run();

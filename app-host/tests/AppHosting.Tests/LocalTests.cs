@@ -4,10 +4,10 @@ using Calculator.Full;
 
 // The code that holds the app sends with app.SendAsync. It needs no reference to the host.
 public class LocalTests {
-    CalculatorApp app = null!;
+    ProbeApp app = null!;
 
     [SetUp]
-    public void Start() => app = AppBuilder<CalculatorApp>.WithHost(new LocalHost()).Run();
+    public void Start() => app = AppBuilder<ProbeApp>.WithHost(new LocalHost()).Run();
 
     [TearDown]
     public async Task Stop() => await app.DisposeAsync();

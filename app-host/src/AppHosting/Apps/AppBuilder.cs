@@ -24,6 +24,21 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return new AppBuilder<TApp>(host);
     }
 
+    // Selects the host of the artifact with APPHOST_HOST, and adds the composition of the manifest.
+    public static AppBuilder<TApp> Create(string[] args) =>
+        Create(args, Environment.GetEnvironmentVariable(AppBuilder.HostVariable), AppBuilder.Hosts);
+
+    // Selects the host with this name from these hosts. A failed selection runs no app: it exits with code 2.
+    public static AppBuilder<TApp> Create(string[] args, string? hostName, IReadOnlyList<HostOption> hosts) {
+        ArgumentNullException.ThrowIfNull(args);
+        var selected = HostOption.Select(hosts, hostName, out var error);
+        var builder = WithHost(selected is null ? new NoHost(error) : selected.Create(args));
+        foreach (var compose in AppBuilder.Compositions) {
+            builder.WithStep(compose);
+        }
+        return builder;
+    }
+
     public AppBuilder<TApp> WithServices(Action<IServiceCollection> configure) {
         ArgumentNullException.ThrowIfNull(configure);
         return WithStep(new Step(app => configure(app.Services)));

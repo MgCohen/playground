@@ -13,9 +13,10 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 - Three levels of use: default (manifest and one line, no class), minimal (one tweak in `Program.cs`), full (your `App` class with its one hook, `App.Compose`).
 - `App` has the lifecycle and one `SendAsync` that forwards to the host. It has no routing.
 - The base `AppHost` holds all routing. A host subclass adds only its transport, through `Channel`: it never calls the converter or the bus.
-- The host is selected in three layers: the manifest `apphost.json` at build time (the hosts in the artifact), `APPHOST_HOST` at run time (the host to start), and `AppEntry` (the agnostic entry). `Program.cs` is one line. Do not infer the host from the input.
+- The host is selected in three layers: the manifest `apphost.json` at build time (the hosts in the artifact), `APPHOST_HOST` at run time (the host to start), and `AppBuilder.Create(args)` (the agnostic entry). `Program.cs` is one line. The API is `AppBuilder`, `App`, `AppHost`: do not add a new entry type. Do not infer the host from the input.
 - Each host has its own folder and project. Its parts are internal services of that project, so the host class stays small.
-- A library needs no reference to AppHost. A descriptor binds it. The samples share one library project, `samples/Calculator/Core/`.
+- A library needs no reference to AppHost. A descriptor binds it. The samples share the library source `samples/Calculator/Core/`; each sample is one project.
+- AppHost adds no behavior to a library. A sample exposes only library methods; its extra parts are infrastructure.
 - Each default is a choice: register it with `TryAdd` after the app steps. The container (`WithContainer`) and the scope (`SendAsync(..., scope)`) are choices too.
 - One copy of each shared piece in `src/AppHosting/`: the command line parser, the name rule, the binder, the JSON forms, the error map, the stop signals. A host does not repeat them.
 - Keep the concepts and names of `vsa-template` unless the findings say why.

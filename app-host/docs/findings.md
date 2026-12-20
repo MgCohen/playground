@@ -53,22 +53,26 @@ The core is about 1,500 lines. Each host class is 30 to 60 lines; all source wit
 
 The host is selected in three layers. This follows prior art: Microsoft's MCP sample (one entry, `--http` or the `UseHttp` variable), AWS Lambda hosting (one app, the host comes from the environment) and ASP.NET Core hosting startup assemblies (a variable at deploy time).
 
-- Build: the manifest `apphost.json` gives the hosts of the artifact. `build/AppHosting.Entry.targets` reads it at evaluation (so restore sees the host references), references only those host projects, and writes a module initializer into `obj` that registers them in `AppEntry`. `-p:AppHostTargets=Console` overrides it. A console-only artifact has no ASP.NET Core or MCP files.
+- Build: the manifest `apphost.json` gives the hosts of the artifact. `build/AppHosting.Entry.targets` reads it at evaluation (so restore sees the host references), references only those host projects, and writes a module initializer into `obj` that registers them in `AppBuilder`. `-p:AppHostTargets=Console` overrides it. A console-only artifact has no ASP.NET Core or MCP files.
 - Run: `APPHOST_HOST` selects the host. It is set one time in the deploy (Dockerfile, MCP client config, launch profile), not on each command.
-- Entry: `Program.cs` is one line, `AppEntry.Run<TApp>(args)`. It selects and runs. It does not infer the host from the input. Several hosts and no variable, or an unknown name, is an error with exit code 2.
+- Entry: `Program.cs` is one line, `AppBuilder<TApp>.Create(args).Run()`. `Create` selects the host. It does not infer the host from the input. Several hosts and no variable, or an unknown name, is an error with exit code 2.
 - A holder of the app (Unity shell, test) uses `LocalHost` in code.
 
 Rejected: a flag on each command, an inference from the input, and one entry project for each host.
 
-An app is one project with a manifest and a one-line `Program.cs`. Three levels of use, each on the same library (`samples/Calculator/Core/`, its own project so the three samples share it):
+An app is one project with a manifest and a one-line `Program.cs`. Three levels of use, each on the same library source (`samples/Calculator/Core/`; each sample is one project that compiles it):
 
-- Default: no class. The manifest exposes library types (`"expose"`: each public method is an operation), and can list `"services"` and `"operations"` (descriptor types). `AppEntry.Run(args)` runs `AppEntry.DefaultApp`.
-- Minimal: the same, plus one tweak: `AppEntry.Run(args, app => ...)`. No class.
-- Full: your `App` class, descriptors and handlers. `AppEntry.Run<TApp>(args, builder => ...)` changes the builder.
+- Default: no class. The manifest exposes library types (`"expose"`: each public method is an operation), and can list `"services"` and `"operations"` (descriptor types). `AppBuilder.Create(args).Run()` runs `DefaultApp`.
+- Minimal: the same, plus one change to the builder: `AppBuilder.Create(args).WithServices(...)`. No class.
+- Full: your `App` class (composition and lifecycle hooks), descriptors, and infrastructure such as a pipeline stage. `AppBuilder<TApp>.Create(args)`.
+
+The samples add no behavior to the library: an operation is a library method. Extra parts are infrastructure (logs, stages), not new operations. A typed message (`Ping`) is only in the tests.
+
+The API stays `AppBuilder`, `App` and `AppHost`. An earlier step added a static `AppEntry` for the host selection; it moved into `AppBuilder.Create`, because the builder is the execution root. `AppHosting` is only the namespace: `AppHost` is the class name, and also the name of .NET Aspire projects.
 
 There is one builder. A consumer changes it with steps (`WithStep`) and `With...` calls, not with a subclass of `AppBuilder`.
 
-The build writes typed code from the manifest (a module initializer that calls `AppEntry.Register` and `AppEntry.Compose`), so nothing reads the manifest at run time. The registry in `AppEntry` is static: one app for each process.
+The build writes typed code from the manifest (a module initializer that calls `AppBuilder.Register` and `AppBuilder.AddComposition`), so nothing reads the manifest at run time. The registry in the static `AppBuilder` is static: one app for each process.
 
 Spike limit: MSBuild reads the `"hosts"` list with a regular expression at evaluation (restore must see the host references). An inline build task reads the rest. The own repository can use a source generator on `apphost.json` (it also gives the SDK-integrated level: find handler types at build), and ship the import as an MSBuild SDK (`<Project Sdk="AppHosting.Sdk">`).
 
