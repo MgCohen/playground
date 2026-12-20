@@ -22,20 +22,31 @@ public sealed class CalculatorOperations : IOperationSource {
 }
 ```
 
-The entry selects the host. Three ways to integrate it:
+The host is selected at build time. Make one entry project for each target. It has no code:
+
+```xml
+<!-- samples/entries/Calculator.Web/Calculator.Web.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AppHostApp>Calculator.App.CalculatorApp</AppHostApp>  <!-- the app class -->
+    <AppHostTarget>Web</AppHostTarget>                     <!-- Console, Pipe, Web or Mcp -->
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../Calculator.App/Calculator.App.csproj" /></ItemGroup>
+  <Import Project="../../../src/AppHosting/build/AppHosting.Entry.targets" />
+</Project>
+```
+
+The build adds a reference to the host project of the target and writes the entry into `obj`:
 
 ```csharp
-// 1. One host, fixed in the entry (for example an MCP server, or a Unity shell with LocalHost)
-return await AppBuilder<CalculatorApp>.WithHost(new McpHost()).Run();
+return await AppBuilder<CalculatorApp>.WithHost(new WebHost(args)).Run();
+```
 
-// 2. The host at run time: "--host <name>", else APPHOST_HOST, else the first host
-var host = new HostSelector(args)
-    .Add("console", rest => new ConsoleHost(rest))
-    .Add("mcp", _ => new McpHost())
-    .Select();
-return await AppBuilder<CalculatorApp>.WithHost(host).Run();
+Each entry gives one artifact. Publish and deploy only the target that you need. The console artifact has no ASP.NET Core and no MCP files.
 
-// 3. A holder of the app (Unity shell, test) needs only the app
+A holder of the app (Unity shell, test) uses `LocalHost` in code and needs only the app:
+
+```csharp
 var app = AppBuilder<CalculatorApp>.WithHost(new LocalHost()).Run();
 var result = await app.SendAsync(Operation.Of("calc/add", ("a", "2"), ("b", "3")));
 app.Stop();
@@ -62,22 +73,23 @@ transport → host subclass ───────┤
 
 | Folder | Content |
 |---|---|
-| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostSelector`, `HostLoop`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
+| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
 | `src/AppHosting.Console/` | `ConsoleHost`: `ConsoleCommand` (parse), `ConsoleOutput` (write) |
 | `src/AppHosting.Pipe/` | `PipeHost`: `PipeProtocol` (JSON lines) |
 | `src/AppHosting.Web/` | `WebHost`: `OperationEndpoints` (minimal API) |
 | `src/AppHosting.Mcp/` | `McpHost`: `McpTools` (official C# MCP SDK) |
-| `samples/` | `Calculator` (plain library) and `Calculator.App` (app, descriptors, one `Program.cs` with `HostSelector`) |
+| `samples/` | `Calculator` (plain library), `Calculator.App` (app and descriptors, a library) and `entries/` (one entry project for each target) |
 | `tests/` | One test class for each concern; each host runs the same sample |
 
 ## Run
 
 ```bash
 dotnet test --solution AppHost.slnx
-dotnet run --project samples/Calculator.App -- calc add --a 2 --b 3
-echo '{"id":1,"operation":"calc/add","values":{"a":2,"b":3}}' | dotnet run --project samples/Calculator.App -- --host pipe
-dotnet run --project samples/Calculator.App -- --host web --urls http://localhost:5080   # GET /api, POST /api/calc/add
-dotnet run --project samples/Calculator.App -- --host mcp                                 # MCP over stdio
+dotnet run --project samples/entries/Calculator.Console -- calc add --a 2 --b 3
+echo '{"id":1,"operation":"calc/add","values":{"a":2,"b":3}}' | dotnet run --project samples/entries/Calculator.Pipe
+dotnet run --project samples/entries/Calculator.Web -- --urls http://localhost:5080   # GET /api, POST /api/calc/add
+dotnet run --project samples/entries/Calculator.Mcp                                   # MCP over stdio
+dotnet publish samples/entries/Calculator.Web -o out/web                             # deploy one target
 ```
 
 ## Spike findings

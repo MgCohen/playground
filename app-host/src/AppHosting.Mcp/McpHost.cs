@@ -13,6 +13,10 @@ public class McpHost : AppHost {
     readonly Stream? output;
     McpServer? server;
 
+    // The constructor of an entry. The MCP host reads no arguments.
+    public McpHost(string[] args) : this(null, null) {
+    }
+
     public McpHost(Stream? input = null, Stream? output = null) : base([]) {
         this.input = input;
         this.output = output;

@@ -51,4 +51,11 @@ The core is about 1,500 lines. Each host class is 30 to 60 lines; all source wit
 
 ## Host integration
 
-An entry selects the host in one of three ways: a fixed host in code, `HostSelector` at run time (`--host <name>` or `APPHOST_HOST`), or a holder of the app on `LocalHost`. The app class does not change in each case. Open: does a project want one entry project for each host, or one entry with `HostSelector`?
+The host is selected at build time, not at run time. A selection at run time needs a flag or an inference from the input, and the user rejected both.
+
+- Each target has one entry project with no code: `AppHostApp` names the app class, `AppHostTarget` names the host.
+- `src/AppHosting/build/AppHosting.Entry.targets` adds the reference to the host project and writes the entry into `obj`.
+- Each entry gives one artifact. A deploy uses only the artifact of its target. The console artifact has no ASP.NET Core files.
+- A holder of the app (Unity shell, test) uses `LocalHost` in code.
+
+Open: in the own repository, ship the targets file in a NuGet package (`build/` folder) or as a `dotnet new` template.

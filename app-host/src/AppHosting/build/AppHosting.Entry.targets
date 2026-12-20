@@ -1,0 +1,32 @@
+<Project>
+  <!--
+    Makes an entry project for one host target at build time. The project sets two properties and writes no code:
+      AppHostApp     the full name of the app class (a subclass of AppHosting.App)
+      AppHostTarget  the host: Console, Pipe, Web or Mcp
+    The build references the host project and writes Program: AppBuilder<AppHostApp>.WithHost(new <Target>Host(args)).Run().
+    Import this file at the end of the entry project.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(AppHostTarget)' != ''">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../AppHosting.$(AppHostTarget)/AppHosting.$(AppHostTarget).csproj" />
+  </ItemGroup>
+
+  <Target Name="AppHostWriteEntry" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <AppHostEntryFile>$(IntermediateOutputPath)AppHostEntry.g.cs</AppHostEntryFile>
+    </PropertyGroup>
+    <Error Condition="'$(AppHostApp)' == ''" Text="Set AppHostApp to the full name of the app class." />
+    <Error Condition="'$(AppHostTarget)' == ''" Text="Set AppHostTarget to the host: Console, Pipe, Web or Mcp." />
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)../../AppHosting.$(AppHostTarget)/AppHosting.$(AppHostTarget).csproj')"
+           Text="The host target '$(AppHostTarget)' does not exist. The targets are: Console, Pipe, Web, Mcp." />
+    <WriteLinesToFile File="$(AppHostEntryFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="// Written by AppHosting.Entry.targets. Do not edit.;return await global::AppHosting.AppBuilder&lt;global::$(AppHostApp)&gt;.WithHost(new global::AppHosting.Hosts.$(AppHostTarget)Host(args)).Run()%3B" />
+    <ItemGroup>
+      <Compile Include="$(AppHostEntryFile)" />
+      <FileWrites Include="$(AppHostEntryFile)" />
+    </ItemGroup>
+  </Target>
+</Project>
