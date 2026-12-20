@@ -21,6 +21,7 @@ This step comes from OpenSpec (proposal, section Capabilities). The capabilities
   - new: it does not exist. Give a short kebab-case name. Reuse an existing ID before you make a near-duplicate name.
 - Give `system`: the ID of the system that owns it, from the system catalog.
 - Do not list a capability that the change only uses without a change.
+- A feature of another system that the change only calls is not modified, also when the call carries new content (a new message, a new recipient). Do not list it. Example: a new email on archive calls `smtp-mailer.send-email`; `send-email` is not modified.
 
 ## 3. Pick the target
 - The target is the ONE catalog ID that the change touches most. Copy the ID exactly. Do not invent an ID.
@@ -38,8 +39,15 @@ Use the first rule that matches:
 
 An idea keeps the type of the work that it describes (often new_feature or extend), not the type decision.
 
-## 5. Write the requirements as EARS lines
-One line is one behaviour that a test can check. Use exactly one of these forms:
+## 5. List the behaviours
+This step comes from OpenSpec (spec, `### Requirement:`): "state one behavior per requirement".
+- A behaviour is one thing that the user sees happen, for example "Archive a note", "Undo an archive", "Email the author when a note is archived".
+- Do not list how it happens (events, calls, storage, jobs). That is implementation, and a later step does it.
+- Give each behaviour an ID (B1, B2, ...) and a short title in the words of the user.
+- Each behaviour has at least one EARS line in step 6.
+
+## 6. Write the scenarios as EARS lines
+The EARS lines are the scenarios of the behaviours. One line is one case that a test can check. Use exactly one of these forms:
 - event: "When <trigger>, the <subject> shall <response>."
 - state: "While <state>, the <subject> shall <response>."
 - unwanted: "If <fault or unwanted trigger>, then the <subject> shall <response>."
@@ -55,10 +63,10 @@ Rules:
 - For a refactor or a chore, write the lines that must stay true or become true (for example "The ListNotes slice shall read from its own read model.").
 - For a decision, write the lines that the result of the decision must make true, if known.
 - One line states one behaviour. Split a line that states more than one.
-- Give each line the `capability` that it belongs to, from step 2.
-- 2 to 8 lines. If the request is an idea with no clear behaviour, give 0 lines.
+- Give each line the `capability` that it belongs to, from step 2, and the `behavior` that it belongs to, from step 5.
+- 2 to 12 lines. If the request is an idea with no clear behaviour, give 0 lines.
 
-## 6. Confidence
+## 7. Confidence
 - The spec has no questions. FACTS and ANSWERS close each gap. For a small gap, make a reasonable guess.
 - Put the spec in `spec`. Put `confidence` beside the spec, not in it: your confidence in the target and the change type together, 0 to 1.
 

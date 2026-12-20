@@ -1,0 +1,706 @@
+{
+  "id": "X3",
+  "model": "opus",
+  "cost_usd": 0.3162492,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-updates-after-delete",
+      "request": "Deleted notes stay in the list until a refresh, please fix.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The list-notes view removes the note when it gets NoteDeleted. The view does not reload the full list from the repository.",
+          "Only the Notes app is in scope. No new system, such as notify-hub or search-index, is used.",
+          "If NoteDeleted names a note that is not in the shown list, the list ignores the event and nothing changes.",
+          "If the delete fails (note not found), the list stays the same.",
+          "Other open views of the same author's notes also update when they get NoteDeleted. No extra push channel is added for this."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "Fix the notes list so a deleted note leaves the list right after the delete, without a page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Deleted note leaves the list at once"
+          },
+          {
+            "id": "B2",
+            "title": "List stays the same when nothing was deleted"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When the list-notes view gets a NoteDeleted event for a shown note, the list-notes view shall remove that note from the list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When the list-notes view gets a NoteDeleted event, the list-notes view shall update without a full reload from the NoteRepository.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When a NoteDeleted event names a note of an author, each open list-notes view of that author shall remove the note.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If a NoteDeleted event names a note that is not in the shown list, then the list-notes view shall ignore the event and keep the list the same.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If a delete fails with a not found error, then the list-notes view shall keep the list the same.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R5"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "open list-notes views of the note author",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note is in the shown list of the view, else keep list the same",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, shown list of each open view (no reload from NoteRepository)",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "note-count-per-author",
+      "request": "Show how many notes each author has.",
+      "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The new view is a view slice in the Notebook module. It reads counts from the NoteRepository and adds no new system.",
+          "Each row shows the author ID and the note count. It shows the author name too if the Author entity has one.",
+          "The list is sorted by count from high to low. Authors with the same count are sorted by author ID.",
+          "Deleted notes are not counted. The count only includes notes that exist in the repository now.",
+          "The view shows all authors in the app and has no paging or filter. Access is the same as list-notes."
+        ],
+        "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is."
+      },
+      "spec": {
+        "summary": "Add a new view that shows one list with the note count of each author who has notes.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "count-notes-by-author",
+        "actors": [
+          "User"
+        ],
+        "entities": [
+          "Note",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "count-notes-by-author",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Show note count per author"
+          },
+          {
+            "id": "B2",
+            "title": "Hide authors with no notes"
+          },
+          {
+            "id": "B3",
+            "title": "Sort authors by note count"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "CountNotesByAuthor view",
+            "text": "When a user opens the note counts view, the CountNotesByAuthor view shall show one list with one row for each author who has notes.",
+            "source": "request",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "CountNotesByAuthor view",
+            "text": "The CountNotesByAuthor view shall show the author ID and the number of notes of that author in each row.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "optional",
+            "subject": "CountNotesByAuthor view",
+            "text": "Where the Author entity has a name, the CountNotesByAuthor view shall show the author name in each row.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "CountNotesByAuthor view",
+            "text": "The CountNotesByAuthor view shall count only the notes that exist in the NoteRepository now, so deleted notes are not counted.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "ubiquitous",
+            "subject": "CountNotesByAuthor view",
+            "text": "The CountNotesByAuthor view shall show all authors who have notes, with no paging or filter.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "CountNotesByAuthor view",
+            "text": "If an author has no notes, then the CountNotesByAuthor view shall not show a row for that author.",
+            "source": "request",
+            "capability": "count-notes-by-author",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "CountNotesByAuthor view",
+            "text": "The CountNotesByAuthor view shall sort the rows by note count from high to low.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B3"
+          },
+          {
+            "id": "R8",
+            "pattern": "state",
+            "subject": "CountNotesByAuthor view",
+            "text": "While two authors have the same note count, the CountNotesByAuthor view shall sort them by author ID.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "count-notes-by-author",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "count-notes-by-author",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes, all notes in NoteRepository now, no paging or filter",
+                "lines": [
+                  "R1",
+                  "R4",
+                  "R5"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "notes -> rows of author ID and note count, one row per author",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "row note count > 0, else no row for the author",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "setting show-author-name is on (Author has a name)",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "authors of rows, by author ID (only when show-author-name is on)",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "rows -> rows with author name (only when show-author-name is on)",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "rows -> sorted by note count high to low, then by author ID",
+                "lines": [
+                  "R7",
+                  "R8"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    },
+    {
+      "id": "C3",
+      "title": "import-notes-from-markdown",
+      "request": "Let users import notes from Markdown files.",
+      "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Should the import keep the Markdown text after the heading as the note body?",
+            "why": "Note has no body today, so keeping the text would add a field to Note and change the notebook feature.",
+            "options": [
+              "No, keep the title only",
+              "Yes, add a Body field to Note"
+            ],
+            "recommended": "No, keep the title only"
+          }
+        ],
+        "assumptions": [
+          "Each imported note publishes NoteCreated, so log-note-created writes a log line for it too.",
+          "Imported titles follow the create-note rules (required, same max length). A file whose title breaks these rules is skipped, like a file with no heading.",
+          "One request can hold many files. The response lists the notes it created and the files it skipped, with a reason for each.",
+          "The title is the text of the first heading of any level, without the # marks and with the spaces at the start and end removed.",
+          "A file that is skipped does not stop the import of the other files."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": {
+        "summary": "Let a user upload Markdown files and create one note per file, with the first heading as the title.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "import-notes",
+        "actors": [
+          "User (author who uploads)"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Markdown file",
+          "NoteCreated"
+        ],
+        "capabilities": [
+          {
+            "id": "import-notes",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Import notes from Markdown files"
+          },
+          {
+            "id": "B2",
+            "title": "Skip files with no valid title"
+          },
+          {
+            "id": "B3",
+            "title": "Show created notes and skipped files"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When a user uploads Markdown files in an import request, the ImportNotes handler shall create one note for each file.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When the ImportNotes handler creates a note from a file, the ImportNotes handler shall set the title to the text of the first heading of any level, without the # marks and without leading or trailing spaces.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When the ImportNotes handler creates a note from a file, the ImportNotes handler shall set the author to the user who uploads the file.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When the ImportNotes handler creates a note from a file, the ImportNotes handler shall keep only the title and not the text after the heading.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When the ImportNotes handler creates a note, the ImportNotes handler shall publish NoteCreated for that note.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "ImportNotes handler",
+            "text": "If a file has no heading, then the ImportNotes handler shall skip the file and create no note for it.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "ImportNotes handler",
+            "text": "If the title of a file is empty or longer than the create-note max length, then the ImportNotes handler shall skip the file and create no note for it.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "ImportNotes handler",
+            "text": "If a file is skipped, then the ImportNotes handler shall still import the other files in the request.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R9",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When an import request is done, the ImportNotes handler shall return the list of created notes.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R10",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When an import request is done, the ImportNotes handler shall return the list of skipped files with a reason for each.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "file-store",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "file-store",
+              "uses": "read-file"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "import-notes",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10"
+            ]
+          },
+          {
+            "system": "file-store",
+            "id": "read-file",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "import-notes",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "import request has Markdown files",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "file-store.read-file",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "file has a heading, else skip file and go on with the next file",
+                "lines": [
+                  "R6",
+                  "R8"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "file text -> title: first heading of any level, no # marks, no leading or trailing spaces; drop text after heading",
+                "lines": [
+                  "R2",
+                  "R4"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "title not empty and not longer than create-note max length, else skip file and go on with the next file",
+                "lines": [
+                  "R7",
+                  "R8"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "skipped file with reason, skipped files of request",
+                "lines": [
+                  "R6",
+                  "R7",
+                  "R8",
+                  "R10"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "new note with title and author = uploading user, notes",
+                "lines": [
+                  "R1",
+                  "R3",
+                  "R4"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "created notes and skipped files with reasons, of this import request",
+                "lines": [
+                  "R9",
+                  "R10"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "No, keep the title only. The title is the first heading, and each file becomes one note.",
+          "source": "sheet"
+        }
+      ]
+    }
+  ],
+  "error": null
+}

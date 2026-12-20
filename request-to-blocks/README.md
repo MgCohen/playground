@@ -78,6 +78,21 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
+## Results (v9: a called provider feature is not modified)
+
+One rule in stage 1: a feature of another system that the change only calls is not modified, also when the call carries new content. This fixes the v8 Sonnet misses on M1 and N5.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| All gold tests pass (54 units each) | 100% | 100% |
+| Checks pass | 96% | 100% |
+| Runs where all parts pass | 100% | 100% |
+| Changes that ask (answered by the test user) | 15 of 54 | 0 of 54 |
+| Cost for each run (USD) | 0.149 | 0.064 |
+
+- First batch with all gold tests passed in all runs of both models.
+- The labels are small (14 samples, one app). The next step is more samples, not more prompt rules.
+
 ## Results (v8: one change for each intent, behaviours in the spec)
 
 User decision (2026-12-20): one change for each intent (one goal). The behaviours that the user sees stay in that change: the spec gives one requirement (behaviour) for each, as OpenSpec does ("state one behavior per requirement"). Changes: the split prompt no longer has my example "archive and email is one change", and the spec has a new level `behaviors` (B1, B2, ...). Each EARS line names its behaviour. Two new code checks: each behaviour has a line, and each line names a behaviour.
