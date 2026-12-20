@@ -36,13 +36,14 @@ async function drawMermaid(root) {
   root.querySelectorAll("[data-go] svg g.node").forEach(g => { const id = (g.id.match(/flowchart-(\w+)-/) || [])[1]; const go = g.closest("[data-go]").dataset.go.split(",").find(x => x.startsWith(id + ":")); if (!go) return; g.style.cursor = "pointer"; g.onclick = () => openStep(go.split(":")[1]); });
 }
 
-/* ---------- tabs: #shapes, #shapes-<sub>, #flow, #runs ---------- */
+/* ---------- tabs: #overview, #shapes, #shapes-<sub>, #flow, #runs ---------- */
 const show = () => {
-  const h = location.hash.slice(1) || "shapes"; let top = h.split("-")[0]; if (!["shapes", "flow", "runs"].includes(top)) top = "shapes";
+  const h = location.hash.slice(1) || "overview"; let top = h.split("-")[0]; if (!["overview", "shapes", "flow", "runs"].includes(top)) top = "overview";
   document.querySelectorAll("section.tab").forEach(s => s.hidden = s.dataset.p !== top);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === top ? "true" : "false"));
   if (top === "shapes") { S.sub = SHAPES.find(x => "shapes-" + x.id === h)?.id || SHAPES[0].id; renderShapes(); }
   if (top === "flow") drawMermaid($("#flowGraph"));
+  if (top === "overview") drawMermaid(document.querySelector('section[data-p="overview"]'));
   fitAll();
 };
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) location.hash = b.dataset.t; });
@@ -251,6 +252,67 @@ function renderShapes() {
 $("#subtabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) location.hash = b.dataset.t; });
 
 /* ---------- Flow tab: graph, then steps with editable instructions ---------- */
+/* inside each step: what happens, in order */
+const INNER = {
+  s0: `flowchart TB
+  I["Request, facts, context pack"] --> A["Find the intents: one goal each"]
+  A --> B{"Same goal?"}
+  B -->|yes| C["Keep in one change<br/>behaviors stay together"]
+  B -->|"no, or other kind of work"| D["One change for each intent"]
+  C --> E["Give each change its part of the request"]
+  D --> E
+  E --> F["Copy the facts that belong to each change"]
+  F --> G["Set depends_on"]
+  G --> O["Changes C1..Cn"]`,
+  s1: `flowchart TB
+  I["One change, its facts,<br/>other changes, catalogs"] --> A["List the gaps"]
+  A --> B{"Does the gap change the scope<br/>or the main behavior?"}
+  B -->|"yes: material"| Q["Question with options<br/>and a recommended option"]
+  B -->|"no: minor"| S["Assumption, recorded"]
+  Q --> O["Questions and assumptions"]
+  S --> O`,
+  s2: `flowchart TB
+  I["Questions"] --> B{"Any question?"}
+  B -->|no| O["Go to Spec"]
+  B -->|yes| W{"Who answers?"}
+  W -->|"browser"| P["You pick an option<br/>or write an answer"]
+  W -->|"repository runner"| T["Test user: answer sheet<br/>or recommended option"]
+  P --> A["Answers"]
+  T --> A
+  A --> O`,
+  s3: `flowchart TB
+  I["Change, facts, answers,<br/>assumptions, catalogs"] --> A["Read: actors, actions, data"]
+  A --> B["Capabilities: new or modified<br/>a called feature is not listed"]
+  B --> C["Target and change type"]
+  C --> D["Behaviors: what the user sees<br/>B1..Bn"]
+  D --> E["EARS lines R1..Rn<br/>each names a behavior and a capability"]
+  E --> O["Spec, and confidence beside it"]`,
+  s4: `flowchart TB
+  I["Spec, system catalog,<br/>primitive catalog"] --> A["Scope: owner system,<br/>integration systems, links"]
+  A --> B["Choose a provider for a shared feature<br/>forced_by, then in_use, then preference"]
+  B --> C["Features from capabilities<br/>modified: changed, new: new, called: reused"]
+  C --> D["Steps for each new or changed feature<br/>arg: name only, note: free text"]
+  D --> E{"Primitive or system missing?"}
+  E -->|yes| F["Draft"]
+  E -->|no| O["Blocks"]
+  F --> O`,
+  s5: `flowchart TB
+  I["Spec, blocks, system catalog"] --> A["Schema"]
+  A --> B["Catalog: systems, features, calls"]
+  B --> C["Coverage: each EARS line has a feature,<br/>each behavior has a line"]
+  C --> D["Modified capability is a changed feature"]
+  D --> E["Events and links: each on has a publisher,<br/>each call has a link"]
+  E --> F["Provider rules"]
+  F --> O["Failed checks, or none"]`,
+  s6: `flowchart TB
+  I["Blocks of all changes, labels"] --> B{"Sample with parts?"}
+  B -->|no| M["Merge all changes into one unit"]
+  B -->|yes| P["Give each change the part where it fits best,<br/>merge the changes of each part"]
+  M --> T["Tests: systems, links, provider,<br/>changed, reused"]
+  P --> T
+  T --> R["Step recall, new count (information)"]
+  R --> O["Pass or fail for each unit"]`,
+};
 const FLOW = [
   {id: "s0", name: "Split", by: "Model", in: "Request, context pack, system catalog", out: "Changes: one for each intent", edit: [["split_prompt", "Instructions", "split/prompt.md"]]},
   {id: "s1", name: "Clarify", by: "Model", in: "One change, facts, other changes, context pack, system catalog", out: "Questions on material gaps, assumptions on minor gaps", edit: [["clarify_prompt", "Instructions", "clarify/prompt.md"]]},
@@ -262,10 +324,12 @@ const FLOW = [
 ];
 function renderFlow() {
   $("#flowBody").innerHTML = `<div class="fl">${FLOW.map((f, i) => `<details id="step-${f.id}"><summary><span class="id">${i + 1}</span><span class="tt"><b>${esc(f.name)}</b><small>${esc(f.by)} · ${esc(f.in)} → ${esc(f.out)}</small></span>${f.edit && f.edit.some(([k]) => S.cfg[k] !== S.repoCfg[k]) ? chip("warn", "edited") : ""}</summary><div class="body">
+    ${INNER[f.id] ? `<div class="mm"><div class="cap">Inside the step · in order</div><pre class="mermaid">${esc(INNER[f.id])}</pre></div>` : ""}
     ${f.edit ? f.edit.map(([k, label, file]) => `<div class="ed"><div class="edh"><span class="lbl">${esc(label)} · <code>${esc(file)}</code></span>${S.cfg[k] !== S.repoCfg[k] ? chip("warn", "edited") : chip("ok", "as in repository")}<button class="btn sm" data-reset="${k}">Reset</button></div><textarea id="ed_${k}" spellcheck="false" rows="12">${esc(S.cfg[k])}</textarea></div>`).join("") : `<ul>${f.list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`}
   </div></details>`).join("")}</div>`;
   $("#saveState").textContent = S.db ? "Edits save for all your devices. Each run keeps a copy of the text that it used." : "Edits stay in this view: the database is not available.";
 }
+document.addEventListener("toggle", e => { if (e.target.open && e.target.id?.startsWith("step-")) drawMermaid(e.target); }, true);
 function openStep(id) { const d = document.getElementById("step-" + id); if (!d) return; d.open = true; d.scrollIntoView({behavior: "smooth", block: "start"}); }
 let saveT;
 document.addEventListener("input", e => { const k = e.target.id?.startsWith("ed_") && e.target.id.slice(3); if (!k) return; S.cfg[k] = e.target.value; clearTimeout(saveT); saveT = setTimeout(saveCfg, 800); });

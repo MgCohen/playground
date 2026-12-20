@@ -255,8 +255,136 @@ nav.subtabs small{font:600 10px var(--mono);color:var(--muted)}
     <h1>Request to blocks lab</h1>
     <p class="lead">See each shape of the flow, edit the instructions of each step, then run the flow on samples and compare the scored output.</p>
   </header>
-  <nav class="tabs" id="tabs" role="tablist"><button role="tab" data-t="shapes">Shapes</button><button role="tab" data-t="flow">Flow</button><button role="tab" data-t="runs">Runs</button></nav>
+  <nav class="tabs" id="tabs" role="tablist"><button role="tab" data-t="overview">Overview</button><button role="tab" data-t="shapes">Shapes</button><button role="tab" data-t="flow">Flow</button><button role="tab" data-t="runs">Runs</button></nav>
   <p id="boot" class="src">Loading the data file...</p>
+
+  <section class="tab" data-p="overview" hidden>
+    <div class="card">
+      <div><div class="lbl">This tab</div><p>What a person writes and what the flow makes, in three groups. Each group shows its items, an example of each item from sample P1, and how the items refer to each other. The Shapes tab has the full template of each item. The Flow tab has the steps.</p></div>
+    </div>
+
+    <div class="card"><h2>1. Config time: a person writes three catalogs, once for each app</h2>
+      <p>The catalogs describe what exists before any request. Each request reads them. They change only when the app changes.</p>
+      <div class="tw"><table><thead><tr><th>Item</th><th>Holds</th><th>File</th></tr></thead><tbody>
+        <tr><td>Context pack</td><td>The app and its capabilities</td><td><code>stage1/notes-app.md</code></td></tr>
+        <tr><td>System catalog</td><td>Systems, entities, events, features</td><td><code>catalog/systems.yaml</code></td></tr>
+        <tr><td>Primitive catalog</td><td>The 10 step kinds</td><td><code>catalog/primitives.yaml</code></td></tr>
+      </tbody></table></div>
+      <div class="mm"><div class="cap">Config items · how they refer to each other</div><pre class="mermaid">flowchart LR
+  CP["Context pack<br/>app capabilities"] -->|"each capability is a feature of"| SYS["System<br/>notes, smtp-mailer, ..."]
+  SYS -->|owns| ENT["Entity<br/>Note, Author"]
+  SYS -->|publishes| EV["Event<br/>NoteCreated"]
+  SYS -->|gives| F["Feature<br/>create-note, send-email"]
+  SYS -->|"shared feature: in_use, preference"| PR["Provider rules"]
+  PC["Primitive catalog<br/>check, move, publish, on, call, ..."]
+  F -.->|"a step can call"| F</pre></div>
+      <div class="cb"><div class="bar-top"><span>System catalog · one entry</span><span>yaml</span></div><div class="scroll"><pre>smtp-mailer:
+  tier: service
+  in_use: true
+  entities: [Email]
+  features:
+    send-email: "Sends one plain email to one address"
+  when_to_use: plain email to one person
+  avoid_when: push or text messages
+  preference: 1</pre></div></div>
+      <div class="cb"><div class="bar-top"><span>Primitive catalog · two entries</span><span>yaml</span></div><div class="scroll"><pre>move:    {does: "Removes, then adds elsewhere", example: "notes -&gt; archive"}
+call:    {does: "Uses a feature of another system", example: "smtp-mailer.send-email"}</pre></div></div>
+    </div>
+
+    <div class="card"><h2>2. Prompt time: a person writes the request, and answers questions</h2>
+      <p>A person writes these for each request. Only the request is necessary. Facts and answers close the gaps that the flow finds.</p>
+      <div class="tw"><table><thead><tr><th>Item</th><th>When</th><th>Necessary</th></tr></thead><tbody>
+        <tr><td>Request</td><td>At the start</td><td>Yes</td></tr>
+        <tr><td>Facts</td><td>At the start</td><td>No</td></tr>
+        <tr><td>Answers</td><td>After the Clarify step</td><td>Only if it asks</td></tr>
+      </tbody></table></div>
+      <div class="mm"><div class="cap">Prompt items · how they refer to each other</div><pre class="mermaid">flowchart LR
+  R["Request<br/>free text"] --> Q["Questions<br/>made by the flow"]
+  FA["Facts<br/>what the person already knows"] -.->|"close gaps, so fewer questions"| Q
+  Q -->|"the person picks an option or writes"| A["Answers"]</pre></div>
+      <div class="cb"><div class="bar-top"><span>Request and facts · sample P1</span><span>text</span></div><div class="scroll"><pre>Request:
+  Let users archive a note.
+  Archived notes leave the notes list and show in an archive list.
+  Email the author when a note is archived.
+  Let users undo an archive for 10 seconds.
+Facts:
+  Send the email at once when the note is archived.
+  Undo is possible only in the first 10 seconds. An undo sends no email.
+  The Author entity has an Email field.</pre></div></div>
+      <div class="cb"><div class="bar-top"><span>Question and answer · sample N2</span><span>text</span></div><div class="scroll"><pre>Q1: Can a user remove a tag from a note?
+    options: no, only set and add | yes, also remove     recommended: no
+A1: No. A tag can be set at create, and added to an existing note.</pre></div></div>
+    </div>
+
+    <div class="card"><h2>3. Run time: the flow makes a change plan for each intent</h2>
+      <p>The flow makes these items from the request, the answers and the catalogs. A person reads them for review. Each item refers to the item before it by ID.</p>
+      <div class="tw"><table><thead><tr><th>Item</th><th>Made by</th><th>Example (P1)</th></tr></thead><tbody>
+        <tr><td>Change</td><td>Split</td><td><code>C1 archive-notes</code></td></tr>
+        <tr><td>Assumptions</td><td>Clarify</td><td>Undo compares archive time</td></tr>
+        <tr><td>Capability</td><td>Spec</td><td><code>list-notes</code>: modified</td></tr>
+        <tr><td>Behavior</td><td>Spec</td><td>B5 Undo an archive</td></tr>
+        <tr><td>EARS line</td><td>Spec</td><td>R3 list hides archived notes</td></tr>
+        <tr><td>Scope and links</td><td>Blocks</td><td><code>notes</code> calls <code>smtp-mailer</code></td></tr>
+        <tr><td>Provider choice</td><td>Blocks</td><td><code>send-email</code>: smtp-mailer, in_use</td></tr>
+        <tr><td>Feature</td><td>Blocks</td><td><code>archive-note</code>: new</td></tr>
+        <tr><td>Step</td><td>Blocks</td><td><code>publish: NoteArchived</code></td></tr>
+        <tr><td>Draft</td><td>Blocks</td><td>primitive <code>write-log</code></td></tr>
+        <tr><td>Check report</td><td>Code checks</td><td>Failed checks, or none</td></tr>
+      </tbody></table></div>
+      <div class="mm"><div class="cap">Run items · how they refer to each other and to the catalogs</div><div class="legend"><span><i style="--c:var(--ok)"></i>made by the flow</span><span><i style="--c:var(--accent)"></i>catalog item</span></div><pre class="mermaid">flowchart TB
+  CH["Change<br/>one intent"] --> SP["Spec"]
+  CH --> AS["Assumptions"]
+  SP --> CAP["Capability<br/>new or modified"]
+  SP --> BH["Behavior<br/>what the user sees"]
+  BH -->|"1 to n"| EL["EARS line"]
+  EL -->|names| CAP
+  CAP -->|"modified: changed / new: new"| FT["Feature<br/>new, changed, reused"]
+  EL -->|"covered by"| FT
+  FT -->|"new or changed"| ST["Step"]
+  ST -->|"is one"| PRI["Primitive"]
+  ST -->|"call"| LK["Link"]
+  LK --> SYS["System"]
+  FT -->|"belongs to"| SYS
+  SYS -->|"shared feature"| PC["Provider choice"]
+  classDef out fill:#e3f3ea,stroke:#1f7a4d,color:#1b2130
+  classDef cat fill:#e6edfc,stroke:#2a5bd7,color:#1b2130
+  class CH,AS,SP,CAP,BH,EL,FT,ST,LK,PC out
+  class PRI,SYS cat</pre></div>
+      <div class="cb"><div class="bar-top"><span>Change plan · sample P1, Sonnet, v9 (short)</span><span>yaml</span></div><div class="scroll"><pre>change: C1 archive-notes
+assumptions:
+  - Archive is a flag and time on Note. Undo compares the archive time with now.
+spec:
+  change_type: extend
+  capabilities: [archive-note: new, undo-archive-note: new, archive-list: new,
+                 email-author-on-archive: new, list-notes: modified]
+  behaviors:
+    B1: Archive a note
+    B2: Archived notes leave the notes list
+    B3: See archived notes in an archive list
+    B4: Email the author when a note is archived
+    B5: Undo an archive within 10 seconds
+  lines:
+    R1 (B1, archive-note): When a user archives a note, the archive-note slice
+       shall mark the note as archived and store the archive time.
+    R3 (B2, list-notes): The list-notes slice shall not list archived notes.
+blocks:
+  scope:   notes (owner, extend), smtp-mailer (integration, none)
+  links:   notes -&gt; smtp-mailer: send-email
+  choose:  send-email -&gt; smtp-mailer (rule: in_use)
+  features:
+    notes.archive-note: new       lines R1, R2
+    notes.list-notes: changed     lines R3
+    smtp-mailer.send-email: reused
+  steps:
+    archive-note:
+      - check: note exists                        R2
+      - check: note not already archived          R2
+      - transform: note, mark archived, set time  R1
+      - publish: NoteArchived                     R1
+  drafts:
+    primitive write-log (needed by email-author-on-archive)</pre></div></div>
+    </div>
+  </section>
 
   <section class="tab" data-p="shapes" hidden>
     <div class="card">
@@ -269,7 +397,7 @@ nav.subtabs small{font:600 10px var(--mono);color:var(--muted)}
 
   <section class="tab" data-p="flow" hidden>
     <div class="card">
-      <div><div class="lbl">This tab</div><p>The seven steps of the flow. Select a step in the graph to open it. Edit the instructions and catalogs of the model steps.</p></div>
+      <div><div class="lbl">This tab</div><p>The seven steps of the flow, from request to change plan. Select a step in the graph to open it. Each step shows what happens inside it, in order. You can edit the instructions and catalogs of the model steps.</p></div>
       <p id="saveState"></p>
     </div>
     <div class="mm" id="flowGraph" data-go="S:s0,A:s1,B:s2,C:s3,D:s4,E:s5,F:s6"><div class="cap">Flow · the split makes one change for each intent; each change waits for its answers</div><div class="legend"><span><b style="--c:var(--accent)"></b>data</span><span><b style="--c:var(--muted);border-top-style:dashed"></b>input</span></div>
