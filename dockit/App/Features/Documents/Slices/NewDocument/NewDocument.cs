@@ -1,3 +1,4 @@
+using System.CommandLine;
 using System.Text.RegularExpressions;
 using DocKit.Features.Documents.Domain;
 using DocKit.Host;
@@ -35,5 +36,23 @@ public sealed partial class NewDocumentHandler(LibraryFiles library, DocumentFil
         var id = slug;
         for (int n = 2; files.Exists(id); n++) id = $"{slug}-{n}";
         return id;
+    }
+}
+
+public static class NewDocumentCommand
+{
+    public static Command Create(Cli cli)
+    {
+        var template = new Argument<string>("template");
+        var title = new Option<string>("--title") { Required = true };
+        var context = new Option<string?>("--context") { Description = "The context dump: a file, '-' for stdin, or text" };
+        var props = new Option<string[]>("--prop") { Description = "Name=Value; more than one is permitted" };
+        var c = new Command("new", "Make a document from a template, with empty slots.") { template, title, context, props };
+        c.SetAction(p => cli.Send(p, () => new NewDocumentRequest(
+            p.GetValue(template)!, p.GetValue(title)!,
+            p.GetValue(context) is { } ctx ? Cli.ReadText(ctx) : null,
+            (p.GetValue(props) ?? []).Select(kv => kv.Split('=', 2)).Where(kv => kv.Length == 2)
+                .GroupBy(kv => kv[0]).ToDictionary(g => g.Key, g => g.Select(kv => kv[1]).ToList()))));
+        return c;
     }
 }

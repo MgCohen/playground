@@ -1,3 +1,4 @@
+using System.CommandLine;
 using DocKit.Host;
 using DocKit.Plugins.Index;
 using DocKit.Plugins.Text;
@@ -17,5 +18,16 @@ public sealed class BacklinksHandler(IndexQueries index, IDocs docs) : IHandler<
     {
         var id = docs.One(request.Doc);
         return new(id, index.Backlinks(id).Select(r => new Backlink(r.Src, docs.Title(r.Src), r.Field, r.Kind, r.DstProp)).ToList());
+    }
+}
+
+public static class BacklinksCommand
+{
+    public static Command Create(Cli cli)
+    {
+        var doc = new Argument<string>("doc") { Description = "Document id or title" };
+        var c = new Command("backlinks", "Documents that read this document.") { doc };
+        c.SetAction(p => cli.Send(p, () => new BacklinksRequest(p.GetValue(doc)!)));
+        return c;
     }
 }

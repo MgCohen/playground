@@ -9,7 +9,7 @@ The user gives a context dump and a template. The user gets one filled document.
 
 ## Steps
 
-1. Find the template: `dockit templates`. If the user does not name one, select the template whose slots fit the dump.
+1. Find the template: `dockit library`. If the user does not name one, select the template whose slots fit the dump.
 2. Make the document: `dockit new <template> --title "<title>" --context <dump file>`. Give the properties that the dump states with `--prop Name=Value`.
 3. Get the sheet: `dockit sheet <doc>`.
 4. Write one JSON file with all slots: `{ "slots": { "<slot>": { ... } }, "props": { ... } }`.

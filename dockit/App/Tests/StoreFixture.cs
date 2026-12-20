@@ -2,7 +2,9 @@ using System.Text.Json.Nodes;
 using DocKit.Features.Documents.Slices.NewDocument;
 using DocKit.Features.Documents.Slices.SaveDocument;
 using DocKit.Features.Render.Slices.RenderDocument;
+using DocKit.Features.Render.Domain;
 using DocKit.Host;
+using DocKit.Plugins.Store;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DocKit.Tests;
@@ -46,6 +48,9 @@ public abstract class StoreFixture
 
 
     protected string Render(string doc, string format = "md") => Bus.Send(new RenderDocumentRequest(doc, format)).Content;
+
+    protected AgentDoc Sheet(string doc) =>
+        System.Text.Json.JsonSerializer.Deserialize<AgentDoc>(Render(doc, "agent"), JsonText.Options)!;
 
     protected SaveDocumentResponse Save(string doc, string json) => Bus.Send(SaveDocumentInput.Parse(doc, json));
 

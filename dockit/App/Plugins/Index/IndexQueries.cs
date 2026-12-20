@@ -19,10 +19,7 @@ public sealed class IndexQueries(IndexDb db, LibraryFiles library)
         db.Rows("SELECT id FROM docs WHERE title=$t COLLATE NOCASE", r => r.GetString(0), ("$t", title));
 
     public object? Stored(string id, string template, string propId) =>
-        db.Scalar($"SELECT \"{propId}\" FROM \"{IndexTables.Of(template)}\" WHERE id=$id", ("$id", id));
-
-    public List<RefRow> Refs(string id) =>
-        db.Rows("SELECT src, field, dst, dst_prop, kind FROM refs WHERE src=$id ORDER BY field", Ref, ("$id", id));
+        db.Scalar($"SELECT \"{propId}\" FROM \"{SqliteIndex.Table(template)}\" WHERE id=$id", ("$id", id));
 
     public List<RefRow> Backlinks(string id) =>
         db.Rows("SELECT src, field, dst, dst_prop, kind FROM refs WHERE dst=$id ORDER BY src, field", Ref, ("$id", id));
@@ -31,7 +28,7 @@ public sealed class IndexQueries(IndexDb db, LibraryFiles library)
     public List<Dictionary<string, object?>> View(string template, IEnumerable<Filter> filters, string? sort, bool desc, int limit)
     {
         var tpl = library.Template(template);
-        var sql = new StringBuilder($"SELECT * FROM \"{IndexTables.Of(tpl.Id)}\" WHERE 1=1");
+        var sql = new StringBuilder($"SELECT * FROM \"{SqliteIndex.Table(tpl.Id)}\" WHERE 1=1");
         var args = new List<(string, object?)>();
         foreach (var f in filters)
         {

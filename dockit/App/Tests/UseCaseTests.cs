@@ -1,5 +1,4 @@
 using System.Text.Json;
-using DocKit.Features.Documents.Slices.GetField;
 using DocKit.Features.Documents.Slices.NewDocument;
 using DocKit.Features.Render.Domain;
 using DocKit.Features.Render.Slices.RenderDocument;
@@ -70,8 +69,8 @@ public class UseCaseTests : StoreFixture
 
         Assert.That(Render("dockit-brief"), Does.Contain("The lead of DocKit core is Ana."));
         Assert.That(File.ReadAllText(Path.Combine(Root, "docs", "dockit-brief.json")), Is.EqualTo(before));
-        var field = Bus.Send(new GetFieldRequest("dockit-brief#idea.topics[1].text"));
-        Assert.That(field.Value!.ToString(), Is.EqualTo("The lead of {{DocKit core.title}} is {{DocKit core.Lead}}."));
+        var field = Sheet("dockit-brief").Slots.Single(s => s.Slot == "idea").Fields.Single(f => f.Path == "idea.topics[1].text");
+        Assert.That(field.Value, Is.EqualTo("The lead of {{DocKit core.title}} is {{DocKit core.Lead}}."));
     }
 
     [Test]

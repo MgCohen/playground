@@ -23,7 +23,7 @@ public sealed class IndexWriter(IndexDb db, LibraryFiles library)
         var values = string.Concat(stored.Select((_, i) => $", $v{i}"));
         object? Column(PropDef p) => p.Type == "link" ? doc.Links.GetValueOrDefault(p.Id)?.FirstOrDefault() : doc.Props.GetValueOrDefault(p.Id)?.Column;
         (string, object?)[] args = [("$id", doc.Id), ("$title", doc.Title), .. stored.Select((p, i) => ($"$v{i}", Column(p)))];
-        db.Exec($"INSERT OR REPLACE INTO \"{IndexTables.Of(tpl.Id)}\"(id, title{columns}) VALUES($id, $title{values})", args);
+        db.Exec($"INSERT OR REPLACE INTO \"{SqliteIndex.Table(tpl.Id)}\"(id, title{columns}) VALUES($id, $title{values})", args);
     }
 
     void WriteRefs(DocumentRecord doc)

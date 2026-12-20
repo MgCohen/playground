@@ -19,10 +19,10 @@ public sealed class Rollups(IndexDb db, LibraryFiles library)
                 _ => throw new DocKitException($"Unknown rollup function '{r.Fn}'."),
             };
             var value = db.Scalar($"""
-                SELECT {aggregate} FROM "{IndexTables.Of(r.Template)}" c
+                SELECT {aggregate} FROM "{SqliteIndex.Table(r.Template)}" c
                 JOIN refs l ON l.src = c.id AND l.kind = 'link' AND l.field = $f AND l.dst = $id
                 """, ("$f", "props." + r.Via), ("$id", id));
-            db.Exec($"UPDATE \"{IndexTables.Of(template)}\" SET \"{p.Id}\" = $v WHERE id = $id", ("$v", value), ("$id", id));
+            db.Exec($"UPDATE \"{SqliteIndex.Table(template)}\" SET \"{p.Id}\" = $v WHERE id = $id", ("$v", value), ("$id", id));
         }
     }
 }

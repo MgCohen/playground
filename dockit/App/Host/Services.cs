@@ -18,8 +18,8 @@ public static class Services
         s.AddSingleton(new StoreFolder(root));
         s.AddSingleton<LibraryFiles>().AddSingleton<DocumentFiles>();
         s.AddSingleton<SchemaCompiler>().AddSingleton<SchemaChecker>();
-        s.AddSingleton<IndexDb>().AddSingleton<IndexTables>().AddSingleton<IndexWriter>().AddSingleton<Rollups>()
-         .AddSingleton<Freshness>().AddSingleton<SqliteIndex>().AddSingleton<IndexQueries>().AddSingleton<IDocs, DocLookup>();
+        s.AddSingleton<IndexDb>().AddSingleton<IndexWriter>().AddSingleton<Rollups>()
+         .AddSingleton<SqliteIndex>().AddSingleton<IndexQueries>().AddSingleton<IDocs, DocLookup>();
         s.AddSingleton<Tokens>().AddSingleton<Resolver>().AddSingleton<Mustache>();
         s.AddSingleton<PropValues>().AddSingleton<SlotWriter>().AddSingleton<HumanOutput>().AddSingleton<AgentOutput>();
         s.AddSingleton<Bus>();

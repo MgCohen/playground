@@ -1,4 +1,3 @@
-using DocKit.Features.Documents.Slices.GetField;
 using DocKit.Features.Relations.Slices.Backlinks;
 using DocKit.Features.Relations.Slices.View;
 using DocKit.Host;
@@ -65,8 +64,8 @@ public class RelationTests : StoreFixture
         Save("dockit", """{ "props": { "Status": "see {{DocKit brief.Status}}" } }""");
         Save("dockit-brief", """{ "props": { "Status": "see {{DocKit.Status}}" } }""");
 
-        var field = Bus.Send(new GetFieldRequest("dockit-brief#props.Status"));
-        Assert.That(field.Shows, Does.Contain("[cycle]"));
+        var status = Sheet("dockit-brief").Props.Single(p => p.Name == "Status");
+        Assert.That(status.Shows, Does.Contain("[cycle]"));
     }
 
     [Test]
@@ -110,7 +109,7 @@ public class RelationTests : StoreFixture
 
     [Test]
     public void AnUnknownDocumentIsAnError() =>
-        Assert.Throws<DocKitException>(() => Bus.Send(new GetFieldRequest("nothing#idea")));
+        Assert.Throws<DocKitException>(() => Render("nothing"));
 
     string?[] Row(string title) => Bus.Send(new ViewRequest("project", [$"title={title}"])).Rows.Single();
 }
