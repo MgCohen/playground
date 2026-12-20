@@ -1,0 +1,366 @@
+{
+  "id": "N1",
+  "model": "sonnet",
+  "cost_usd": 0.052275199999999994,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "What should happen if you archive a note that is already archived (or unarchive one that is not archived)?",
+        "changes": "requirement",
+        "options": [
+          "Return an error",
+          "Do nothing, succeed (idempotent)"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What should happen when the note Id is not found?",
+        "changes": "requirement",
+        "options": [
+          "Return a not found error, like delete-note",
+          "Do nothing"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "Should archiving and unarchiving publish events (NoteArchived, NoteUnarchived)?",
+        "changes": "requirement",
+        "options": [
+          "Yes, publish both events",
+          "No events"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Two new command slices are added in the notebook capability: archive-note and unarchive-note, each taking the note Id.",
+      "The Note entity gets an archived flag, stored in NoteRepository.",
+      "list-notes hides archived notes, as the FACTS say. No view of archived notes is added.",
+      "Any user can archive any note. No new permission check is added, same as delete-note.",
+      "Deleting an archived note still works."
+    ],
+    "facts": "Undo is a separate unarchive action that works at any time. The notes list hides archived notes.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let users archive a note and unarchive it later, and hide archived notes from the notes list.",
+    "change_type": "extend",
+    "target": "notebook",
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "Author"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "archive-note slice",
+        "text": "When an ArchiveNoteRequest with a note Id is received, the archive-note slice shall mark the note as archived in the NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "unarchive-note slice",
+        "text": "When an UnarchiveNoteRequest with a note Id is received, the unarchive-note slice shall mark the note as not archived in the NoteRepository, at any time.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall hide archived notes from the notes list of an author.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "optional",
+        "subject": "archive-note slice",
+        "text": "Where an error is returned for a repeated state change, if the note is already archived, then the archive-note slice shall return an error; if the note is not archived, then the unarchive-note slice shall return an error. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "archive-note slice",
+        "text": "Where repeated state changes are idempotent, the archive-note slice and the unarchive-note slice shall succeed and leave the note unchanged when it is already in the target state. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "archive-note slice",
+        "text": "Where a missing note returns an error, if the note Id is not found, then the archive-note slice and the unarchive-note slice shall return a not found error, like delete-note. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "archive-note slice",
+        "text": "Where a missing note is ignored, if the note Id is not found, then the archive-note slice and the unarchive-note slice shall do nothing and succeed. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "archive-note slice",
+        "text": "Where events are published, the archive-note slice shall publish NoteArchived and the unarchive-note slice shall publish NoteUnarchived after a successful change. (Q3)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.9
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "unarchive-note",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "note Id is given",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "note by Id, from note repository",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting missing-note mode (error or ignore)",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode error: note exists, else return not found error",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode ignore: note missing, then do nothing and succeed",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting repeat mode (error or idempotent)",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode error: note not archived, else return error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode idempotent: note already archived, then leave unchanged and succeed",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, archived = true",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting publish events is on",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R8"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "unarchive-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "note Id is given",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "note by Id, from note repository",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting missing-note mode (error or ignore)",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode error: note exists, else return not found error",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode ignore: note missing, then do nothing and succeed",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting repeat mode (error or idempotent)",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode error: note is archived, else return error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "mode idempotent: note not archived, then leave unchanged and succeed",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, archived = false",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting publish events is on",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteUnarchived",
+            "lines": [
+              "R8"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

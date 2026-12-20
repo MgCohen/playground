@@ -1,0 +1,362 @@
+{
+  "id": "N1",
+  "model": "sonnet",
+  "cost_usd": 0.0529432,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "What should happen if a user archives a note that is already archived (or unarchives one that is not archived)?",
+        "changes": "requirement",
+        "options": [
+          "Return an error",
+          "Do nothing and succeed"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "Should archive and unarchive be limited to the note's author?",
+        "changes": "requirement",
+        "options": [
+          "Yes, only the author",
+          "No, any user can"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "Should users be able to see their archived notes in a list?",
+        "changes": "change_type",
+        "options": [
+          "Yes, add an archived list view",
+          "No, not in this change"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Archive and unarchive are two new command slices in the notebook capability: ArchiveNoteRequest(Id) and UnarchiveNoteRequest(Id).",
+      "The Note entity gets an archived flag. Archiving does not delete the note.",
+      "A missing note returns a not found error, like delete-note.",
+      "Each action publishes an event: NoteArchived and NoteUnarchived.",
+      "The list-notes slice filters out archived notes."
+    ],
+    "facts": "Undo is a separate unarchive action that works at any time. The notes list hides archived notes.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let users archive notes and unarchive them, with archived notes hidden from the notes list.",
+    "change_type": "extend",
+    "target": "notebook",
+    "actors": [
+      "User",
+      "Note author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteArchived",
+      "NoteUnarchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "When an ArchiveNoteRequest(Id) is received for an existing note, the ArchiveNoteRequest handler shall set the archived flag of the note and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "UnarchiveNoteRequest handler",
+        "text": "When an UnarchiveNoteRequest(Id) is received for an archived note, the UnarchiveNoteRequest handler shall clear the archived flag of the note and publish NoteUnarchived, at any time.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall not return archived notes.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ArchiveNoteRequest handler",
+        "text": "If the note of an ArchiveNoteRequest or UnarchiveNoteRequest does not exist, then the handler shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "Archive and unarchive handlers",
+        "text": "Where repeated actions return an error, the archive and unarchive handlers shall return an error if the note is already in the requested state. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "Archive and unarchive handlers",
+        "text": "Where repeated actions are ignored, the archive and unarchive handlers shall succeed without change and without publishing an event if the note is already in the requested state. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "Archive and unarchive handlers",
+        "text": "Where only the author may archive, the archive and unarchive handlers shall reject a request from a user who is not the author of the note. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "list-archived-notes slice",
+        "text": "Where an archived list view is included, the list-archived-notes slice shall return the archived notes of an author. (Q3)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.88
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "unarchive-note",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-archived-notes",
+        "status": "new",
+        "lines": [
+          "R8"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting only-author-may-archive is on",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "requester is author of note, else reject",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting repeated-actions is error",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note not already archived, else error",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting repeated-actions is ignore",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note already archived: succeed, stop, no event",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, set archived flag",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "unarchive-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting only-author-may-archive is on",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "requester is author of note, else reject",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting repeated-actions is error",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note is archived, else error",
+            "lines": [
+              "R2",
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting repeated-actions is ignore",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note not archived: succeed, stop, no event",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, clear archived flag",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteUnarchived",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-archived-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting archived-list-view is on",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, archived",
+            "lines": [
+              "R8"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

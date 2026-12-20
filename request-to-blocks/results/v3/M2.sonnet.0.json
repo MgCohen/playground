@@ -1,0 +1,129 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.0326373,
+  "clarify": {
+    "questions": [],
+    "assumptions": [
+      "This is a new view slice in the notebook capability, like list-notes. It does not change existing slices.",
+      "The count comes from the note repository. No new storage is added.",
+      "Authors with zero notes are not shown, because notes are the only source of authors.",
+      "Each row shows the author ID and the note count. The order is not fixed.",
+      "The list is read-only and has no paging or filters."
+    ],
+    "facts": "Show one count for each author, in one list.",
+    "answers": {}
+  },
+  "spec": {
+    "summary": "Add a read-only view that lists each author with the count of their notes.",
+    "change_type": "extend",
+    "target": "notebook",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "NoteCountsByAuthor slice",
+        "text": "When a user requests the note counts, the NoteCountsByAuthor slice shall return one list with one row for each author.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "NoteCountsByAuthor slice",
+        "text": "The NoteCountsByAuthor slice shall show the author ID and the note count in each row.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "NoteCountsByAuthor slice",
+        "text": "The NoteCountsByAuthor slice shall read the notes from NoteRepository and use no new storage.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "state",
+        "subject": "NoteCountsByAuthor slice",
+        "text": "While an author has no notes, the NoteCountsByAuthor slice shall not show a row for that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "NoteCountsByAuthor slice",
+        "text": "The NoteCountsByAuthor slice shall be read-only and shall not change notes.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.85
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of all authors, from note repository",
+            "lines": [
+              "R1",
+              "R3",
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes -> rows of author ID and note count, one row for each author with notes",
+            "lines": [
+              "R1",
+              "R2",
+              "R4",
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

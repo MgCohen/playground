@@ -1,0 +1,269 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.055064300000000004,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the author's email address come from? Note has only AuthorId, and no email field exists.",
+        "changes": "requirement",
+        "default_answer": "Add a lookup of the author email by AuthorId through a new port (an IEmailDirectory interface)."
+      },
+      {
+        "id": "Q2",
+        "question": "Should this be a new automation slice that reacts to NoteCreated, like log-note-created?",
+        "changes": "target",
+        "default_answer": "Yes, add a new automation slice 'email-author-note-created' that reacts to NoteCreated."
+      },
+      {
+        "id": "Q3",
+        "question": "How is the email sent? Is there an existing mail service or SMTP setup, or should we add only an interface with a fake?",
+        "changes": "requirement",
+        "default_answer": "Add an IEmailSender interface with a fake or in-memory implementation. No real SMTP."
+      }
+    ],
+    "assumptions": [
+      "Email subject and body are simple text that includes the note title.",
+      "If the email send fails, note creation still succeeds. The failure is logged.",
+      "The existing log-note-created slice stays as it is.",
+      "No change to NoteCreated, if it already carries Id, AuthorId and Title.",
+      "One email is sent per NoteCreated event, with no retries."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Add a lookup of the author email by AuthorId through a new port (an IEmailDirectory interface).",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, add a new automation slice 'email-author-note-created' that reacts to NoteCreated.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Add an IEmailSender interface with a fake or in-memory implementation. No real SMTP.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new automation slice that emails the author when a note is created, using new IEmailDirectory and IEmailSender ports with fake implementations.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-author-note-created",
+    "confidence": 0.85,
+    "actors": [
+      "NoteCreated event"
+    ],
+    "entities": [
+      "NoteCreated",
+      "Note",
+      "AuthorId",
+      "Title",
+      "IEmailDirectory",
+      "IEmailSender",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "email-author-note-created slice",
+        "text": "When NoteCreated is published, the email-author-note-created slice shall send one email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "email-author-note-created slice",
+        "text": "When NoteCreated is handled, the email-author-note-created slice shall look up the author email by AuthorId through IEmailDirectory.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "email-author-note-created slice",
+        "text": "The email-author-note-created slice shall send the email through IEmailSender with a simple text subject and body that include the note title.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "email-author-note-created slice",
+        "text": "If sending the email fails, then the email-author-note-created slice shall log the failure and let note creation succeed.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "IEmailSender",
+        "text": "The IEmailSender interface shall have a fake in-memory implementation and no real SMTP.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "log-note-created slice",
+        "text": "The log-note-created slice shall keep its current behaviour.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "email-author-note-created slice",
+        "text": "If IEmailDirectory has no email for the AuthorId, then the email-author-note-created slice shall send no email and log the miss.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only smtp-mailer is in use, and it fits a plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "email-author-note-created",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "email-author-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "look up author email by AuthorId (IEmailDirectory)",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author email found",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log message: no email for AuthorId, send nothing",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note title -> simple text subject and body",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R1",
+              "R3",
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "send did not fail",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log message: send failed, note creation still succeeds",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "log-note-created stays unchanged",
+            "lines": [
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log-message",
+          "does": "Writes a log line for a miss or a failure.",
+          "needed_by": "email-author-note-created"
+        },
+        {
+          "name": "look-up-email",
+          "does": "Gets the email of an author by AuthorId from a directory port with a fake in-memory implementation.",
+          "needed_by": "email-author-note-created"
+        }
+      ],
+      "systems": [
+        {
+          "need": "IEmailDirectory: find the email of an author by AuthorId",
+          "reason": "No system in the catalog gives an email directory or author email lookup."
+        }
+      ]
+    }
+  },
+  "error": null
+}

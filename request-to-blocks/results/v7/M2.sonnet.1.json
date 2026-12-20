@@ -1,0 +1,169 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.022870799999999997,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "show-note-count-per-author",
+      "request": "Show how many notes each author has.",
+      "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The new view is a separate slice in the Notebook module and reads counts from the existing note repository. It uses no other system.",
+          "Each row shows the author ID and the count, because the Author entity has no other known field.",
+          "The list is sorted by author ID.",
+          "The list has no paging.",
+          "If no author has notes, the view returns an empty list and no error."
+        ],
+        "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is."
+      },
+      "spec": {
+        "summary": "Add a new view that shows the number of notes for each author in one list.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "count-notes-by-author",
+        "actors": [
+          "User"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteRepository"
+        ],
+        "capabilities": [
+          {
+            "id": "count-notes-by-author",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "count-notes-by-author view",
+            "text": "When the view is requested, the count-notes-by-author view shall return one row for each author with the author ID and the number of notes of that author.",
+            "source": "request",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall return all rows in one list.",
+            "source": "request",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall leave out authors with no notes.",
+            "source": "request",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall read the counts from the note repository.",
+            "source": "inferred",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R5",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall sort the rows by author ID.",
+            "source": "inferred",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "count-notes-by-author view",
+            "text": "If no author has notes, then the count-notes-by-author view shall return an empty list and no error.",
+            "source": "inferred",
+            "capability": "count-notes-by-author"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "count-notes-by-author",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "count-notes-by-author",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "note count per author from note repository, authors with at least one note",
+                "lines": [
+                  "R1",
+                  "R3",
+                  "R4"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "rows (author ID, note count), sorted by author ID, in one list",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "no rows -> return empty list, no error",
+                "lines": [
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v6/M2.sonnet.1.json"
+}

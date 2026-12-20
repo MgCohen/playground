@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Request to blocks lab</title>
+<meta name="claude:search" content="A lab page for the request to blocks flow of the Playbook project. It shows the template and a real instance of each output shape, lets the person edit the instructions and catalogs of each step, and runs the flow on sample requests with Claude, then records and scores each run. It works like an eval harness or a prompt playground.">
+<meta name="writing" content="exempt">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* House style starter. Copy this file, keep the CSS and the script, and replace the content.
+   Rules: artifacts.md. Decisions: house-style-decisions.md. */
+:root{
+  --bg:#e9ecf1;--surface:#ffffff;--fg:#1b2130;--muted:#5b6475;--line:#dde1e8;--code-in:#eef0f4;--code-bg:#11141b;
+  --accent:#2a5bd7;--accent-soft:#e6edfc;--ok:#1f7a4d;--ok-soft:#e3f3ea;--warn:#9a5b00;--warn-soft:#fbefd9;--bad:#b4232c;--bad-soft:#fbe5e6;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --head:"Space Grotesk","IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#11141b;--surface:#1a1f29;--fg:#e4e8f0;--muted:#9aa3b5;--line:#2c3341;--code-in:#232a36;--code-bg:#06080b;--accent:#7fa2ff;--accent-soft:#1f2a48;--ok:#5fcf95;--ok-soft:#163326;--warn:#f0b257;--warn-soft:#3a2a12;--bad:#ff7b84;--bad-soft:#3d1a1e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11141b;--surface:#1a1f29;--fg:#e4e8f0;--muted:#9aa3b5;--line:#2c3341;--code-in:#232a36;--code-bg:#06080b;--accent:#7fa2ff;--accent-soft:#1f2a48;--ok:#5fcf95;--ok-soft:#163326;--warn:#f0b257;--warn-soft:#3a2a12;--bad:#ff7b84;--bad-soft:#3d1a1e;color-scheme:dark}
+
+/* base */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{overflow-x:clip}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 64px}
+h1,h2,h3{font-family:var(--head);font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:26px;line-height:1.2}
+h2{font-size:19px;line-height:1.3}
+h3{font-size:16px;line-height:1.3}
+p{margin:0;max-width:72ch}
+a{color:var(--accent)}
+ul,ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+code{font:13px var(--mono);background:var(--code-in);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section.tab{display:flex;flex-direction:column;gap:18px;padding-top:20px}
+@media (max-width:600px){h1{font-size:22px}}
+
+/* page header */
+header{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.lead{color:var(--muted);font-size:16px;max-width:70ch}
+
+/* tabs: underline on the open tab */
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:16px}
+nav.tabs button{flex-shrink:0;font:500 14px var(--body);color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:10px 10px 8px;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+/* tab group: a row of sub-tabs at the top of a group tab */
+nav.subtabs{display:flex;flex-wrap:wrap;gap:6px}
+nav.subtabs button{font:500 13px var(--body);color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+nav.subtabs button[aria-selected="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+section.sub{display:flex;flex-direction:column;gap:18px}
+
+/* card, note banner, recommendation card */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.note{background:var(--surface);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:10px 14px}
+.note.ok{border-left-color:var(--ok)}.note.warn{border-left-color:var(--warn)}.note.bad{border-left-color:var(--bad)}
+.rec{border-left:3px solid var(--ok)}
+
+/* chips: filled tint */
+.chip{display:inline-block;font:500 11px var(--mono);padding:2px 8px;border-radius:99px;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.info{background:var(--accent-soft);color:var(--accent)}
+
+/* table: white box; cell text never wraps; the script shrinks it or stacks it */
+.tw{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tw>table{border-collapse:collapse;width:100%;font-size:14px}
+.tw th,.tw td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+.tw th{font:600 13px var(--body);color:var(--fg);background:var(--bg)}
+.tw tr:last-child td{border-bottom:0}
+.tw code{overflow-wrap:normal;white-space:nowrap}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw.stacked{background:none;border:0;border-radius:0}
+.tw.stacked thead{display:none}
+.tw.stacked tr{display:block;background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:8px;padding:4px 0}
+.tw.stacked td{display:block;text-align:right;border:0;padding:4px 12px;white-space:normal}
+.tw.stacked td::before{content:attr(data-l);float:left;margin-right:12px;font:600 14px var(--body);color:var(--muted);text-align:left}
+
+/* marks: color = health, symbol = stage (as in the stream tracker) */
+.mk{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;color:#fff;font:700 9px/1 var(--mono);font-style:normal;flex:none;vertical-align:-3px}
+.mk.done{background:var(--ok)}.mk.prog{background:var(--accent)}.mk.you{background:var(--warn)}.mk.blocked{background:var(--bad)}.mk.plan{background:#6b4fbb}.mk.none{background:#8a93a3}
+.mk.big{width:20px;height:20px;font-size:11px}
+.marks{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.marks div{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.marks em{font:600 10px var(--mono);font-style:normal;text-transform:uppercase;letter-spacing:.05em;width:100%}
+.marks span{display:inline-flex;gap:5px;align-items:center}
+.strip{display:flex;gap:3px;align-items:center;margin-left:auto;flex:none}
+.strip em{font:600 11px var(--mono);font-style:normal;color:var(--muted)}
+
+/* plan: tiles and roadmap */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.tile.key{border-left:3px solid var(--warn)}
+.tile span{font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.tile b{font-size:15px;display:flex;gap:6px;align-items:center}
+.rm{display:flex;flex-direction:column;gap:6px}
+.rm details{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.rm summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 12px}
+.rm summary::-webkit-details-marker{display:none}
+.rm .rn{width:26px;height:26px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font:600 13px var(--mono);display:flex;align-items:center;justify-content:center;flex:none}
+.rm .rt{display:flex;flex-direction:column;flex:1;min-width:0}
+.rm .rt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm .rt small{font-size:12px;color:var(--accent);font-weight:600}
+.rm details.cur{border-left:3px solid var(--accent)}
+.rm details.cur .rn{background:var(--accent);color:#fff}
+.rm .items{border-top:1px solid var(--line)}
+.rm .irow{display:flex;align-items:center;gap:10px;padding:7px 12px 7px 48px;border-bottom:1px solid var(--line);font-size:14px}
+.rm .irow:last-child{border-bottom:0}
+.rm .iid{font:500 12px var(--mono);min-width:40px}
+.rm .itt{flex:1;min-width:0}
+
+/* stat tiles */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.stat b{display:block;font:600 24px/1.1 var(--head)}
+.stat span{color:var(--muted);font-size:13px}
+
+/* bar rows */
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,140px) 1fr 64px;gap:10px;align-items:center;font-size:13px}
+.bar>i{display:block;height:14px;border-radius:3px;background:var(--accent)}
+.bar>i.bad{background:var(--bad)}
+.src{font-size:12.5px;color:var(--muted)}
+
+/* foldable list */
+.fl{display:flex;flex-direction:column;gap:8px}
+.fl details{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.fl summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px}
+.fl summary::-webkit-details-marker{display:none}
+.fl summary::before{content:"\25B8";flex:none;width:12px;font-size:12px;color:var(--muted);text-align:center}
+.fl details[open]>summary::before{content:"\25BE"}
+.fl .id{flex:none;min-width:28px;font:500 12px var(--mono);color:var(--muted)}
+.fl .tt{flex:1;min-width:0}
+.fl .tt b{display:block;font:600 15px/1.35 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fl .tt small{display:block;font:13px/1.4 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fl details[open] .tt b,.fl details[open] .tt small{white-space:normal}
+.fl .chip{flex:none}
+.fl .body{padding:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px;font-size:14px}
+.fl .chips{flex:none;display:flex;gap:4px}
+.fl .body .fl{gap:6px}
+.fl .body .fl details{background:var(--bg)}
+.fl .body .fl .fl details{background:var(--surface)}
+.fl details:not([open])>summary::before{content:"\25B8"}
+.lbl{font:600 13px var(--body);color:var(--muted);margin-bottom:2px}
+
+/* code block: dark, top bar, syntax colors; the script shrinks it to 50%, then it scrolls */
+.cb{background:var(--code-bg);color:#e4e8f0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.cb .bar-top{display:flex;justify-content:space-between;padding:5px 12px;font:500 11px var(--mono);background:#1a1f29;color:#9aa3b5}
+.cb .scroll{overflow-x:auto}
+.cb pre{margin:0;padding:10px 12px;font:12.5px/1.55 var(--mono);white-space:pre;width:max-content;min-width:100%}
+.cb .k{color:#7fa2ff}.cb .t{color:#5fcf95}.cb .s{color:#f0b257}.cb .n{color:#ff7b84}.cb .c{color:#9aa3b5;font-style:italic}
+
+/* inventory: filter bar, share bar, group rows, sort */
+.inv{display:flex;flex-direction:column;gap:8px}
+.fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fbar .srch{flex:1 1 180px;min-width:0;font:14px var(--body);padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+.fbar.stack .srch{flex-basis:100%}
+.dd{position:relative}
+.dd>summary{list-style:none;cursor:pointer;font:500 13px var(--body);padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);display:flex;gap:6px;align-items:center;white-space:nowrap}
+.dd>summary::-webkit-details-marker{display:none}
+.dd>summary::after{content:"\25BE";font-size:11px;color:var(--muted)}
+.dd.on>summary{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.dd .menu{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:160px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);display:flex;flex-direction:column}
+.dd.right .menu{left:auto;right:0}
+.dd .menu label{display:flex;gap:8px;align-items:center;padding:5px 6px;font-size:13px;border-radius:6px;cursor:pointer}
+.dd .menu label:hover{background:var(--bg)}
+.fbar .cnt{margin-left:auto;font:500 12px var(--mono);color:var(--muted);white-space:nowrap}
+.fbar .clr{font:500 13px var(--body);background:none;border:0;color:var(--accent);cursor:pointer;padding:4px 6px}
+.sbar{display:flex;height:12px;border-radius:3px;overflow:hidden;gap:2px}
+.tally{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+.tally i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tw tr.band td{background:var(--bg);font:600 13px var(--body);color:var(--fg)}
+.tw th[data-sort]{cursor:pointer;color:var(--accent)}
+.tw th[data-sort]::after{content:" \2195";color:var(--muted)}
+.tw th[data-dir="a"]::after{content:" \25B2";color:var(--accent)}
+.tw th[data-dir="d"]::after{content:" \25BC";color:var(--accent)}
+
+/* tree: one line for each node, fold each branch, click a name for its note */
+.tree-box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.tree-box>.tscroll{overflow-x:auto}
+.tlines{font:13px/1.65 var(--mono);white-space:pre;width:max-content}
+.trow .g{color:var(--muted)}
+.trow .tg{display:inline-block;width:1.3em;background:none;border:0;padding:0;font:inherit;color:var(--muted);cursor:pointer}
+.trow .tg[aria-expanded="false"]::before{content:"\25B8"}
+.trow .tg[aria-expanded="true"]::before{content:"\25BE"}
+.trow .tg.none{cursor:default}
+.trow .nm{font:600 13px var(--mono);background:none;border:0;padding:0 3px;border-radius:3px;color:var(--fg);cursor:pointer}
+.trow .nm.sel{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
+.trow .sq{font-style:normal;margin-right:4px}
+.trow .sq.ok{color:var(--ok)}.trow .sq.warn{color:var(--warn)}.trow .sq.bad{color:var(--bad)}
+.tree-box .legend{margin-bottom:6px}
+.tree-box .legend i{background:var(--c);border-color:var(--c)}
+.tnote{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;min-height:1.6em}
+.tnote b{font-family:var(--mono)}
+.tnote .hint{color:var(--muted)}
+
+/* diagram box and legend (diagram rules are open) */
+.box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto}
+.cap{font:500 12px var(--mono);color:var(--muted);margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:2px solid var(--c)}
+.legend b{display:inline-block;width:18px;border-top:2px solid var(--c);margin-right:6px;vertical-align:3px}
+
+
+.pick{display:flex;flex-wrap:wrap;gap:10px}
+.pick label,.row label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+select,input[type=text],input[type=number],textarea{font:16px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+textarea{width:100%;font:13px/1.5 var(--mono);resize:vertical;min-height:180px}
+select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:600 14px var(--body);background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn.alt{background:var(--surface);color:var(--accent);border:1px solid var(--line)}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px;background:var(--surface);color:var(--accent);border:1px solid var(--line);margin-left:auto}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ck{display:flex;gap:8px;align-items:baseline;padding:6px 4px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.ck span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck input{width:18px;height:18px;flex:none;align-self:center}
+#samplePick{display:flex;flex-direction:column;max-height:300px;overflow:auto}
+.ed{display:flex;flex-direction:column;gap:6px}
+.edh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lnk{background:none;border:0;padding:0;font:600 14px var(--body);color:var(--accent);cursor:pointer;text-align:left}
+.pre{white-space:pre-wrap}
+details.raw>summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4px 0}
+#runState,#saveState{font-size:13px;color:var(--muted)}
+
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start}
+.jt{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-x:auto}
+.jt ul{list-style:none;margin:0;padding:0 0 0 18px;display:block;border-left:1px dashed var(--line)}
+.jt>ul{padding-left:0;border:0}
+.jt li{margin:0}
+.jt li.shut>ul{display:none}
+.jt .tr{display:flex;align-items:center;gap:6px;min-height:30px;white-space:nowrap}
+.jt .tg{width:22px;height:22px;flex:none;border:0;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0}
+.jt .tg::before{content:"\25BE"}.jt li.shut>.tr .tg::before{content:"\25B8"}.jt .tg.none::before{content:"\00B7"}
+.jt .k{font:600 13px var(--mono);color:var(--fg);background:none;border:0;padding:2px 4px;border-radius:4px;cursor:pointer}
+.jt .k em{font:400 11px var(--body);color:var(--muted);margin-left:6px;font-style:normal}
+.jt li.hit>.tr .k{background:var(--accent-soft);box-shadow:inset 0 -2px 0 var(--accent)}
+.jt .ty{font:12px var(--mono);color:var(--muted)}
+.jt .val{font:13px var(--mono);color:var(--ok);white-space:pre-wrap;overflow-wrap:anywhere;max-width:60ch;padding:4px 0}
+.jt .tr{align-items:flex-start;flex-wrap:wrap}.jt .tr>.tg,.jt .tr>.k,.jt .tr>.ty,.jt .tr>.v{flex:none;margin-top:4px}.jt .val{flex:1 1 30ch;min-width:20ch}
+.jt .v{font:500 11px var(--mono);font-style:normal;background:var(--accent-soft);color:var(--accent);border-radius:99px;padding:1px 7px}
+.jn{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;white-space:normal}
+.jn b{font-family:var(--mono);margin-right:6px}.jn .hint{color:var(--muted)}
+nav.subtabs small{font:600 10px var(--mono);color:var(--muted)}
+.qform{display:flex;flex-direction:column;gap:10px;background:var(--warn-soft);border-radius:8px;padding:12px}
+.qa{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.qa{border:0;padding:0;margin:0}.qa legend{font-size:14px;margin-bottom:4px}.qa input[type=text]{width:100%}.opt{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px}.opt input{width:18px;height:18px}
+.mm{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+</style>
+</head><body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Playbook · Lab</span>
+    <h1>Request to blocks lab</h1>
+    <p class="lead">See each shape of the flow, edit the instructions of each step, then run the flow on samples and compare the scored output.</p>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist"><button role="tab" data-t="overview">Overview</button><button role="tab" data-t="shapes">Shapes</button><button role="tab" data-t="flow">Flow</button><button role="tab" data-t="runs">Runs</button></nav>
+  <p id="boot" class="src">Loading the data file...</p>
+
+  <section class="tab" data-p="overview" hidden>
+    <div class="card">
+      <div><div class="lbl">This tab</div><p>What a person writes and what the flow makes, in three groups. Each group shows its items, an example of each item from sample P1, and how the items refer to each other. The Shapes tab has the full template of each item. The Flow tab has the steps.</p></div>
+    </div>
+
+    <div class="card"><h2>1. Config time: a person writes three catalogs, once for each app</h2>
+      <p>The catalogs describe what exists before any request. Each request reads them. They change only when the app changes.</p>
+      <div class="tw"><table><thead><tr><th>Item</th><th>Holds</th><th>File</th></tr></thead><tbody>
+        <tr><td>Context pack</td><td>The app and its capabilities</td><td><code>stage1/notes-app.md</code></td></tr>
+        <tr><td>System catalog</td><td>Systems, entities, events, features</td><td><code>catalog/systems.yaml</code></td></tr>
+        <tr><td>Primitive catalog</td><td>The 10 step kinds</td><td><code>catalog/primitives.yaml</code></td></tr>
+      </tbody></table></div>
+      <div class="mm"><div class="cap">Config items · how they refer to each other</div><pre class="mermaid">flowchart LR
+  CP["Context pack<br/>app capabilities"] -->|"each capability is a feature of"| SYS["System<br/>notes, smtp-mailer, ..."]
+  SYS -->|owns| ENT["Entity<br/>Note, Author"]
+  SYS -->|publishes| EV["Event<br/>NoteCreated"]
+  SYS -->|gives| F["Feature<br/>create-note, send-email"]
+  SYS -->|"shared feature: in_use, preference"| PR["Provider rules"]
+  PC["Primitive catalog<br/>check, move, publish, on, call, ..."]
+  F -.->|"a step can call"| F</pre></div>
+      <div class="cb"><div class="bar-top"><span>System catalog · one entry</span><span>yaml</span></div><div class="scroll"><pre>smtp-mailer:
+  tier: service
+  in_use: true
+  entities: [Email]
+  features:
+    send-email: "Sends one plain email to one address"
+  when_to_use: plain email to one person
+  avoid_when: push or text messages
+  preference: 1</pre></div></div>
+      <div class="cb"><div class="bar-top"><span>Primitive catalog · two entries</span><span>yaml</span></div><div class="scroll"><pre>move:    {does: "Removes, then adds elsewhere", example: "notes -&gt; archive"}
+call:    {does: "Uses a feature of another system", example: "smtp-mailer.send-email"}</pre></div></div>
+    </div>
+
+    <div class="card"><h2>2. Prompt time: a person writes the request, and answers questions</h2>
+      <p>A person writes these for each request. Only the request is necessary. Facts and answers close the gaps that the flow finds.</p>
+      <div class="tw"><table><thead><tr><th>Item</th><th>When</th><th>Necessary</th></tr></thead><tbody>
+        <tr><td>Request</td><td>At the start</td><td>Yes</td></tr>
+        <tr><td>Facts</td><td>At the start</td><td>No</td></tr>
+        <tr><td>Answers</td><td>After the Clarify step</td><td>Only if it asks</td></tr>
+      </tbody></table></div>
+      <div class="mm"><div class="cap">Prompt items · how they refer to each other</div><pre class="mermaid">flowchart LR
+  R["Request<br/>free text"] --> Q["Questions<br/>made by the flow"]
+  FA["Facts<br/>what the person already knows"] -.->|"close gaps, so fewer questions"| Q
+  Q -->|"the person picks an option or writes"| A["Answers"]</pre></div>
+      <div class="cb"><div class="bar-top"><span>Request and facts · sample P1</span><span>text</span></div><div class="scroll"><pre>Request:
+  Let users archive a note.
+  Archived notes leave the notes list and show in an archive list.
+  Email the author when a note is archived.
+  Let users undo an archive for 10 seconds.
+Facts:
+  Send the email at once when the note is archived.
+  Undo is possible only in the first 10 seconds. An undo sends no email.
+  The Author entity has an Email field.</pre></div></div>
+      <div class="cb"><div class="bar-top"><span>Question and answer · sample N2</span><span>text</span></div><div class="scroll"><pre>Q1: Can a user remove a tag from a note?
+    options: no, only set and add | yes, also remove     recommended: no
+A1: No. A tag can be set at create, and added to an existing note.</pre></div></div>
+    </div>
+
+    <div class="card"><h2>3. Run time: the flow makes a change plan for each intent</h2>
+      <p>The flow makes these items from the request, the answers and the catalogs. A person reads them for review. Each item refers to the item before it by ID.</p>
+      <div class="tw"><table><thead><tr><th>Item</th><th>Made by</th><th>Example (P1)</th></tr></thead><tbody>
+        <tr><td>Change</td><td>Split</td><td><code>C1 archive-notes</code></td></tr>
+        <tr><td>Assumptions</td><td>Clarify</td><td>Undo compares archive time</td></tr>
+        <tr><td>Capability</td><td>Spec</td><td><code>list-notes</code>: modified</td></tr>
+        <tr><td>Behavior</td><td>Spec</td><td>B5 Undo an archive</td></tr>
+        <tr><td>EARS line</td><td>Spec</td><td>R3 list hides archived notes</td></tr>
+        <tr><td>Scope and links</td><td>Blocks</td><td><code>notes</code> calls <code>smtp-mailer</code></td></tr>
+        <tr><td>Provider choice</td><td>Blocks</td><td><code>send-email</code>: smtp-mailer, in_use</td></tr>
+        <tr><td>Feature</td><td>Blocks</td><td><code>archive-note</code>: new</td></tr>
+        <tr><td>Step</td><td>Blocks</td><td><code>publish: NoteArchived</code></td></tr>
+        <tr><td>Draft</td><td>Blocks</td><td>primitive <code>write-log</code></td></tr>
+        <tr><td>Check report</td><td>Code checks</td><td>Failed checks, or none</td></tr>
+      </tbody></table></div>
+      <div class="mm"><div class="cap">Run items · how they refer to each other and to the catalogs</div><div class="legend"><span><i style="--c:var(--ok)"></i>made by the flow</span><span><i style="--c:var(--accent)"></i>catalog item</span></div><pre class="mermaid">flowchart TB
+  CH["Change<br/>one intent"] --> SP["Spec"]
+  CH --> AS["Assumptions"]
+  SP --> CAP["Capability<br/>new or modified"]
+  SP --> BH["Behavior<br/>what the user sees"]
+  BH -->|"1 to n"| EL["EARS line"]
+  EL -->|names| CAP
+  CAP -->|"modified: changed / new: new"| FT["Feature<br/>new, changed, reused"]
+  EL -->|"covered by"| FT
+  FT -->|"new or changed"| ST["Step"]
+  ST -->|"is one"| PRI["Primitive"]
+  ST -->|"call"| LK["Link"]
+  LK --> SYS["System"]
+  FT -->|"belongs to"| SYS
+  SYS -->|"shared feature"| PC["Provider choice"]
+  classDef out fill:#e3f3ea,stroke:#1f7a4d,color:#1b2130
+  classDef cat fill:#e6edfc,stroke:#2a5bd7,color:#1b2130
+  class CH,AS,SP,CAP,BH,EL,FT,ST,LK,PC out
+  class PRI,SYS cat</pre></div>
+      <div class="cb"><div class="bar-top"><span>Change plan · sample P1, Sonnet, v9 (short)</span><span>yaml</span></div><div class="scroll"><pre>change: C1 archive-notes
+assumptions:
+  - Archive is a flag and time on Note. Undo compares the archive time with now.
+spec:
+  change_type: extend
+  capabilities: [archive-note: new, undo-archive-note: new, archive-list: new,
+                 email-author-on-archive: new, list-notes: modified]
+  behaviors:
+    B1: Archive a note
+    B2: Archived notes leave the notes list
+    B3: See archived notes in an archive list
+    B4: Email the author when a note is archived
+    B5: Undo an archive within 10 seconds
+  lines:
+    R1 (B1, archive-note): When a user archives a note, the archive-note slice
+       shall mark the note as archived and store the archive time.
+    R3 (B2, list-notes): The list-notes slice shall not list archived notes.
+blocks:
+  scope:   notes (owner, extend), smtp-mailer (integration, none)
+  links:   notes -&gt; smtp-mailer: send-email
+  choose:  send-email -&gt; smtp-mailer (rule: in_use)
+  features:
+    notes.archive-note: new       lines R1, R2
+    notes.list-notes: changed     lines R3
+    smtp-mailer.send-email: reused
+  steps:
+    archive-note:
+      - check: note exists                        R2
+      - check: note not already archived          R2
+      - transform: note, mark archived, set time  R1
+      - publish: NoteArchived                     R1
+  drafts:
+    primitive write-log (needed by email-author-on-archive)</pre></div></div>
+    </div>
+  </section>
+
+  <section class="tab" data-p="shapes" hidden>
+    <div class="card">
+      <div><div class="lbl">Flow</div><p>Request → changes → spec → level 1 scope → level 2 features → level 3 steps. The Flow tab shows the steps between them, for example the questions.</p></div>
+      <div><div class="lbl">This tab</div><p>The artifacts that a person writes or reads. Config: a person adds them before the flow runs. Authoring: a person writes the request, and reads the outputs. Each sub-tab gives the template and one filled example. Select a name in a tree to see its note.</p></div>
+    </div>
+    <nav class="subtabs" id="subtabs" role="tablist"></nav>
+    <section class="sub" id="shapeBody"></section>
+  </section>
+
+  <section class="tab" data-p="flow" hidden>
+    <div class="card">
+      <div><div class="lbl">This tab</div><p>The seven steps of the flow, from request to change plan. Select a step in the graph to open it. Each step shows what happens inside it, in order. You can edit the instructions and catalogs of the model steps.</p></div>
+      <p id="saveState"></p>
+    </div>
+    <div class="mm" id="flowGraph" data-go="S:s0,A:s1,B:s2,C:s3,D:s4,E:s5,F:s6"><div class="cap">Flow · the split makes one change for each intent; each change waits for its answers</div><div class="legend"><span><b style="--c:var(--accent)"></b>data</span><span><b style="--c:var(--muted);border-top-style:dashed"></b>input</span></div>
+<pre class="mermaid">flowchart LR
+  R["Request"] --> S["0 Split<br/>model"]
+  S -->|each change| A["1 Clarify<br/>model"]
+  A --> B{"2 Answers<br/>you, or the test user"}
+  B --> C["3 Spec<br/>model"]
+  C --> D["4 Blocks<br/>model"]
+  D --> E["5 Code checks"]
+  E --> F["6 Gold tests"]
+  CP[("Context pack")] -.-> S
+  CP -.-> A
+  CP -.-> C
+  SC[("System catalog")] -.-> A
+  SC -.-> C
+  SC -.-> D
+  SC -.-> E
+  PC[("Primitive catalog")] -.-> D
+  AS[("Answer sheets")] -.-> B
+  LB[("Labels")] -.-> F</pre></div>
+    <div id="flowBody"></div>
+  </section>
+
+  <section class="tab" data-p="runs" hidden>
+    <div class="card">
+      <h2>Run the flow</h2>
+      <div class="row"><button class="btn" id="runBtn">Run</button><button class="btn alt" id="stopBtn" hidden>Stop</button><span id="optLine" class="src"></span></div>
+        <details class="raw" id="optDd"><summary>Options: samples, model, runs</summary><div style="display:flex;flex-direction:column;gap:10px;padding-top:8px">
+          <div class="row"><span class="lbl">Samples</span><button class="btn sm" id="allBtn">Select all or none</button></div>
+          <div id="samplePick"></div>
+          <label class="lbl" for="ownReq">Your request (optional, code checks only)</label>
+          <textarea id="ownReq" rows="3" style="min-height:70px;font-family:var(--body);font-size:16px" placeholder="For example: Let users pin a note to the top of the list."></textarea>
+          <label class="opt">Model <select id="tier"><option value="default">Default</option><option value="complex">Complex</option></select></label>
+          <label class="opt">Runs for each sample <select id="reps"><option>1</option><option>2</option><option>3</option></select></label>
+          <label class="opt">Batch name <input type="text" id="bname" placeholder="optional" style="flex:1"></label>
+        </div></details>
+      <div id="prog" hidden><div class="sbar" id="progBar"></div><div class="tally" id="progTally"></div></div>
+      <p id="runState"></p>
+    </div>
+    <div class="card"><h2>All gold tests: share of runs that pass, for each batch</h2><p>From v4, one unit for each change, and a change that asks the user is not counted. Oldest batch at the top. Select a batch to see its runs.</p><div class="bars" id="trend"></div><details class="raw"><summary>All figures for each batch</summary><div id="batchTable"></div></details></div>
+    <h2 id="batchHead"></h2>
+    <div class="stats" id="batchStats"></div>
+    <div class="fl" id="runList"></div>
+  </section>
+</div>
+
+<template id="levelsTpl">
+  <div class="card"><h2>Three levels: each level answers one question</h2><p>The levels go from large to small. Each level uses the output of the level before it.</p>
+  <div class="mm"><pre class="mermaid">flowchart TB
+  SP["Spec: EARS lines R1..Rn"] --> L1
+  L1["Level 1 · Scope<br/>Which systems does the change touch?<br/>notes extends, smtp-mailer is called"] --> L2
+  L2["Level 2 · Features<br/>What does each system do?<br/>archive-note new, list-notes changed, send-email reused"] --> L3
+  L3["Level 3 · Steps<br/>How does each new or changed feature work?<br/>check, move, publish"]</pre></div></div>
+  <div class="card"><h2>Ontology: one system, its parts, and the flow output that refers to them</h2><p>The catalog defines the blue terms. The flow writes the green terms for each request.</p>
+  <div class="legend"><span><i style="--c:var(--accent)"></i>catalog</span><span><i style="--c:var(--ok)"></i>flow output</span></div>
+  <div class="mm"><pre class="mermaid">flowchart TB
+  SC["Scope"] -->|lists| SYS["System"]
+  SYS -->|owns| ENT["Entity"]
+  SYS -->|publishes| EV["Event"]
+  SYS -->|gives| F["Feature"]
+  F -->|covers| EARS["EARS line"]
+  F -->|is made of| ST["Step"]
+  ST -->|is one| PR["Primitive"]
+  classDef cat fill:#e6edfc,stroke:#2a5bd7,color:#1b2130
+  classDef out fill:#e3f3ea,stroke:#1f7a4d,color:#1b2130
+  class SYS,ENT,EV,PR cat
+  class SC,F,EARS,ST out</pre></div></div>
+  <div class="card"><h2>Terms</h2><div class="tw"><table><thead><tr><th>Term</th><th>Meaning</th><th>Level</th><th>Example</th></tr></thead><tbody>
+  <tr><td>System</td><td>A part that owns its entities</td><td>Catalog, 1</td><td><code>notes</code>, <code>smtp-mailer</code></td></tr>
+  <tr><td>Tier</td><td>App, service or infrastructure</td><td>Catalog</td><td><code>smtp-mailer</code>: service</td></tr>
+  <tr><td>Entity</td><td>A thing that a system stores</td><td>Catalog</td><td><code>Note</code>, <code>Author</code></td></tr>
+  <tr><td>Event</td><td>A fact that a system publishes</td><td>Catalog, 3</td><td><code>NoteCreated</code></td></tr>
+  <tr><td>Link</td><td>One system calls a feature of another</td><td>1</td><td><code>notes</code> to <code>send-email</code></td></tr>
+  <tr><td>Provider</td><td>The system picked for a shared feature</td><td>1</td><td><code>smtp-mailer</code>: in_use</td></tr>
+  <tr><td>Feature</td><td>One behaviour of one system</td><td>Catalog, 2</td><td><code>archive-note</code>: new</td></tr>
+  <tr><td>EARS line</td><td>One testable behaviour of the spec</td><td>Spec, 2</td><td>R1: When the user archives</td></tr>
+  <tr><td>Step</td><td>One primitive and its argument</td><td>3</td><td><code>move: note, notes to archive</code></td></tr>
+  <tr><td>Primitive</td><td>A step kind from a fixed list</td><td>Catalog, 3</td><td><code>check</code>, <code>move</code></td></tr>
+  </tbody></table></div></div>
+</template>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="app.js"></script>
+</body></html>

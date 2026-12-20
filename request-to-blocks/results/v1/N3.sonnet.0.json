@@ -1,0 +1,188 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.047856300000000004,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Is the list shown in a UI that must update at once after a delete, or is the list-notes slice returning old data (for example from a cache)?",
+        "changes": "target",
+        "default_answer": "The list-notes slice returns old data because the repository or cache is not updated after delete."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the note be removed from the list at once when NoteDeleted is raised, with no manual refresh?",
+        "changes": "requirement",
+        "default_answer": "Yes, the list must not show the deleted note right after delete succeeds."
+      }
+    ],
+    "assumptions": [
+      "This is a bug fix, not a new feature.",
+      "The fix stays in the notes app (notebook, delete-note, list-notes). No other system is used.",
+      "Delete itself works. Only the list is stale.",
+      "No change to the DeleteNoteRequest or NoteDeleted shape."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "The list-notes slice returns old data because the repository or cache is not updated after delete.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, the list must not show the deleted note right after delete succeeds.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Fix the list-notes slice so a deleted note no longer shows in the list after delete succeeds.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "NoteDeleted",
+      "DeleteNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted successfully, the list-notes slice shall not return that note in the next list of its author.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When NoteDeleted is raised, the list-notes slice shall drop the deleted note from its data without a manual refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When the delete-note slice removes a note, the delete-note slice shall update the NoteRepository and any cached list data of the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "DeleteNoteRequest",
+        "text": "The DeleteNoteRequest and NoteDeleted shapes shall stay unchanged.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "drop-deleted-note",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "remove",
+            "arg": "note, note repository",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, cached list data",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R3",
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "drop-deleted-note",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, list-notes data",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

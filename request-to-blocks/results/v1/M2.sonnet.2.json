@@ -1,0 +1,149 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.0348464,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Should this be a new view slice (e.g. count-notes-by-author) or a change to the existing list-notes slice?",
+        "changes": "target",
+        "default_answer": "New view slice that returns a count per author, next to list-notes"
+      },
+      {
+        "id": "Q2",
+        "question": "Should it return counts for all authors, or only for one author given by AuthorId?",
+        "changes": "requirement",
+        "default_answer": "All authors, one count per author"
+      }
+    ],
+    "assumptions": [
+      "'Show' means the slice returns data (a list of AuthorId and count). No UI is built.",
+      "Counts come from NoteRepository. No new system is needed.",
+      "Authors with zero notes are not listed.",
+      "No change to the Note entity or to existing events."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "New view slice that returns a count per author, next to list-notes",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "All authors, one count per author",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new view slice next to list-notes that returns the number of notes for each author.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "actors": [
+      "Caller of the notes app"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "count-notes-by-author slice",
+        "text": "When a count request is received, the count-notes-by-author slice shall return one item with AuthorId and note count for each author.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "count-notes-by-author slice",
+        "text": "The count-notes-by-author slice shall read the notes from NoteRepository.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "count-notes-by-author slice",
+        "text": "The count-notes-by-author slice shall not list authors with zero notes.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall keep its current behaviour.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of all authors",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes -> count for each author",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "drop authors with zero notes",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

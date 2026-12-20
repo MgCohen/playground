@@ -1,0 +1,395 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0823217,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Who is the author of the imported notes?",
+        "changes": "requirement",
+        "options": [
+          "One AuthorId given in the request",
+          "Taken from each file (e.g. front matter)",
+          "The signed-in user"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What happens to a file with no heading or an invalid title (empty or too long)?",
+        "changes": "requirement",
+        "options": [
+          "Skip it and report it",
+          "Reject the whole import",
+          "Use the file name as title"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "Is this a new import slice or a change to create-note?",
+        "changes": "change_type",
+        "options": [
+          "New import-notes slice in Notebook",
+          "Extend create-note to accept files"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Each imported note raises NoteCreated, so log-note-created runs for it.",
+      "Only the first heading is the title; the rest of the file is not stored, because Note has only Id, Author and Title.",
+      "The file-store system is not used, because files come in the request.",
+      "Only .md files are accepted; other files are reported as errors.",
+      "Title rules (required, max length) are the same as create-note."
+    ],
+    "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let a user upload Markdown files in a request and create one note from each file, with the first heading as the title.",
+    "change_type": "extend",
+    "target": "notebook",
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "Title",
+      "Markdown file",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "Markdown import",
+        "text": "When a user uploads Markdown files in an import request, the Markdown import shall create one note for each file, with the first heading as the title.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "Markdown import",
+        "text": "When a note is imported, the Markdown import shall raise NoteCreated so that log-note-created runs for it.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "Markdown import",
+        "text": "The Markdown import shall apply the same title rules as create-note (required, max length) and shall store only the title, not the rest of the file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "Markdown import",
+        "text": "If an uploaded file is not a .md file, then the Markdown import shall report it as an error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "Markdown import",
+        "text": "Where the author is one AuthorId given in the request, the Markdown import shall set that AuthorId on every imported note. (Q1)",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "Markdown import",
+        "text": "Where the author is taken from each file, the Markdown import shall read the author from the file front matter. Where the author is the signed-in user, it shall use the signed-in user. (Q1)",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "Markdown import",
+        "text": "Where a file with no heading or an invalid title is skipped, the Markdown import shall skip that file, report it and import the other files. Where the whole import is rejected, it shall create no notes. Where the file name is used as title, it shall use the file name as the title. (Q2)",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "notebook",
+        "text": "Where the import is a new import-notes slice, the notebook shall keep create-note unchanged. Where create-note is extended, CreateNoteRequest shall accept files. (Q3)",
+        "source": "request"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.6
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R8"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting import-shape is new import-notes slice",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "each file is a .md file, else report error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "first heading of file",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author-source is request AuthorId",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "AuthorId of request, for every file",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author-source is file front matter",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author from file front matter",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author-source is signed-in user",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "signed-in user as author",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting bad-file-mode is skip file",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "heading exists and title valid; if not, skip file and report it",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting bad-file-mode is reject whole import",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "all files have valid title; if not, create no notes",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting bad-file-mode is file name as title",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "title, use file name when no heading",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title required, max length (same as create-note)",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note with title only, notes",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting import-shape is extend create-note",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "CreateNoteRequest, accept files",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "each file is a .md file, else report error",
+            "lines": [
+              "R4",
+              "R8"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1",
+              "R8"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "first heading of file as title",
+            "lines": [
+              "R1",
+              "R8"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note with title only, notes, one for each file",
+            "lines": [
+              "R1",
+              "R3",
+              "R8"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2",
+              "R8"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

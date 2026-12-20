@@ -1,0 +1,230 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.0474848,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-notes-from-markdown",
+      "request": "Import notes from Markdown files.",
+      "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Should the import keep the Markdown text under the heading?",
+            "why": "Note has only Id, Author and Title today, so keeping the text means a new Body field on Note and a change to the notebook capability.",
+            "options": [
+              "No, keep only the title (same as create-note)",
+              "Yes, add a Body field to Note"
+            ],
+            "recommended": "No, keep only the title (same as create-note)"
+          }
+        ],
+        "assumptions": [
+          "Each imported note publishes NoteCreated, the same as create-note, so log-note-created runs for it too.",
+          "The same title rules as create-note apply (required, max length). A file whose title breaks a rule is skipped and does not stop the other files.",
+          "The title is the text of the first Markdown heading at any level, with the leading '#' marks and spaces removed.",
+          "The response lists the IDs of the notes it created and the names of the files it skipped, with the reason for each.",
+          "Duplicate titles are allowed, the same as in create-note. The import does not check against notes that already exist."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": {
+        "summary": "Add a new import-notes command slice that turns each uploaded Markdown file into one note, with the first heading as the title.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "import-notes",
+        "actors": [
+          "Author (the user who uploads the files)"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Markdown file",
+          "ImportNotesRequest",
+          "NoteCreated"
+        ],
+        "capabilities": [
+          {
+            "id": "import-notes",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When the ImportNotes handler receives an ImportNotesRequest with Markdown files, the ImportNotes handler shall create one note for each valid file, with the uploading user as the author.",
+            "source": "request",
+            "capability": "import-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "ImportNotes handler",
+            "text": "The ImportNotes handler shall set the note title to the text of the first Markdown heading at any level, with the leading '#' marks and spaces removed.",
+            "source": "request",
+            "capability": "import-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "ImportNotes handler",
+            "text": "If a file has no Markdown heading, then the ImportNotes handler shall skip that file and continue with the other files.",
+            "source": "request",
+            "capability": "import-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "ImportNotes handler",
+            "text": "If a title breaks the create-note title rules (required, max length), then the ImportNotes handler shall skip that file and continue with the other files.",
+            "source": "inferred",
+            "capability": "import-notes"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When the ImportNotes handler creates a note, the ImportNotes handler shall publish NoteCreated for that note.",
+            "source": "inferred",
+            "capability": "import-notes"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "ImportNotes handler",
+            "text": "When the import ends, the ImportNotes handler shall return the IDs of the created notes and the names of the skipped files with the reason for each.",
+            "source": "inferred",
+            "capability": "import-notes"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "ImportNotes handler",
+            "text": "The ImportNotes handler shall create a note even when a note with the same title already exists.",
+            "source": "inferred",
+            "capability": "import-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "import-notes",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "import-notes",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "request has Markdown files and an uploading author",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "Markdown files of the request, one at a time",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "file has a Markdown heading at any level; else skip file with reason 'no heading' and continue",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "first heading -> note title, leading '#' marks and spaces removed",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "title follows create-note rules (required, max length); else skip file with reason and continue",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "new note (title, author = uploading user), notes; no same-title check",
+                "lines": [
+                  "R1",
+                  "R7"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "created note IDs and skipped file names with reasons -> import result",
+                "lines": [
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "No, keep only the title (same as create-note). Each file becomes one note whose title is the first heading.",
+          "source": "sheet"
+        }
+      ]
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v6/N8.opus.2.json"
+}

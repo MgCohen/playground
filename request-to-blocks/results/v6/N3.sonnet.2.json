@@ -1,0 +1,144 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0339157,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-updates-after-note-delete",
+      "request": "Deleted notes stay in the list until a refresh.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The list removes the deleted note when NoteDeleted is received, with no page refresh.",
+          "Only the list of the author who owns the deleted note is updated.",
+          "Only the list-notes view changes. The delete-note slice and the NoteDeleted event stay the same.",
+          "If the note is already missing from the list, the update does nothing and shows no error.",
+          "No new system is used. The update uses the existing notes app only."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "The list of notes must remove a deleted note right away when NoteDeleted is received, with no page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When NoteDeleted is received, the list-notes view shall remove the deleted note from the list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When NoteDeleted is received, the list-notes view shall update only the list of the author who owns the deleted note.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If the deleted note is already missing from the list, then the list-notes view shall leave the list unchanged and show no error.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.88
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "deleted note belongs to the author of the shown list",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note is in the list",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, notes of author list",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

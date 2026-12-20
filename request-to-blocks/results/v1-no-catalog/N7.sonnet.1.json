@@ -1,0 +1,250 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.037351499999999996,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How must the read model be filled: from NoteCreated and NoteDeleted events (projection), or in another way?",
+        "changes": "requirement",
+        "default_answer": "Projection that handles NoteCreated and NoteDeleted events."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the read model be stored in memory or in a persistent store?",
+        "changes": "requirement",
+        "default_answer": "In memory, like the existing NoteStore."
+      },
+      {
+        "id": "Q3",
+        "question": "Should existing notes be copied into the read model (backfill)?",
+        "changes": "requirement",
+        "default_answer": "No backfill. The read model starts empty."
+      }
+    ],
+    "assumptions": [
+      "Target is the list-notes slice. A new projection is added inside it or next to it.",
+      "The output of ListNotes (fields and filter by author) does not change.",
+      "create-note and delete-note keep writing to NoteRepository.",
+      "The read model has the fields Id, Author and Title.",
+      "Eventual consistency is acceptable."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Projection that handles NoteCreated and NoteDeleted events.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "In memory, like the existing NoteStore.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "No backfill. The read model starts empty.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make the ListNotes slice read from its own in-memory read model, filled by a projection of NoteCreated and NoteDeleted events, instead of NoteRepository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.8,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "ListNotes read model",
+      "NoteCreated",
+      "NoteDeleted",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes handler",
+        "text": "The ListNotes handler shall read notes from its own read model and not from NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ListNotes projection",
+        "text": "When NoteCreated is published, the ListNotes projection shall add a read model entry with Id, Author and Title.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes projection",
+        "text": "When NoteDeleted is published, the ListNotes projection shall remove the read model entry with that Id.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes read model",
+        "text": "The ListNotes read model shall be stored in memory and shall start empty without a backfill of existing notes.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes handler",
+        "text": "The ListNotes handler shall return the same fields and filter by author as before.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "create-note and delete-note slices",
+        "text": "The create-note and delete-note slices shall keep writing to NoteRepository.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R4",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-created",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-deleted",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R6"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author from list-notes read model",
+            "lines": [
+              "R1",
+              "R4",
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "entry (Id, Author, Title), list-notes read model",
+            "lines": [
+              "R2",
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "entry with Id, list-notes read model",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "add",
+            "arg": "note, note repository (unchanged)",
+            "lines": [
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "remove",
+            "arg": "note, note repository (unchanged)",
+            "lines": [
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

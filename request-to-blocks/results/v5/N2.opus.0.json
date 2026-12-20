@@ -1,0 +1,222 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.17018519999999998,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "tag-notes",
+      "request": "Add tags to notes.",
+      "facts": "A tag can be set when a note is created, and added to an existing note. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can a user remove a tag from a note in this change?",
+            "why": "If yes, the change gets a new remove-tag slice.",
+            "options": [
+              "No, only set and add",
+              "Yes, add a remove-tag slice"
+            ],
+            "recommended": "No, only set and add"
+          },
+          {
+            "id": "Q2",
+            "question": "Does the note list show the tags of each note?",
+            "why": "If yes, the existing list-notes view also changes.",
+            "options": [
+              "Yes, list-notes shows tags",
+              "No, list-notes stays as it is"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "Tags are stored on the Note in the notes app. No new system is used.",
+          "CreateNoteRequest gets an optional list of tags. A new add-tag command slice adds one tag to an existing note and publishes a new event, TagAdded.",
+          "An empty or blank tag, or a tag longer than 30 characters, gives a validation error.",
+          "Adding a tag that the note already has does nothing, and the check ignores upper and lower case.",
+          "There is no limit on the number of tags on one note."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "filter-notes-by-tag",
+      "request": "Filter the list of notes by tag.",
+      "facts": "The list filters by one tag. A note can have many tags.",
+      "depends_on": [
+        "C1"
+      ],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The existing list-notes view slice changes: it gets an optional tag. No new slice is added.",
+          "With no tag given, the list shows all notes of the author, as it does today.",
+          "The filter reads from the note repository. The search-index system is not used.",
+          "A tag matches exactly, but upper and lower case are treated the same.",
+          "A tag that no note has gives an empty list, not an error."
+        ],
+        "facts": "The list filters by one tag. A note can have many tags."
+      },
+      "spec": {
+        "summary": "Let the list of notes of an author be filtered by one optional tag.",
+        "change_type": "extend",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Tag",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When a list request has a tag, the list-notes slice shall return only the notes of the author that have that tag.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When a list request has no tag, the list-notes slice shall return all notes of the author.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "list-notes slice",
+            "text": "The list-notes slice shall match the tag exactly, with upper and lower case treated the same.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When a list request has a tag, the list-notes slice shall include a note that has many tags if one of its tags matches.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "list-notes slice",
+            "text": "If no note of the author has the given tag, then the list-notes slice shall return an empty list and no error.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "list-notes slice",
+            "text": "The list-notes slice shall read the filtered notes from the note repository.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "list request has a tag",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "tag -> lower case, for a match that ignores case",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author from note repository, any tag equals the given tag (case ignored); empty list if none, no error",
+                "lines": [
+                  "R1",
+                  "R3",
+                  "R4",
+                  "R5",
+                  "R6"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "all notes of author from note repository, when no tag",
+                "lines": [
+                  "R2",
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

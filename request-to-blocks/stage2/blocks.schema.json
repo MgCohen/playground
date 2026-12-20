@@ -1,0 +1,306 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Blocks v2: scope, choose, features, compose, drafts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scope",
+    "choose",
+    "features",
+    "compose",
+    "drafts"
+  ],
+  "properties": {
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "change_type",
+        "systems",
+        "links"
+      ],
+      "properties": {
+        "change_type": {
+          "enum": [
+            "new_feature",
+            "extend",
+            "change_behaviour",
+            "bug_fix",
+            "refactor",
+            "chore",
+            "decision"
+          ],
+          "description": "Copied from the spec"
+        },
+        "systems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "role",
+              "change"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "A system ID from the system catalog"
+              },
+              "role": {
+                "enum": [
+                  "owner",
+                  "integration"
+                ],
+                "description": "owner: owns the entities that the change writes. integration: the owner calls it"
+              },
+              "change": {
+                "enum": [
+                  "new",
+                  "extend",
+                  "change",
+                  "none"
+                ],
+                "description": "What happens to the system: none for an integration that stays the same"
+              }
+            }
+          },
+          "description": "One entry for each touched system"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to",
+              "uses"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "description": "The calling system"
+              },
+              "to": {
+                "type": "string",
+                "description": "The called system"
+              },
+              "uses": {
+                "type": "string",
+                "description": "The called feature ID"
+              }
+            }
+          },
+          "description": "One link for each call from one system to a feature of another"
+        }
+      },
+      "description": "Level 1: the systems that the request touches, and the links between them"
+    },
+    "choose": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feature",
+          "providers",
+          "pick",
+          "rule",
+          "reason"
+        ],
+        "properties": {
+          "feature": {
+            "type": "string",
+            "description": "The needed feature ID"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The systems that give it"
+          },
+          "pick": {
+            "type": "string",
+            "description": "The chosen system"
+          },
+          "rule": {
+            "enum": [
+              "forced_by",
+              "in_use",
+              "preference"
+            ],
+            "description": "First rule that applies: forced_by, then in_use, then preference"
+          },
+          "reason": {
+            "type": "string",
+            "description": "One sentence"
+          }
+        }
+      },
+      "description": "Provider choice: one entry for each needed feature that two or more systems give"
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "system",
+          "id",
+          "status",
+          "lines"
+        ],
+        "properties": {
+          "system": {
+            "type": "string",
+            "description": "The system that owns the feature"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "kebab-case verb-noun. A catalog ID for changed and reused"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "changed",
+              "reused"
+            ],
+            "description": "new: not in the catalog. changed: catalog feature that changes. reused: catalog feature that is called"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^R[0-9]+$"
+            },
+            "description": "EARS line IDs. [] for reused"
+          }
+        }
+      },
+      "description": "Level 2: the features of each system, with the EARS lines that each covers"
+    },
+    "compose": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feature",
+          "steps"
+        ],
+        "properties": {
+          "feature": {
+            "type": "string",
+            "description": "A new or changed feature ID"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "arg",
+                "lines"
+              ],
+              "properties": {
+                "op": {
+                  "enum": [
+                    "check",
+                    "validate",
+                    "add",
+                    "remove",
+                    "move",
+                    "transform",
+                    "read",
+                    "publish",
+                    "on",
+                    "call",
+                    "draft"
+                  ],
+                  "description": "One primitive from the primitive catalog, or draft"
+                },
+                "arg": {
+                  "type": "string",
+                  "description": "Only the name or the short rule: rule, element and set, filter, EventName or system.feature. No notes"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^R[0-9]+$"
+                  },
+                  "description": "EARS lines that the step covers"
+                },
+                "note": {
+                  "type": "string",
+                  "description": "Optional. A short note about the step (a condition, a reason). Never in arg"
+                }
+              }
+            },
+            "description": "Steps in order"
+          }
+        }
+      },
+      "description": "Level 3: the primitive steps of each new or changed feature"
+    },
+    "drafts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primitives",
+        "systems"
+      ],
+      "properties": {
+        "primitives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "does",
+              "needed_by"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "does": {
+                "type": "string"
+              },
+              "needed_by": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "A step that no primitive fits"
+        },
+        "systems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "need",
+              "reason"
+            ],
+            "properties": {
+              "need": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "A needed feature that no system gives"
+        }
+      },
+      "description": "Side effects for a human to approve"
+    }
+  }
+}

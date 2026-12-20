@@ -1,0 +1,161 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0360942,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-updates-after-note-delete",
+      "request": "Deleted notes stay in the list until a refresh. The list must update right after a delete.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The list view updates by handling the existing NoteDeleted event, as the facts say. No new system is used.",
+          "The deleted note is removed from the list on screen right after the delete, with no page refresh.",
+          "Only the list of the author who owned the deleted note is updated.",
+          "The delete-note command and its not found error stay as they are today.",
+          "If the update fails, the note shows again on the next refresh. No new error message is added."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "The notes list must drop a deleted note right after the delete, without a page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Deleted note leaves the list right away"
+          },
+          {
+            "id": "B2",
+            "title": "Only the owner's list updates"
+          },
+          {
+            "id": "B3",
+            "title": "Failed update fixes itself on refresh"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When NoteDeleted is published, the list-notes view shall remove the deleted note from the list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When NoteDeleted is published for a note of one author, the list-notes view shall update only the list of that author.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If the list update after NoteDeleted fails, then the list-notes view shall not show the deleted note on the next refresh and shall not show a new error message.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "deleted note belongs to the author of the shown list",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, notes of author list",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author, not deleted (on update failure, the next refresh reads from the repository; no new error message)",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

@@ -1,0 +1,230 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.0445937,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "email-author-on-note-created",
+      "request": "Email the author when a note is created.",
+      "facts": "Send a plain email to the email address of the author, with the note title. The Author entity has an Email field.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Add a new automation slice that reacts to NoteCreated, like log-note-created. It does not change create-note.",
+          "Use the smtp-mailer send-email feature, which is already in use. It fits a plain email to one person. No new system is needed.",
+          "The handler gets the author's Email from the Author entity, using the AuthorId on the note.",
+          "The subject and body text are simple and include the note title. The exact wording can change at spec review.",
+          "If the author has no email or sending fails, the handler logs it and skips. The note is still created, and there is no retry."
+        ],
+        "facts": "Send a plain email to the email address of the author, with the note title. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "Email the author a plain email with the note title when a note is created.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "email-author-on-note-created",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Email",
+          "NoteCreated"
+        ],
+        "capabilities": [
+          {
+            "id": "email-author-on-note-created",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Email the author when a note is created"
+          },
+          {
+            "id": "B2",
+            "title": "Skip the email when it cannot be sent"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "EmailAuthorOnNoteCreated handler",
+            "text": "When NoteCreated is published, the EmailAuthorOnNoteCreated handler shall send a plain email with the note title to the Email of the author through smtp-mailer send-email.",
+            "source": "request",
+            "capability": "email-author-on-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "EmailAuthorOnNoteCreated handler",
+            "text": "The EmailAuthorOnNoteCreated handler shall read the author Email from the Author found by the AuthorId of the note.",
+            "source": "inferred",
+            "capability": "email-author-on-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "EmailAuthorOnNoteCreated handler",
+            "text": "If the author has no Email, then the EmailAuthorOnNoteCreated handler shall log it and send no email.",
+            "source": "inferred",
+            "capability": "email-author-on-note-created",
+            "behavior": "B2"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "EmailAuthorOnNoteCreated handler",
+            "text": "If sending the email fails, then the EmailAuthorOnNoteCreated handler shall log the failure and not retry.",
+            "source": "inferred",
+            "capability": "email-author-on-note-created",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "create-note slice",
+            "text": "If the email is skipped or fails, then the create-note slice shall still keep the created note.",
+            "source": "inferred",
+            "capability": "email-author-on-note-created",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "smtp-mailer",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "smtp-mailer",
+              "uses": "send-email"
+            }
+          ]
+        },
+        "choose": [
+          {
+            "feature": "send-email",
+            "providers": [
+              "smtp-mailer",
+              "notify-hub"
+            ],
+            "pick": "smtp-mailer",
+            "rule": "in_use",
+            "reason": "smtp-mailer is in use and notify-hub is not."
+          }
+        ],
+        "features": [
+          {
+            "system": "notes",
+            "id": "email-author-on-note-created",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "system": "smtp-mailer",
+            "id": "send-email",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "email-author-on-note-created",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R1",
+                  "R5"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "author, authors by AuthorId of note",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "author has Email",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "draft",
+                "arg": "log: author has no Email, send no email",
+                "lines": [
+                  "R3",
+                  "R5"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "smtp-mailer.send-email",
+                "lines": [
+                  "R1",
+                  "R4"
+                ]
+              },
+              {
+                "op": "draft",
+                "arg": "log: email failed, no retry, keep the note",
+                "lines": [
+                  "R4",
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "log",
+              "does": "Writes a log line for a skipped or failed email, and does not stop the flow or undo the note.",
+              "needed_by": "email-author-on-note-created"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

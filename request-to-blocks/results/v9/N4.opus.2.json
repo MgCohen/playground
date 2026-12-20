@@ -1,0 +1,211 @@
+{
+  "id": "N4",
+  "model": "opus",
+  "cost_usd": 0.10039580000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "confirm-note-deletion",
+      "request": "Delete must ask for a confirmation.",
+      "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The new field on DeleteNoteRequest is a bool called Confirmed. It is false by default.",
+          "The confirmation is checked before the note lookup. An unconfirmed delete of a missing note gives the validation error, not the not-found error.",
+          "An unconfirmed delete publishes no NoteDeleted event.",
+          "The validation error message is \"Delete must be confirmed.\"",
+          "Callers that send no flag now get the validation error. This is the intended breaking change."
+        ],
+        "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing."
+      },
+      "spec": {
+        "summary": "Delete a note only when the delete request is confirmed; an unconfirmed delete returns a validation error and deletes nothing.",
+        "change_type": "change_behaviour",
+        "target": "delete-note",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "DeleteNoteRequest",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "delete-note",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Delete a note after confirmation"
+          },
+          {
+            "id": "B2",
+            "title": "Reject a delete that is not confirmed"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "DeleteNoteRequest",
+            "text": "The DeleteNoteRequest shall carry a bool field Confirmed that is false by default.",
+            "source": "request",
+            "capability": "delete-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "delete-note handler",
+            "text": "When a DeleteNoteRequest with Confirmed true names an existing note, the delete-note handler shall delete the note.",
+            "source": "request",
+            "capability": "delete-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "delete-note handler",
+            "text": "When a DeleteNoteRequest with Confirmed true deletes a note, the delete-note handler shall publish NoteDeleted.",
+            "source": "inferred",
+            "capability": "delete-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest with Confirmed true names a missing note, then the delete-note handler shall return the not found error.",
+            "source": "inferred",
+            "capability": "delete-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest has Confirmed false, then the delete-note handler shall return the validation error \"Delete must be confirmed.\".",
+            "source": "request",
+            "capability": "delete-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest has Confirmed false, then the delete-note handler shall not delete the note.",
+            "source": "request",
+            "capability": "delete-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest has Confirmed false, then the delete-note handler shall not publish NoteDeleted.",
+            "source": "inferred",
+            "capability": "delete-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest has Confirmed false and names a missing note, then the delete-note handler shall return the validation error, not the not found error.",
+            "source": "inferred",
+            "capability": "delete-note",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.92
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "change_behaviour",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "delete-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "delete-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "DeleteNoteRequest.Confirmed is true (default false); else validation error \"Delete must be confirmed.\" and stop",
+                "lines": [
+                  "R1",
+                  "R5",
+                  "R6",
+                  "R7",
+                  "R8"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists; else not found error (runs only after confirm passes)",
+                "lines": [
+                  "R4",
+                  "R8"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, notes",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

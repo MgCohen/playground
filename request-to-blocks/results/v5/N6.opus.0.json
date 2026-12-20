@@ -1,0 +1,79 @@
+{
+  "id": "N6",
+  "model": "opus",
+  "cost_usd": 0.11063680000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "note-due-date",
+      "request": "A note can have a due date.",
+      "facts": "The due date is set when the note is created. The due date is optional, a date only.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Should the notes list show the due date of each note?",
+            "why": "It decides if the list-notes slice changes too, or only create-note.",
+            "options": [
+              "Yes, show it in list-notes",
+              "No, only store it on create"
+            ],
+            "recommended": "Yes, show it in list-notes"
+          }
+        ],
+        "assumptions": [
+          "CreateNoteRequest gets an optional DueDate field (date only, no time). Notes created without it have no due date.",
+          "A due date in the past is accepted when the note is created. There is no extra check.",
+          "The due date cannot be changed after the note is created. No update slice is added.",
+          "The list order stays the same. The due date does not change the sort order.",
+          "Notes that already exist have no due date. They are not changed."
+        ],
+        "facts": "The due date is set when the note is created. The due date is optional, a date only."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "due-date-reminders",
+      "request": "The user gets a reminder on the due date of a note.",
+      "facts": "The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field.",
+      "depends_on": [
+        "C1"
+      ],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "How should the app send the reminder at 9:00 on the due date?",
+            "why": "The scheduler is not used in the app today, so using it adds a new system and new slices, such as scheduling a job and cancelling it on delete.",
+            "options": [
+              "Use the scheduler: one job per note (schedule-at, cancel-job)",
+              "A background check in the app that runs each day at 9:00 and finds notes due that day"
+            ],
+            "recommended": "Use the scheduler: one job per note (schedule-at, cancel-job)"
+          }
+        ],
+        "assumptions": [
+          "The email is sent with smtp-mailer send-email, the plain email feature already in use. No template is used.",
+          "9:00 means 9:00 in the server time zone. Authors have no time zone of their own.",
+          "A note with no due date gets no reminder. A note with a due date in the past gets no reminder.",
+          "Before sending, the app checks again that the note still exists. If the note was deleted, it sends nothing, even if a job was already planned.",
+          "The email has a fixed subject, and its body includes the note title and due date. If the email fails to send, the error is logged and the email is not sent again."
+        ],
+        "facts": "The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

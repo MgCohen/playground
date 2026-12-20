@@ -1,0 +1,229 @@
+{
+  "id": "N7",
+  "model": "opus",
+  "cost_usd": 0.10046460000000002,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Which events should update the read model: NoteCreated and NoteDeleted, or only NoteCreated?",
+        "changes": "requirement",
+        "default_answer": "NoteCreated and NoteDeleted"
+      },
+      {
+        "id": "Q2",
+        "question": "Should the read model live inside the list-notes slice, or be shared in the notebook capability?",
+        "changes": "target",
+        "default_answer": "Inside the list-notes slice"
+      },
+      {
+        "id": "Q3",
+        "question": "Must existing notes be backfilled into the read model at startup?",
+        "changes": "requirement",
+        "default_answer": "No, it fills only from new events"
+      }
+    ],
+    "assumptions": [
+      "The read model is an in-memory store, like NoteStore.",
+      "The list-notes output (fields and order) stays the same.",
+      "The read model is updated in the same process, with no delay that matters to tests.",
+      "list-notes no longer uses NoteRepository at all.",
+      "log-note-created keeps working as it does now."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "NoteCreated and NoteDeleted",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Inside the list-notes slice",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "No, it fills only from new events",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make the list-notes slice read from its own in-memory read model, fed by NoteCreated and NoteDeleted, instead of from NoteRepository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "Author",
+      "Developer"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "NoteDeleted",
+      "NoteRepository",
+      "ListNotes read model"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read notes from its own read model inside the list-notes slice.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall not use NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteCreated is published, the ListNotes read model shall add the note for its author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteDeleted is published, the ListNotes read model shall remove the note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall return the same fields and order as before the change.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes read model",
+        "text": "The ListNotes read model shall fill only from new events, with no backfill at startup.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "event",
+        "subject": "LogNoteCreated slice",
+        "text": "When NoteCreated is published, the LogNoteCreated slice shall still write a log line.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-created",
+        "status": "new",
+        "lines": [
+          "R3",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-deleted",
+        "status": "new",
+        "lines": [
+          "R4",
+          "R6"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, from ListNotes read model, not NoteRepository",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes -> same fields and order as before",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R3",
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note, ListNotes read model notes of author",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R4",
+              "R6"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, ListNotes read model notes",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

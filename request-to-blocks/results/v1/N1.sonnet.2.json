@@ -1,0 +1,265 @@
+{
+  "id": "N1",
+  "model": "sonnet",
+  "cost_usd": 0.0515863,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Should archived notes be hidden from the list-notes view by default?",
+        "changes": "requirement",
+        "default_answer": "Yes, list-notes hides archived notes by default."
+      },
+      {
+        "id": "Q2",
+        "question": "Is undo a separate unarchive action that the user can do at any time (not a time-limited undo)?",
+        "changes": "change_type",
+        "default_answer": "Yes, a separate unarchive command with no time limit."
+      },
+      {
+        "id": "Q3",
+        "question": "Should archive and unarchive publish events (NoteArchived, NoteUnarchived)?",
+        "changes": "requirement",
+        "default_answer": "Yes, publish NoteArchived and NoteUnarchived."
+      }
+    ],
+    "assumptions": [
+      "Archive state is a flag on Note in the notebook capability, not a delete.",
+      "Two new command slices: archive-note and unarchive-note, each taking the note Id.",
+      "A missing note returns a not found error, like delete-note.",
+      "Archiving an already archived note (or unarchiving a note that is not archived) does nothing and is not an error.",
+      "No email, scheduler, or search system is needed."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Yes, list-notes hides archived notes by default.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, a separate unarchive command with no time limit.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, publish NoteArchived and NoteUnarchived.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let users archive a note and unarchive it later, with archived notes hidden from the list by default.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "user"
+    ],
+    "entities": [
+      "Note",
+      "NoteArchived",
+      "NoteUnarchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ArchiveNote slice",
+        "text": "When an ArchiveNoteRequest with a note Id is received, the ArchiveNote slice shall mark the Note as archived and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "UnarchiveNote slice",
+        "text": "When an UnarchiveNoteRequest with a note Id is received, the UnarchiveNote slice shall mark the Note as not archived and publish NoteUnarchived.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "ArchiveNote slice",
+        "text": "If the note does not exist, then the ArchiveNote slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "UnarchiveNote slice",
+        "text": "If the note does not exist, then the UnarchiveNote slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ArchiveNote slice",
+        "text": "When the note is already archived, the ArchiveNote slice shall make no change and return no error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "UnarchiveNote slice",
+        "text": "When the note is not archived, the UnarchiveNote slice shall make no change and return no error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "list-notes",
+        "text": "The list-notes view shall hide archived notes by default.",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "ubiquitous",
+        "subject": "UnarchiveNote slice",
+        "text": "The UnarchiveNote slice shall accept requests at any time after archiving, with no time limit.",
+        "source": "request"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R3",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "unarchive-note",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R4",
+          "R6",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R7"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "note Id present",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note already archived, then stop with no change and no error",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, mark as archived",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "unarchive-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "note Id present",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note not archived, then stop with no change and no error",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, mark as not archived, no time limit",
+            "lines": [
+              "R2",
+              "R8"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteUnarchived",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived by default",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

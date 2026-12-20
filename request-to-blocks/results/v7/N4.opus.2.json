@@ -1,0 +1,176 @@
+{
+  "id": "N4",
+  "model": "opus",
+  "cost_usd": 0.0404528,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "confirm-note-deletion",
+      "request": "Delete must ask for a confirmation.",
+      "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The flag is a boolean field named Confirmed on DeleteNoteRequest. Its default is false.",
+          "The confirmation check runs before the not-found check. An unconfirmed delete of a missing note returns the confirmation validation error.",
+          "When the confirmation is missing, no NoteDeleted event is published.",
+          "The validation error message says that delete needs a confirmation. The exact text is not important.",
+          "Callers that do not send the flag now get the validation error. This is the intended break in compatibility."
+        ],
+        "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing."
+      },
+      "spec": {
+        "summary": "Delete note must require a confirmation flag; without it, delete returns a validation error and deletes nothing.",
+        "change_type": "change_behaviour",
+        "target": "delete-note",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "DeleteNoteRequest",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "delete-note",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "DeleteNoteRequest",
+            "text": "The DeleteNoteRequest shall carry a boolean field Confirmed with default value false.",
+            "source": "inferred",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R2",
+            "pattern": "unwanted",
+            "subject": "DeleteNoteHandler",
+            "text": "If Confirmed is not true on a DeleteNoteRequest, then the DeleteNoteHandler shall return a validation error that says delete needs a confirmation.",
+            "source": "request",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "DeleteNoteHandler",
+            "text": "If Confirmed is not true on a DeleteNoteRequest, then the DeleteNoteHandler shall keep the note in the NoteRepository.",
+            "source": "request",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "DeleteNoteHandler",
+            "text": "If Confirmed is not true on a DeleteNoteRequest, then the DeleteNoteHandler shall not publish a NoteDeleted event.",
+            "source": "inferred",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "DeleteNoteHandler",
+            "text": "If Confirmed is not true and the note does not exist, then the DeleteNoteHandler shall return the confirmation validation error, not the not-found error.",
+            "source": "inferred",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "DeleteNoteHandler",
+            "text": "When a DeleteNoteRequest with Confirmed true is handled for an existing note, the DeleteNoteHandler shall delete the note and publish NoteDeleted.",
+            "source": "inferred",
+            "capability": "delete-note"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.92
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "change_behaviour",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "delete-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "delete-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "DeleteNoteRequest.Confirmed is true (default false); else confirmation error; runs first, before note exists check",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3",
+                  "R4",
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists (only after confirmation passes)",
+                "lines": [
+                  "R5",
+                  "R6"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, notes",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v6/N4.opus.2.json"
+}

@@ -1,0 +1,154 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.1296434,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where is the list stale: in the UI view (NotebookPresenter) or in a cache in NoteStore/NoteRepository?",
+        "changes": "target",
+        "default_answer": "In the UI view (NotebookPresenter)"
+      },
+      {
+        "id": "Q2",
+        "question": "How should the list update: react to the NoteDeleted event, or reload the list after a delete?",
+        "changes": "requirement",
+        "default_answer": "React to the NoteDeleted event and remove the note from the list"
+      }
+    ],
+    "assumptions": [
+      "This is a bug fix, not a new feature.",
+      "The note is deleted from the store; only the shown list is out of date.",
+      "The fix covers delete only, not create or other changes.",
+      "A test shows that the list no longer has the note right after the delete."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "In the UI view (NotebookPresenter)",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "React to the NoteDeleted event and remove the note from the list",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make the NotebookPresenter remove a deleted note from the shown list when NoteDeleted occurs, so the list is right without a refresh.",
+    "change_type": "bug_fix",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NotebookPresenter",
+      "DeleteNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When a NoteDeleted event occurs, the NotebookPresenter shall remove the note with that Id from the shown list.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When a DeleteNoteRequest succeeds, the NotebookPresenter shall show a list without the deleted note right away, with no refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When a NoteDeleted event occurs, the NotebookPresenter shall keep all other notes in the shown list unchanged.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "NotebookPresenter",
+        "text": "If a NoteDeleted event names a note that is not in the shown list, then the NotebookPresenter shall leave the shown list unchanged.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "NotebookPresenter",
+        "text": "If the DeleteNoteRequest fails with a not found error, then the NotebookPresenter shall leave the shown list unchanged.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "remove-deleted-note-from-list",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "remove-deleted-note-from-list",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1",
+              "R2",
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note with that Id is in shown list",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note with that Id, shown list",
+            "lines": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

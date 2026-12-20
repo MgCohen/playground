@@ -1,0 +1,299 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0504883,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How should the list update after a delete?",
+        "changes": "requirement",
+        "options": [
+          "Remove the item at once in the UI",
+          "Re-read the list from the repository after NoteDeleted",
+          "Push update to all open pages"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "Where is the bug: is a cache or view state kept that is not cleared on delete?",
+        "changes": "target",
+        "options": [
+          "list-notes slice (cached/stale list)",
+          "delete-note slice (no event or no refresh signal)",
+          "Presenter/UI layer (NotebookPresenter)"
+        ]
+      }
+    ],
+    "assumptions": [
+      "This is a bug fix to existing behavior, not a new feature.",
+      "Only the list of the same author must update.",
+      "The repository delete already works and is not changed.",
+      "NoteDeleted is already published by delete-note.",
+      "No new system (scheduler, search, notify-hub) is needed."
+    ],
+    "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Fix the note list so a deleted note disappears right after the delete, without a page refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteDeleted"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted, the list-notes slice shall not show the deleted note in the list of its author without a page refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted, the list-notes slice shall show the list of the same author only, with the other notes of that author still in it.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "optional",
+        "subject": "NotebookPresenter",
+        "text": "Where the UI removes the item at once, the NotebookPresenter shall remove the deleted note from the shown list when the delete succeeds. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "optional",
+        "subject": "list-notes slice",
+        "text": "Where the list is re-read after NoteDeleted, the list-notes slice shall read the list again from the NoteRepository when NoteDeleted is published. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "list-notes slice",
+        "text": "Where updates are pushed to all open pages, the list-notes slice shall send the update to every open page of the same author when NoteDeleted is published. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "list-notes slice",
+        "text": "If a cached or stale list exists for an author, then the list-notes slice shall clear or update that list when a note of that author is deleted. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "NoteRepository",
+        "text": "The NoteRepository shall keep its current delete behaviour unchanged.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.8
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "reread-notes-on-delete",
+        "status": "new",
+        "lines": [
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "push-notes-on-delete",
+        "status": "new",
+        "lines": [
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted",
+            "lines": [
+              "R1",
+              "R2",
+              "R7"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "list has notes of the same author only",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "stale list exists for author",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "stale list of author -> list without deleted note",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting delete-update-mode is ui-remove",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "NotebookPresenter removes deleted note from shown list",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "reread-notes-on-delete",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting delete-update-mode is reread",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "stale list of author -> fresh list",
+            "lines": [
+              "R4",
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "push-notes-on-delete",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting delete-update-mode is push",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, not deleted",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "push list to every open page of the same author",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "push-to-open-pages",
+          "does": "Sends an update to every open page of one author",
+          "needed_by": "push-notes-on-delete"
+        },
+        {
+          "name": "remove-item-in-ui",
+          "does": "Removes a deleted note from the list shown in the UI at once",
+          "needed_by": "list-notes"
+        }
+      ],
+      "systems": [
+        {
+          "need": "NotebookPresenter (UI) that removes the deleted note from the shown list",
+          "reason": "No UI system in the catalog."
+        },
+        {
+          "need": "Live push to all open pages of an author",
+          "reason": "notify-hub send-push targets user devices, not open pages. No system gives page updates."
+        }
+      ]
+    }
+  },
+  "error": null
+}

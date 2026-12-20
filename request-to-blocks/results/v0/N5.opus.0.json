@@ -1,0 +1,199 @@
+{
+  "id": "N5",
+  "model": "opus",
+  "cost_usd": 0.096782,
+  "spec": {
+    "summary": "Send an email to the author when a note is created.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-note-created (automation slice)",
+    "confidence": 0.8,
+    "status": "needs_answers",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteCreated",
+      "Author",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "EmailNoteCreated handler",
+        "text": "When a NoteCreated event is published, the EmailNoteCreated handler shall send one email to the author of the note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "EmailNoteCreated handler",
+        "text": "The EmailNoteCreated handler shall include the note title in the email.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "EmailNoteCreated handler",
+        "text": "The EmailNoteCreated handler shall send the email through an email sender abstraction so tests can replace it.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "EmailNoteCreated handler",
+        "text": "If the email cannot be sent, then the EmailNoteCreated handler shall log the failure and shall not undo the note creation.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "EmailNoteCreated handler",
+        "text": "If the author has no email address, then the EmailNoteCreated handler shall skip the email and log a warning.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Where does the author's email address come from? Note only stores the author ID, and no author or user store is in the catalog.",
+      "Which email provider or transport should be used (for example SMTP or an external service)?",
+      "What should the email say (subject and body), and should it be sent right away or in the background?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only plain email is needed. smtp-mailer is the only provider in use."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "email-note-created",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "email-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author of note, with email address",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author has email address",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log warning: author has no email, skip",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note title -> email subject and body",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "email was sent",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log send failure, keep note",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log",
+          "does": "Writes one log line with a level (info, warning, error)",
+          "needed_by": "email-note-created"
+        }
+      ],
+      "systems": []
+    },
+    "open_questions": [
+      "Does the Author entity in notes store an email address? If not, which system gives it?",
+      "Should the email be plain text (send-email) or come from a stored template (send-template)?"
+    ]
+  },
+  "error": null
+}

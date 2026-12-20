@@ -1,0 +1,87 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.0974856,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "tag-notes",
+      "request": "Add tags to notes.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can a user also remove a tag from a note?",
+            "why": "A yes adds a remove-tag slice, with its own event and tests.",
+            "options": [
+              "No, only set and add",
+              "Yes, remove one tag"
+            ],
+            "recommended": "No, only set and add"
+          },
+          {
+            "id": "Q2",
+            "question": "Is there a maximum number of tags on one note?",
+            "why": "A limit adds a validation error and an acceptance test on create and add.",
+            "options": [
+              "No limit",
+              "Yes, a fixed limit (give the number)"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "Adding a tag is a new command slice, add-tag: AddTagRequest(NoteId, Tag) -> NoteTagged. It gives a not found error when the note is missing.",
+          "CreateNoteRequest gets an optional list of tags. NoteCreated carries the tags. Old callers without tags still work.",
+          "An empty or blank tag is rejected. A tag longer than 30 characters is rejected with a validation error.",
+          "Tags are compared after trimming spaces, ignoring case. Adding a tag that the note already has changes nothing and gives no error.",
+          "The list-notes view shows the tags of each note. Filtering by tag stays in the filter-notes-by-tag change."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "filter-notes-by-tag",
+      "request": "Filter the list of notes by tag.",
+      "depends_on": [
+        "C1"
+      ],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Does the tag filter ignore letter case?",
+            "why": "It changes which notes the list returns, and so the acceptance tests.",
+            "options": [
+              "Exact match, case matters",
+              "Ignore case"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "The tag filter is optional. With no tag, list-notes returns all notes of the author, as it does today.",
+          "The filter only works inside the notes of one author. The list-notes slice keeps its author input.",
+          "A tag that no note has gives an empty list, not an error.",
+          "The filter runs in the note repository. No search-index or other system is used.",
+          "A tag longer than 30 characters in the filter gives a validation error, like the tag rules in tag-notes."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

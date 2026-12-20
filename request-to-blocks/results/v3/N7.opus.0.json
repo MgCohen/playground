@@ -1,0 +1,260 @@
+{
+  "id": "N7",
+  "model": "opus",
+  "cost_usd": 0.1007714,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "The read model is in memory. After a restart, how does it get the notes that already exist?",
+        "changes": "requirement",
+        "options": [
+          "Fill it from NoteRepository at startup",
+          "Start empty; only new events fill it"
+        ]
+      }
+    ],
+    "assumptions": [
+      "The change targets the list-notes view slice. The event handlers that update the read model live in that slice.",
+      "The read model stores the note fields that ListNotes returns today (Id, Author, Title), keyed by author.",
+      "ListNotes keeps its current request and response shape. Only its data source changes.",
+      "NoteCreated adds a note to the read model. NoteDeleted removes it. A NoteDeleted event for a note that is not in the read model is ignored.",
+      "The read model is updated in process when each event is published, with no extra system from the system catalog."
+    ],
+    "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Make the ListNotes view slice read from its own in-memory read model, updated from NoteCreated and NoteDeleted events, instead of from the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteCreated",
+      "NoteDeleted",
+      "ListNotes read model"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read the notes of an author from its own in-memory read model, not from NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When a NoteCreated event is published, the ListNotes read model shall add the note (Id, Author, Title) under its author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When a NoteDeleted event is published, the ListNotes read model shall remove the note with that Id.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ListNotes read model",
+        "text": "If a NoteDeleted event names a note that is not in the read model, then the ListNotes read model shall ignore the event without an error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall keep its current request and response shape.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "ListNotes read model",
+        "text": "Where the read model is filled at startup, the ListNotes read model shall load all existing notes from NoteRepository when the app starts. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "ListNotes read model",
+        "text": "Where the read model starts empty, the ListNotes read model shall contain only notes from events published after the app starts. (Q1)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.85
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-created",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-deleted",
+        "status": "new",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "load-list-notes-model",
+        "status": "new",
+        "lines": [
+          "R6",
+          "R7"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, from ListNotes read model (not NoteRepository); same request and response shape",
+            "lines": [
+              "R1",
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note (Id, Author, Title), ListNotes read model under author",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note with Id is in ListNotes read model; if not, ignore without error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note with Id, ListNotes read model",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "load-list-notes-model",
+        "steps": [
+          {
+            "op": "draft",
+            "arg": "on-app-start",
+            "lines": []
+          },
+          {
+            "op": "check",
+            "arg": "setting read-model-fill-mode is startup",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "all notes, from NoteRepository",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "each note (Id, Author, Title), ListNotes read model under author",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting read-model-fill-mode is empty: skip load, read model starts empty",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "on-app-start",
+          "does": "Starts a feature once when the app starts. No catalog event covers app startup.",
+          "needed_by": "load-list-notes-model"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

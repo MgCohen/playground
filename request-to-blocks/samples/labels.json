@@ -1,0 +1,353 @@
+[
+ {
+  "id": "N1",
+  "note": "archive and undo",
+  "systems": {
+   "notes": [
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [
+   "list-notes"
+  ],
+  "reused": [],
+  "new_count": [
+   2,
+   3
+  ],
+  "ops": [
+   "check",
+   "move|transform",
+   "publish",
+   "check",
+   "move|transform"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "N2",
+  "note": "tags and filter; tags can be a change of create-note",
+  "systems": {
+   "notes": [
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "list-notes"
+  ],
+  "changed_ok": [
+   "create-note"
+  ],
+  "reused": [],
+  "new_count": [
+   0,
+   3
+  ],
+  "ops": [
+   "check",
+   "add|transform",
+   "read"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "N3",
+  "note": "bug: deleted notes stay in the list",
+  "systems": {
+   "notes": [
+    "change",
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "list-notes",
+   "delete-note"
+  ],
+  "changed_ok": [
+   "list-notes",
+   "delete-note"
+  ],
+  "reused": [],
+  "new_count": [
+   0,
+   1
+  ],
+  "ops": [
+   "read|remove|on"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "N4",
+  "note": "delete asks for a confirmation",
+  "systems": {
+   "notes": [
+    "change",
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "delete-note"
+  ],
+  "changed_ok": [],
+  "reused": [],
+  "new_count": [
+   0,
+   1
+  ],
+  "ops": [
+   "check|validate"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "N5",
+  "note": "email the author on create; provider in_use",
+  "systems": {
+   "notes": [
+    "extend"
+   ],
+   "smtp-mailer": [
+    "none"
+   ]
+  },
+  "optional_systems": [],
+  "links": [
+   "notes>smtp-mailer:send-email"
+  ],
+  "choose": {
+   "send-email": "smtp-mailer"
+  },
+  "changed_any": [],
+  "changed_ok": [
+   "log-note-created"
+  ],
+  "reused": [
+   "smtp-mailer.send-email"
+  ],
+  "new_count": [
+   0,
+   1
+  ],
+  "ops": [
+   "on",
+   "read",
+   "call"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "N6",
+  "note": "due date and reminder; scheduler is the only timer",
+  "systems": {
+   "notes": [
+    "extend"
+   ],
+   "scheduler": [
+    "none"
+   ]
+  },
+  "optional_systems": [
+   "smtp-mailer"
+  ],
+  "links": [
+   "notes>scheduler:schedule-at"
+  ],
+  "choose": {
+   "send-email": "smtp-mailer"
+  },
+  "changed_any": [],
+  "changed_ok": [
+   "create-note",
+   "delete-note",
+   "list-notes"
+  ],
+  "reused": [
+   "scheduler.schedule-at"
+  ],
+  "new_count": [
+   1,
+   3
+  ],
+  "ops": [
+   "call",
+   "on",
+   "call|publish"
+  ],
+  "links_ok": [
+   "notes>scheduler:cancel-job",
+   "notes>smtp-mailer:send-email",
+   "notes>notify-hub:send-email"
+  ]
+ },
+ {
+  "id": "N7",
+  "note": "refactor: own read model for list-notes; one projection for each event is correct",
+  "systems": {
+   "notes": [
+    "change",
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "list-notes"
+  ],
+  "changed_ok": [],
+  "reused": [],
+  "new_count": [
+   0,
+   2
+  ],
+  "ops": [
+   "on",
+   "add|transform",
+   "read"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "N8",
+  "note": "import from Markdown files",
+  "systems": {
+   "notes": [
+    "extend"
+   ]
+  },
+  "optional_systems": [
+   "file-store"
+  ],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [
+   "create-note"
+  ],
+  "reused": [],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "validate|check",
+   "add",
+   "publish"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "P1",
+  "note": "the sample of the target shapes page",
+  "systems": {
+   "notes": [
+    "extend"
+   ],
+   "smtp-mailer": [
+    "none"
+   ]
+  },
+  "optional_systems": [],
+  "links": [
+   "notes>smtp-mailer:send-email"
+  ],
+  "choose": {
+   "send-email": "smtp-mailer"
+  },
+  "changed_any": [
+   "list-notes"
+  ],
+  "changed_ok": [],
+  "reused": [
+   "smtp-mailer.send-email"
+  ],
+  "new_count": [
+   3,
+   4
+  ],
+  "ops": [
+   "check",
+   "move|transform",
+   "publish",
+   "read",
+   "read",
+   "on",
+   "call",
+   "check",
+   "move|transform"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "M1",
+  "note": "push on delete; notify-hub is the only push provider",
+  "systems": {
+   "notes": [
+    "extend"
+   ],
+   "notify-hub": [
+    "none"
+   ]
+  },
+  "optional_systems": [],
+  "links": [
+   "notes>notify-hub:send-push"
+  ],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [],
+  "reused": [
+   "notify-hub.send-push"
+  ],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "on",
+   "read",
+   "call"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "M2",
+  "note": "count of notes for each author: one read",
+  "systems": {
+   "notes": [
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [],
+  "reused": [],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "read"
+  ],
+  "links_ok": []
+ },
+ {"id": "X1", "note": "two intents: tags (N2) and read model (N7)", "parts": ["N2", "N7"]},
+ {"id": "X2", "note": "two intents: delete confirmation (N4) and email on create (N5)", "parts": ["N4", "N5"]},
+ {"id": "X3", "note": "three intents: list bug (N3), author count (M2), Markdown import (N8)", "parts": ["N3", "M2", "N8"]}
+]

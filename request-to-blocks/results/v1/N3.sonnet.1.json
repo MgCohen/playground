@@ -1,0 +1,171 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0529863,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Is the stale list a bug in the current code (list-notes or delete-note), or do you want a new live-update feature?",
+        "changes": "change_type",
+        "default_answer": "Bug: the list does not drop a note after delete-note runs."
+      },
+      {
+        "id": "Q2",
+        "question": "Where is the list shown: a UI screen (NotebookPresenter) or a cached read in list-notes?",
+        "changes": "target",
+        "default_answer": "A UI screen shown by NotebookPresenter that keeps its own copy of the notes."
+      },
+      {
+        "id": "Q3",
+        "question": "Should the list update at once on NoteDeleted, with no user action?",
+        "changes": "requirement",
+        "default_answer": "Yes, the list removes the note right after NoteDeleted, with no refresh."
+      }
+    ],
+    "assumptions": [
+      "Only the notes list changes; the delete itself works and removes the note from the repository.",
+      "No other system (search-index, scheduler) is involved.",
+      "The NoteDeleted event already exists and is published by delete-note.",
+      "The list only needs to update in the same app session, not across other users or devices.",
+      "No new fields are added to Note."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Bug: the list does not drop a note after delete-note runs.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "A UI screen shown by NotebookPresenter that keeps its own copy of the notes.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, the list removes the note right after NoteDeleted, with no refresh.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Fix the notes list shown by NotebookPresenter so it removes a note at once when NoteDeleted is published, with no refresh.",
+    "change_type": "bug_fix",
+    "target": "notebook",
+    "confidence": 0.85,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When NoteDeleted is published, the NotebookPresenter shall remove the deleted note from its own copy of the notes list.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "NotebookPresenter",
+        "text": "When the note is removed from its list, the NotebookPresenter shall show the updated list with no user refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "NotebookPresenter",
+        "text": "The NotebookPresenter shall keep all other notes in the list unchanged after a delete.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "NotebookPresenter",
+        "text": "If NoteDeleted names a note that is not in its list, then the NotebookPresenter shall leave the list unchanged and raise no error.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "remove-deleted-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "remove-deleted-note",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "deleted note is in the presenter list; if not, stop with no change and no error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, presenter notes list (other notes stay unchanged)",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "show updated list in the view with no refresh",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "render-view",
+          "does": "Shows the updated list to the user at once, with no refresh.",
+          "needed_by": "remove-deleted-note"
+        }
+      ],
+      "systems": [
+        {
+          "need": "notebook (NotebookPresenter): a UI layer with its own copy of the notes list",
+          "reason": "No system in the catalog owns NotebookPresenter. The feature is put in notes until a human approves a notebook system."
+        }
+      ]
+    }
+  },
+  "error": null
+}

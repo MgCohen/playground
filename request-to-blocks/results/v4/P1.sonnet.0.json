@@ -1,0 +1,225 @@
+{
+  "id": "P1",
+  "model": "sonnet",
+  "cost_usd": 0.0818878,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "archive-notes",
+      "request": "Let users archive a note. Archived notes leave the notes list and show in an archive list. Email the author when a note is archived.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "If the email fails to send, what happens to the archive?",
+            "why": "This sets whether archive depends on the mailer, and what the user sees on a mail error.",
+            "options": [
+              "Archive stays; the email error is only logged",
+              "Archive is rolled back and the user gets an error",
+              "Archive stays; the email is retried later"
+            ],
+            "recommended": "Archive stays; the email error is only logged"
+          }
+        ],
+        "assumptions": [
+          "The email uses smtp-mailer send-email (plain email to one person; already in use, preference 1) and goes to the Email field of the note's Author.",
+          "Archiving is a new command slice, ArchiveNoteRequest(Id) -> NoteArchived. It returns a not-found error like delete-note.",
+          "The email is sent by a reaction to NoteArchived, like log-note-created.",
+          "Archiving an already archived note returns an error and sends no second email.",
+          "The archive list is a new view slice that lists the archived notes of an author. list-notes hides archived notes. The email subject and text are simple fixed text that names the note title."
+        ],
+        "facts": "Send the email at once when the note is archived. Undo is possible only in the first 10 seconds. An undo sends no email. The Author entity has an Email field."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "undo-archive-note",
+      "request": "Let users undo the archive of a note for 10 seconds after it is archived.",
+      "depends_on": [
+        "C1"
+      ],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Undo puts the note back in the notes list and removes it from the archive list.",
+          "Undo takes the note Id. After 10 seconds it fails with a clear 'undo window closed' error.",
+          "The server checks the window with the archive time saved on the note. No scheduler is needed.",
+          "Undo raises a NoteUnarchived event. No other system reacts to it.",
+          "Undo on a note that is not archived or not found returns a not found error, like delete-note."
+        ],
+        "facts": "Send the email at once when the note is archived. Undo is possible only in the first 10 seconds. An undo sends no email. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "Let users undo the archive of a note within 10 seconds after it is archived.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "undo-archive-note",
+        "actors": [
+          "user"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteUnarchived"
+        ],
+        "capabilities": [
+          {
+            "id": "undo-archive-note",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "UndoArchiveRequest handler",
+            "text": "When an undo request with a note Id arrives within 10 seconds of the archive time, the UndoArchiveRequest handler shall unarchive the note.",
+            "source": "request",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R2",
+            "pattern": "unwanted",
+            "subject": "UndoArchiveRequest handler",
+            "text": "If an undo request arrives more than 10 seconds after the archive time, then the UndoArchiveRequest handler shall fail with an 'undo window closed' error.",
+            "source": "request",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "UndoArchiveRequest handler",
+            "text": "When a note is unarchived, the UndoArchiveRequest handler shall put the note back in the notes list and remove it from the archive list.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "UndoArchiveRequest handler",
+            "text": "When a note is unarchived, the UndoArchiveRequest handler shall raise a NoteUnarchived event.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "UndoArchiveRequest handler",
+            "text": "If the note is not archived or is not found, then the UndoArchiveRequest handler shall return a not found error.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "UndoArchiveRequest handler",
+            "text": "When an undo succeeds, the UndoArchiveRequest handler shall send no email.",
+            "source": "request",
+            "capability": "undo-archive-note"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "UndoArchiveRequest handler",
+            "text": "The UndoArchiveRequest handler shall check the 10 second window on the server with the archive time saved on the note.",
+            "source": "inferred",
+            "capability": "undo-archive-note"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "undo-archive-note",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "undo-archive-note",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "note by Id, archived",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists and is archived, else not found error",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "now - archive time saved on note <= 10 seconds, else 'undo window closed' error",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R7"
+                ]
+              },
+              {
+                "op": "move",
+                "arg": "note, archive -> notes",
+                "lines": [
+                  "R1",
+                  "R3"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteUnarchived",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

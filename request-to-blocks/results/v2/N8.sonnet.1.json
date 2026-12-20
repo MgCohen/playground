@@ -1,0 +1,288 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0507065,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Who is the author of the imported notes?",
+        "changes": "requirement",
+        "options": [
+          "One AuthorId given in the request",
+          "Taken from each file (front matter)",
+          "The current signed-in user"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What if one file is invalid (no heading, title too long)?",
+        "changes": "requirement",
+        "options": [
+          "Skip it and report it",
+          "Reject the whole import",
+          "Use the file name as title"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "Should the import reuse create-note rules, or be a new slice?",
+        "changes": "change_type",
+        "options": [
+          "New import-notes slice that reuses create-note",
+          "Extend create-note to accept files"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Only the first heading is the title; the rest of the file is ignored because Note has no body field.",
+      "The new slice lives in the Notebook module and publishes one NoteCreated per note.",
+      "No file-store, scheduler or search-index is needed; files are read from the request.",
+      "Only .md files are accepted; other files are errors.",
+      "The same title rules as create-note apply (required, max length)."
+    ],
+    "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a way to import notes from uploaded Markdown files, one note per file, with the title taken from the first heading.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.6,
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "Markdown file",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotesHandler",
+        "text": "When a user uploads Markdown files in an import request, the ImportNotesHandler shall create one note for each file.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotesHandler",
+        "text": "The ImportNotesHandler shall use the first heading of each file as the note title.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ImportNotesHandler",
+        "text": "When a note is imported, the ImportNotesHandler shall publish one NoteCreated event for that note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ImportNotesHandler",
+        "text": "If a file is not a .md file, then the ImportNotesHandler shall report an error for that file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "ImportNotesHandler",
+        "text": "If the title of a file is missing or longer than the maximum length, then the ImportNotesHandler shall apply the same title rules as create-note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "ImportNotesHandler",
+        "text": "Where the author is one AuthorId given in the request, the ImportNotesHandler shall set that AuthorId on every imported note. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "ImportNotesHandler",
+        "text": "Where the author comes from the front matter, the ImportNotesHandler shall set the author of each note from its own file. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "ImportNotesHandler",
+        "text": "Where the author is the signed-in user, the ImportNotesHandler shall set the current user as the author of every imported note. (Q1)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "file has .md extension, else report error for that file",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "first heading of file text, as title",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty and not longer than max length (same rules as create-note)",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author source = AuthorId in request",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author = AuthorId from request, for every note",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author source = front matter",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author from front matter of the file",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author = author from its own file",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author source = signed-in user",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "current user",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author = current user, for every note",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note, notes (one for each file)",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated (one for each note)",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

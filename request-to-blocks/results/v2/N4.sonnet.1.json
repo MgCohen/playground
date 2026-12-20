@@ -1,0 +1,148 @@
+{
+  "id": "N4",
+  "model": "sonnet",
+  "cost_usd": 0.0444425,
+  "clarify": {
+    "questions": [],
+    "assumptions": [
+      "Target is the delete-note slice: DeleteNoteRequest(Id) gets a new confirmation flag.",
+      "The flag is a boolean named Confirmed (or similar) and defaults to false.",
+      "The validation error happens before the not-found check, and no NoteDeleted event is published.",
+      "The change breaks existing callers, so they must send the flag.",
+      "No other slice or system changes."
+    ],
+    "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing.",
+    "answers": {}
+  },
+  "spec": {
+    "summary": "Delete of a note must need a confirmation flag on the request; without it, return a validation error and delete nothing.",
+    "change_type": "change_behaviour",
+    "target": "delete-note",
+    "confidence": 0.9,
+    "actors": [
+      "Caller of DeleteNoteRequest"
+    ],
+    "entities": [
+      "Note",
+      "DeleteNoteRequest",
+      "NoteDeleted",
+      "Confirmed"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "DeleteNoteRequest",
+        "text": "The DeleteNoteRequest shall carry a boolean confirmation flag named Confirmed that defaults to false.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "delete-note handler",
+        "text": "If the confirmation flag is not true, then the delete-note handler shall return a validation error and delete no note.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "delete-note handler",
+        "text": "If the confirmation flag is not true, then the delete-note handler shall not publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "complex",
+        "subject": "delete-note handler",
+        "text": "While the confirmation flag is not true, when the note does not exist, the delete-note handler shall return the validation error and not the not-found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "delete-note handler",
+        "text": "When the confirmation flag is true and the note exists, the delete-note handler shall delete the note and publish NoteDeleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "delete-note handler",
+        "text": "If the confirmation flag is true and the note does not exist, then the delete-note handler shall return the not-found error.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "change_behaviour",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "Confirmed is true, else validation error",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not-found error",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, notes",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

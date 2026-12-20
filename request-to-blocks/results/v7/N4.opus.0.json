@@ -1,0 +1,185 @@
+{
+  "id": "N4",
+  "model": "opus",
+  "cost_usd": 0.0395888,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "confirm-note-deletion",
+      "request": "Delete must ask for a confirmation.",
+      "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The flag is a boolean field named Confirmed on DeleteNoteRequest. It defaults to false.",
+          "The confirmation check runs before the note lookup. An unconfirmed request for an unknown Id gets the validation error, not the not-found error.",
+          "An unconfirmed request does not publish NoteDeleted.",
+          "The validation error uses the same error shape as the create-note title errors. Its message is 'Delete must be confirmed.'",
+          "Existing callers that do not send the flag now get the validation error. No other slice changes."
+        ],
+        "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing."
+      },
+      "spec": {
+        "summary": "Delete note must require a confirmation flag; without it, delete returns a validation error and deletes nothing.",
+        "change_type": "change_behaviour",
+        "target": "delete-note",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "DeleteNoteRequest",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "delete-note",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "DeleteNoteRequest",
+            "text": "The DeleteNoteRequest shall carry a boolean Confirmed field that defaults to false.",
+            "source": "inferred",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R2",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest has Confirmed set to false, then the delete-note handler shall return a validation error with the message 'Delete must be confirmed.'",
+            "source": "request",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest has Confirmed set to false, then the delete-note handler shall not remove the note from the NoteRepository.",
+            "source": "request",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest has Confirmed set to false, then the delete-note handler shall not publish NoteDeleted.",
+            "source": "inferred",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "delete-note handler",
+            "text": "If a DeleteNoteRequest for an unknown Id has Confirmed set to false, then the delete-note handler shall return the validation error instead of the not-found error.",
+            "source": "inferred",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "delete-note handler",
+            "text": "When a DeleteNoteRequest with Confirmed set to true names an existing note, the delete-note handler shall delete the note and publish NoteDeleted.",
+            "source": "inferred",
+            "capability": "delete-note"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "delete-note validation error",
+            "text": "The delete-note validation error shall use the same error shape as the create-note title errors.",
+            "source": "inferred",
+            "capability": "delete-note"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.92
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "change_behaviour",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "delete-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "delete-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "DeleteNoteRequest.Confirmed is true (default false); else return validation error 'Delete must be confirmed.' in create-note title error shape",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R5",
+                  "R7"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists (runs only after confirm passes; else not-found error)",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note, NoteRepository (only when confirmed)",
+                "lines": [
+                  "R3",
+                  "R6"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteDeleted (only when confirmed)",
+                "lines": [
+                  "R4",
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v6/N4.opus.0.json"
+}

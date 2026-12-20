@@ -1,0 +1,456 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.07843359999999999,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "tag-notes",
+      "request": "Add tags to notes.",
+      "facts": "A tag can be set when a note is created, and added to an existing note. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can a user remove a tag from a note in this change?",
+            "why": "Yes adds a new remove-tag command slice to the scope.",
+            "options": [
+              "Yes, add remove-tag",
+              "No, only set and add"
+            ],
+            "recommended": ""
+          },
+          {
+            "id": "Q2",
+            "question": "Should the notes list show each note's tags?",
+            "why": "Yes changes the list-notes slice and what the user sees in the list.",
+            "options": [
+              "Yes, show tags in list-notes",
+              "No, list-notes stays the same"
+            ],
+            "recommended": "Yes, show tags in list-notes"
+          }
+        ],
+        "assumptions": [
+          "Tags are stored on the Note in the notes system. No other system is used.",
+          "If a note already has a tag, adding it again does nothing. Tags are compared without regard to upper or lower case.",
+          "An empty tag, or one longer than 30 characters, gives a validation error.",
+          "There is no limit on the number of tags on one note.",
+          "Adding a tag to an existing note publishes a new NoteTagged event."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": {
+        "summary": "Let notes have many free-text tags, set when a note is created and added to an existing note.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Tag",
+          "CreateNoteRequest",
+          "AddTagRequest",
+          "NoteCreated",
+          "NoteTagged"
+        ],
+        "capabilities": [
+          {
+            "id": "notebook",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "create-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "add-tag-to-note",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "Note",
+            "text": "The Note shall hold a list of zero or more tags.",
+            "source": "request",
+            "capability": "notebook"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "CreateNoteRequest handler",
+            "text": "When a CreateNoteRequest has tags, the CreateNoteRequest handler shall store those tags on the new Note.",
+            "source": "request",
+            "capability": "create-note"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "AddTagRequest handler",
+            "text": "When an AddTagRequest names an existing note, the AddTagRequest handler shall add the tag to that Note and publish NoteTagged.",
+            "source": "request",
+            "capability": "add-tag-to-note"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "AddTagRequest handler",
+            "text": "If the note in an AddTagRequest does not exist, then the AddTagRequest handler shall return a not found error.",
+            "source": "request",
+            "capability": "add-tag-to-note"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "AddTagRequest handler",
+            "text": "If the Note already has the tag, compared without regard to case, then the AddTagRequest handler shall leave the Note unchanged.",
+            "source": "inferred",
+            "capability": "add-tag-to-note"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "AddTagRequest handler",
+            "text": "If the tag is empty or longer than 30 characters, then the AddTagRequest handler shall return a validation error.",
+            "source": "request",
+            "capability": "add-tag-to-note"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "CreateNoteRequest handler",
+            "text": "If a tag in a CreateNoteRequest is empty or longer than 30 characters, then the CreateNoteRequest handler shall return a validation error.",
+            "source": "request",
+            "capability": "create-note"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R7"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-tag-to-note",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "create-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "each tag not empty and at most 30 characters",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "tags of request, new note tags",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "add-tag-to-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "tag not empty and at most 30 characters",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "note by id",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists, else not found error",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note does not have tag, ignoring case, else leave note unchanged",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "tag, note tags",
+                "lines": [
+                  "R1",
+                  "R3"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteTagged",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "No, only set and add. A tag can be set when a note is created and added to an existing note; removal is not in scope.",
+          "source": "sheet"
+        },
+        {
+          "id": "Q2",
+          "answer": "No, list-notes does not need to show tags; it changes only to filter by one tag.",
+          "source": "sheet"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "title": "filter-notes-by-tag",
+      "request": "Filter the list of notes by tag.",
+      "facts": "The list filters by one tag. A note can have many tags.",
+      "depends_on": [
+        "C1"
+      ],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Should the tag filter be an optional input on the existing list-notes view, or a new separate view slice?",
+            "why": "It decides whether list-notes changes or a new feature is added.",
+            "options": [
+              "Optional tag on existing list-notes",
+              "New view slice, e.g. list-notes-by-tag"
+            ],
+            "recommended": "Optional tag on existing list-notes"
+          }
+        ],
+        "assumptions": [
+          "The filter still applies only to the notes of one author, like list-notes today.",
+          "With no tag given, the list shows all notes of the author, as it does now.",
+          "A note matches if one of its tags is equal to the given tag. Case is ignored.",
+          "An unknown tag or a tag with no notes gives an empty list, not an error.",
+          "The filter reads from the note repository. No search-index or other system is used."
+        ],
+        "facts": "The list filters by one tag. A note can have many tags."
+      },
+      "spec": {
+        "summary": "Add an optional tag input to the list-notes view so it lists only the notes of an author that have that tag.",
+        "change_type": "extend",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Tag"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When a list request has a tag, the list-notes view shall return only the notes of the author that have that tag.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When a list request has no tag, the list-notes view shall return all notes of the author.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "list-notes view",
+            "text": "The list-notes view shall match a note when one of its tags equals the given tag, with case ignored.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "list-notes view",
+            "text": "The list-notes view shall not return notes of other authors when it filters by tag.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If no note of the author has the given tag, then the list-notes view shall return an empty list without an error.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "list-notes view",
+            "text": "The list-notes view shall read the filtered notes from the note repository.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.88
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "tag is optional; if given, not empty",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "list request has a tag",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author with a tag equal to given tag, case ignored, from note repository (empty list if none)",
+                "lines": [
+                  "R1",
+                  "R3",
+                  "R4",
+                  "R5",
+                  "R6"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "all notes of author from note repository, when no tag",
+                "lines": [
+                  "R2"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "Optional tag on existing list-notes. list-notes changes to filter by tag (one tag).",
+          "source": "sheet"
+        }
+      ]
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v6/N2.opus.2.json"
+}

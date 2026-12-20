@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "System v1",
+  "description": "One entry of catalog/systems.yaml. A person adds one entry for each system, at config time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tier", "in_use", "entities", "features"],
+  "properties": {
+    "tier": {"enum": ["app", "service", "infrastructure"], "description": "The kind of system"},
+    "in_use": {"type": "boolean", "description": "true: the app uses this system today. The provider rule in_use reads it"},
+    "entities": {"type": "array", "items": {"type": "string"}, "description": "The things that the system owns. A system is a part that owns its entities"},
+    "events": {"type": "array", "items": {"type": "string"}, "description": "Events that the system publishes. An on step can start on them"},
+    "features": {"type": "object", "description": "Behaviours that the system gives: feature ID to one line. Other systems call them through a link",
+      "properties": {"<feature-id>": {"type": "string", "description": "One line: the input, the output and the rules of the feature"}}},
+    "when_to_use": {"type": "string", "description": "Shared systems only: when this provider fits"},
+    "avoid_when": {"type": "string", "description": "Shared systems only: when this provider does not fit"},
+    "preference": {"type": "number", "description": "Shared systems only: rank between equal providers. Lower wins"}
+  }
+}

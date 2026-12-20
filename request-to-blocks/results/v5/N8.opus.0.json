@@ -1,0 +1,43 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.053998199999999996,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-notes-from-markdown",
+      "request": "Import notes from Markdown files.",
+      "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Does the import keep only the title, or also the Markdown text under it?",
+            "why": "Note has only Id, Author and Title today, so keeping the text adds a new field to Note and changes create-note and list-notes.",
+            "options": [
+              "Title only",
+              "Title and body text (add a body to Note)"
+            ],
+            "recommended": "Title only"
+          }
+        ],
+        "assumptions": [
+          "Each imported note publishes NoteCreated, the same as create-note, so log-note-created also runs for it.",
+          "Imported titles follow the create-note rules (required, max length). A file whose title breaks a rule is skipped, like a file with no heading.",
+          "The import does not stop when one file fails. It creates the valid notes and returns the number created and the names of the skipped files.",
+          "The import does not check for duplicates. A title that already exists becomes a second note.",
+          "The request has a limit on the number and size of files. Files that are not .md are skipped."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

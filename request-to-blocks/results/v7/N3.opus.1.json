@@ -1,0 +1,154 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.0353168,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-updates-after-delete",
+      "request": "Deleted notes stay in the list until a refresh.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The list view (list-notes / NotebookPresenter) handles NoteDeleted and removes the note with that Id from the shown list. No new system is used.",
+          "Only deletes are in scope. Created notes are not added to the list live in this change.",
+          "If the deleted note is not in the shown list (for example, the note of another author), the list does not change and shows no error.",
+          "The list updates only in the session or page that is open in the same app process. Live updates to other clients or devices are out of scope.",
+          "The order of the other notes in the list stays the same after the delete."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "Make the note list remove a deleted note right after the delete, from the NoteDeleted event, without a page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When NoteDeleted is published, the list-notes view shall remove the note with that Id from the shown list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "NotebookPresenter",
+            "text": "When NoteDeleted is published, the NotebookPresenter shall update the shown list right after the delete.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If the NoteDeleted Id is not in the shown list, then the list-notes view shall keep the list unchanged and show no error.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When a note is removed after NoteDeleted, the list-notes view shall keep the order of the other notes.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note with NoteDeleted Id is in shown list; if not, keep list and show no error",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note with NoteDeleted Id, shown list",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "other notes keep their order in shown list",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v6/N3.opus.1.json"
+}

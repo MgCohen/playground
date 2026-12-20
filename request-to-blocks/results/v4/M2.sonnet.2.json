@@ -1,0 +1,187 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.0384288,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "show-note-count-per-author",
+      "request": "Show how many notes each author has.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The new view is a slice in the notebook capability, and it reads counts from the note repository.",
+          "Authors are identified by AuthorId in the list; no author name is shown because the catalog has none.",
+          "The list is sorted by AuthorId.",
+          "The count shows all notes of the author, with no date or filter.",
+          "The view reads current data on each call; no cache, no paging."
+        ],
+        "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is."
+      },
+      "spec": {
+        "summary": "Add a new view that shows the number of notes for each author in one list.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "user"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "AuthorId",
+          "NoteRepository"
+        ],
+        "capabilities": [
+          {
+            "id": "count-notes-by-author",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "count-notes-by-author view",
+            "text": "When a user asks for the note counts, the count-notes-by-author view shall return one list with one count of notes for each author.",
+            "source": "request",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall leave out authors that have no notes.",
+            "source": "request",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall read the counts from the NoteRepository.",
+            "source": "request",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall identify each author by AuthorId.",
+            "source": "inferred",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R5",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall sort the list by AuthorId.",
+            "source": "inferred",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall count all notes of each author, with no date or filter.",
+            "source": "inferred",
+            "capability": "count-notes-by-author"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "list-notes",
+            "text": "The list-notes slice shall keep its current behaviour.",
+            "source": "request",
+            "capability": "count-notes-by-author"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "count-notes-by-author",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "count-notes-by-author",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of all authors, from NoteRepository, no date or filter",
+                "lines": [
+                  "R1",
+                  "R3",
+                  "R6"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "notes -> one count for each AuthorId",
+                "lines": [
+                  "R1",
+                  "R4"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "counts, leave out authors with no notes",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "counts, sort by AuthorId",
+                "lines": [
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

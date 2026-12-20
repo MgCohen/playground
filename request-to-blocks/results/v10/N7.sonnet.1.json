@@ -1,0 +1,261 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.024141,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-notes-read-model",
+      "request": "ListNotes must read from its own read model, not from the note repository.",
+      "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The read model is a new in-memory projection inside the notebook capability. It uses only the notes system. No other system is used.",
+          "ListNotes keeps the same request and response. It still lists the notes of one author, now from the read model.",
+          "The read model is built at start from the repository. After that, NoteCreated adds a note and NoteDeleted removes it.",
+          "If the events do not carry AuthorId and Title, they are added to the events or read from the repository. This is a design detail for the spec.",
+          "Repeated or out-of-order events are handled safely: a repeated NoteCreated does not add a second row, and a NoteDeleted for an unknown Id is ignored."
+        ],
+        "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "ListNotes must read from its own in-memory read model, kept up to date from NoteCreated and NoteDeleted events, instead of the note repository.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "ReadModel",
+          "NoteCreated",
+          "NoteDeleted",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "List notes of an author from the read model"
+          },
+          {
+            "id": "B2",
+            "title": "Read model loads notes at start"
+          },
+          {
+            "id": "B3",
+            "title": "Read model adds a note when it is created"
+          },
+          {
+            "id": "B4",
+            "title": "Read model removes a note when it is deleted"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When an author's notes are requested, the ListNotes slice shall return the notes of that author from its read model.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall not read from the note repository to answer a request.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When the app starts, the ListNotes read model shall load the notes from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteCreated is published, the ListNotes read model shall add a row with Id, AuthorId and Title.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteDeleted is published, the ListNotes read model shall remove the row with that Id.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B4"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If NoteCreated is repeated for a known Id, then the ListNotes read model shall not add a second row.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If NoteDeleted has an unknown Id, then the ListNotes read model shall ignore it.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B4"
+          },
+          {
+            "id": "R8",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall keep the same request and response as before.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "rows of author, from read model",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R8"
+                ],
+                "note": "Same request and response as before. No read from the note repository."
+              },
+              {
+                "op": "read",
+                "arg": "all notes, from note repository",
+                "lines": [
+                  "R3"
+                ],
+                "note": "Only once, when the app starts"
+              },
+              {
+                "op": "add",
+                "arg": "row (Id, AuthorId, Title), read model",
+                "lines": [
+                  "R3"
+                ],
+                "note": "One row for each loaded note"
+              },
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R4",
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "row with this Id is not in read model",
+                "lines": [
+                  "R6"
+                ],
+                "note": "If known, stop. No second row."
+              },
+              {
+                "op": "add",
+                "arg": "row (Id, AuthorId, Title), read model",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R5",
+                  "R7"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "row with this Id is in read model",
+                "lines": [
+                  "R7"
+                ],
+                "note": "If unknown, ignore the event."
+              },
+              {
+                "op": "remove",
+                "arg": "row with this Id, read model",
+                "lines": [
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v9/N7.sonnet.1.json"
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Split v2",
+  "description": "The split step turns one request into changes, one for each intent. Each change then goes through clarify, spec and blocks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "changes"
+  ],
+  "properties": {
+    "changes": {
+      "type": "array",
+      "description": "One change for each intent",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "request",
+          "facts",
+          "depends_on"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^C[0-9]+$",
+            "description": "C1, C2, ..."
+          },
+          "title": {
+            "type": "string",
+            "description": "kebab-case name of the outcome"
+          },
+          "request": {
+            "type": "string",
+            "description": "The part of the request for this change, complete without the other changes"
+          },
+          "facts": {
+            "type": "string",
+            "description": "The sentences of FACTS that belong to this change, copied as they are"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of changes that must be done first"
+          }
+        }
+      }
+    }
+  }
+}

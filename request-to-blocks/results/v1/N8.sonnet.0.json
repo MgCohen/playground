@@ -1,0 +1,240 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.056668300000000005,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How do the Markdown files come in: uploaded by the user, or read from a folder on disk?",
+        "changes": "target",
+        "default_answer": "Uploaded by the user, one file at a time (use file-store read-file)."
+      },
+      {
+        "id": "Q2",
+        "question": "How is each note made from a file: the title from the first heading or the file name, and is the body kept?",
+        "changes": "requirement",
+        "default_answer": "Title from the first heading (file name if none); one file makes one note. The Note has no body field, so the body is not kept."
+      },
+      {
+        "id": "Q3",
+        "question": "Who is the author of the imported notes: the AuthorId given in the import request?",
+        "changes": "requirement",
+        "default_answer": "Yes, the import request gives one AuthorId for all notes."
+      }
+    ],
+    "assumptions": [
+      "Add a new command slice import-notes in the notebook capability.",
+      "Each imported note goes through the same rules as create-note (title required, max length) and raises NoteCreated.",
+      "A file with an invalid title is skipped and reported; other files still import.",
+      "file-store is used to read files; it is not in use yet, so it will be turned on.",
+      "No duplicate check is done; importing twice makes two notes."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Uploaded by the user, one file at a time (use file-store read-file).",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Title from the first heading (file name if none); one file makes one note. The Note has no body field, so the body is not kept.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, the import request gives one AuthorId for all notes.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an import-notes command slice to the notebook capability that reads uploaded Markdown files with file-store and creates one note per file.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "File",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotesHandler",
+        "text": "When an ImportNotesRequest with an AuthorId and one uploaded Markdown file is received, the ImportNotesHandler shall read the file text with file-store read-file and create one Note for that AuthorId.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotesHandler",
+        "text": "The ImportNotesHandler shall take the Note title from the first heading of the file, or from the file name if the file has no heading.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotesHandler",
+        "text": "The ImportNotesHandler shall not keep the Markdown body, because the Note has no body field.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ImportNotesHandler",
+        "text": "When a Note is imported, the ImportNotesHandler shall apply the same title rules as create-note (title required, max length) and raise NoteCreated.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "ImportNotesHandler",
+        "text": "If the title of a file is invalid, then the ImportNotesHandler shall skip that file, report it, and still import the other files.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotesHandler",
+        "text": "The ImportNotesHandler shall not check for duplicates, so importing the same file twice creates two notes.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "file-store",
+        "text": "The file-store shall be turned on (in_use) so that import-notes can use read-file.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "ImportNotesRequest",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1",
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "file text -> title from first heading, else file name",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "file text -> drop Markdown body",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not longer than max length",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteImportSkipped (invalid title, other files go on)",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note of AuthorId, notes (no duplicate check)",
+            "lines": [
+              "R1",
+              "R6"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

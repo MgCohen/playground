@@ -1,0 +1,141 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.0346005,
+  "clarify": {
+    "questions": [],
+    "assumptions": [
+      "This is a new view slice in the notebook capability, like list-notes. It reads from the note repository.",
+      "Authors with zero notes are not shown, because counts come from existing notes.",
+      "The list is sorted by author ID.",
+      "The list has no paging and no filter.",
+      "Each row shows the author ID and the count."
+    ],
+    "facts": "Show one count for each author, in one list.",
+    "answers": {}
+  },
+  "spec": {
+    "summary": "Add a view that shows one note count for each author, in one list.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.8,
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "CountNotesByAuthor slice",
+        "text": "When the list of note counts is requested, the CountNotesByAuthor slice shall return one row for each author who has notes, in one list.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "CountNotesByAuthor slice",
+        "text": "The CountNotesByAuthor slice shall show the author ID and the note count in each row.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "CountNotesByAuthor slice",
+        "text": "The CountNotesByAuthor slice shall read the notes from the NoteRepository.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "CountNotesByAuthor slice",
+        "text": "The CountNotesByAuthor slice shall sort the rows by author ID.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "CountNotesByAuthor slice",
+        "text": "If an author has no notes, then the CountNotesByAuthor slice shall not return a row for that author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "CountNotesByAuthor slice",
+        "text": "The CountNotesByAuthor slice shall return all rows without paging or filter.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of all authors, from note repository, no paging, no filter",
+            "lines": [
+              "R1",
+              "R3",
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes -> one row per author with author ID and note count; authors with no notes get no row",
+            "lines": [
+              "R1",
+              "R2",
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "rows, sort by author ID",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

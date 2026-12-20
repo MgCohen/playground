@@ -1,0 +1,388 @@
+{
+  "id": "P1",
+  "model": "sonnet",
+  "cost_usd": 0.0675723,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the author's email address come from?",
+        "changes": "requirement",
+        "options": [
+          "Add an Email field to Author in the notes app",
+          "Pass it in the archive request",
+          "Look it up from another system"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Archive is a flag on Note (archived time), not a delete. Undo restores the note to the notes list.",
+      "New slices: archive-note, undo-archive, list-archived-notes. list-notes hides archived notes.",
+      "Archive publishes a NoteArchived event. A new automation slice reacts to it and sends the email with smtp-mailer send-email.",
+      "The 10-second undo window is checked by the archived time. The scheduler is not needed. The email already sent is not recalled.",
+      "Undo after 10 seconds, or on a note that is not archived, returns an error. Archiving a missing note returns a not found error."
+    ],
+    "facts": "Send the email at once when the note is archived. Undo is possible only in the first 10 seconds.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let users archive a note, list archived notes, undo an archive within 10 seconds, and email the author when a note is archived.",
+    "change_type": "extend",
+    "target": "notebook",
+    "actors": [
+      "user",
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "Email",
+      "NoteArchived"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "archive-note slice",
+        "text": "When a user archives a note, the archive-note slice shall set the archived time on the Note and publish NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "archive-note slice",
+        "text": "If the note to archive does not exist, then the archive-note slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall not return archived notes.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "ubiquitous",
+        "subject": "list-archived-notes slice",
+        "text": "The list-archived-notes slice shall list the archived notes of an author.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "undo-archive slice",
+        "text": "When a user undoes an archive within 10 seconds of the archived time, the undo-archive slice shall clear the archived time so the note returns to the notes list.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "undo-archive slice",
+        "text": "If the undo comes more than 10 seconds after the archived time, or the note is not archived, then the undo-archive slice shall return an error.",
+        "source": "request"
+      },
+      {
+        "id": "R7",
+        "pattern": "event",
+        "subject": "email-on-note-archived slice",
+        "text": "When NoteArchived is published, the email-on-note-archived slice shall at once send an email to the author with smtp-mailer send-email.",
+        "source": "request"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "email-on-note-archived slice",
+        "text": "Where the author email is stored in an Email field on Author, the email-on-note-archived slice shall read the address from Author. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R9",
+        "pattern": "optional",
+        "subject": "archive-note slice",
+        "text": "Where the author email is passed in the archive request, the archive-note slice shall include the address in NoteArchived. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R10",
+        "pattern": "optional",
+        "subject": "email-on-note-archived slice",
+        "text": "Where the author email is looked up from another system, the email-on-note-archived slice shall get the address from that system before it sends the email. (Q1)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "stage1": {
+    "confidence": 0.85
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only smtp-mailer is in use, and the request needs a plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R9"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-archived-notes",
+        "status": "new",
+        "lines": [
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "undo-archive",
+        "status": "new",
+        "lines": [
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "email-on-note-archived",
+        "status": "new",
+        "lines": [
+          "R7",
+          "R8",
+          "R10"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, set archived time to now",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author email source = archive request",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "NoteArchived, add author email from request",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-archived-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, archived",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "undo-archive",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note is archived",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "now minus archived time is at most 10 seconds",
+            "lines": [
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, clear archived time",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "email-on-note-archived",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteArchived",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author email source = Author field",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "Email of Author of note",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author email source = archive request",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author email from NoteArchived",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author email source = other system",
+            "lines": [
+              "R10"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "get author email from other system",
+            "lines": [
+              "R10"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "lookup-author-email",
+          "does": "Gets the author email from another system before the email is sent",
+          "needed_by": "email-on-note-archived"
+        }
+      ],
+      "systems": [
+        {
+          "need": "A system that gives the author email by author ID (option: lookup from another system, R10)",
+          "reason": "No system in the catalog gives an author email lookup."
+        }
+      ]
+    }
+  },
+  "error": null
+}

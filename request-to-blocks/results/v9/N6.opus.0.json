@@ -1,0 +1,377 @@
+{
+  "id": "N6",
+  "model": "opus",
+  "cost_usd": 0.15513180000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "note-due-date-reminders",
+      "request": "A note can have a due date, and the user gets a reminder on that date.",
+      "facts": "The due date is set when the note is created. The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "How is the 9:00 reminder triggered: by the scheduler system, or by a daily check inside the notes app?",
+            "why": "The scheduler is not used by the app today, so this decides whether the change adds a new system.",
+            "options": [
+              "Scheduler (schedule-at, cancel-job on delete)",
+              "Daily check job inside the notes app"
+            ],
+            "recommended": "Scheduler (schedule-at, cancel-job on delete)"
+          },
+          {
+            "id": "Q2",
+            "question": "Should list-notes also show the due date of each note?",
+            "why": "It decides whether the list-notes feature also changes, or only create-note changes.",
+            "options": [
+              "Yes, show the due date",
+              "No, list-notes stays the same"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "The reminder uses smtp-mailer send-email to the author's Email field, because smtp-mailer is in use and fits a plain email to one person.",
+          "9:00 is in one app-wide time zone (UTC). There is no time zone per author.",
+          "A due date in the past is rejected when the note is created. A due date of today is allowed, and the reminder goes at 9:00 if that time has not passed yet.",
+          "The due date cannot change after the note is created, because the app has no edit feature.",
+          "The email subject and body hold the note title and the due date. If the send fails, the error is logged and the email is not sent again."
+        ],
+        "facts": "The due date is set when the note is created. The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "Let an author give a note an optional due date when creating it, and email the author a reminder at 9:00 UTC on that date, unless the note was deleted first.",
+        "change_type": "extend",
+        "target": "create-note",
+        "actors": [
+          "Author",
+          "Scheduler"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "DueDate",
+          "Email",
+          "Job"
+        ],
+        "capabilities": [
+          {
+            "id": "create-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "send-due-date-reminder",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Set an optional due date when creating a note"
+          },
+          {
+            "id": "B2",
+            "title": "Email the author a reminder on the due date"
+          },
+          {
+            "id": "B3",
+            "title": "No reminder for a deleted note"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "CreateNote handler",
+            "text": "When an author creates a note with a due date, the CreateNote handler shall save the due date, a date only, with the note.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "CreateNote handler",
+            "text": "When an author creates a note without a due date, the CreateNote handler shall create the note with no due date and no reminder.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "CreateNote handler",
+            "text": "If the due date is before today, then the CreateNote handler shall reject the request with a validation error.",
+            "source": "inferred",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "CreateNote handler",
+            "text": "When a note is created with a due date, the CreateNote handler shall schedule a reminder for 9:00 UTC on the due date.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "CreateNote handler",
+            "text": "If the due date is today and 9:00 UTC has already passed, then the CreateNote handler shall create the note and schedule no reminder.",
+            "source": "inferred",
+            "capability": "create-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "SendDueDateReminder handler",
+            "text": "When the reminder time of a note is reached, the SendDueDateReminder handler shall send one plain email to the Email of the note's author.",
+            "source": "request",
+            "capability": "send-due-date-reminder",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "SendDueDateReminder handler",
+            "text": "The SendDueDateReminder handler shall put the note title and the due date in the email subject and body.",
+            "source": "inferred",
+            "capability": "send-due-date-reminder",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "SendDueDateReminder handler",
+            "text": "If sending the reminder email fails, then the SendDueDateReminder handler shall log the error and shall not send the email again.",
+            "source": "inferred",
+            "capability": "send-due-date-reminder",
+            "behavior": "B2"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "SendDueDateReminder handler",
+            "text": "If the note was deleted before its reminder time, then the SendDueDateReminder handler shall send no email.",
+            "source": "request",
+            "capability": "send-due-date-reminder",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "scheduler",
+              "role": "integration",
+              "change": "none"
+            },
+            {
+              "id": "smtp-mailer",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "scheduler",
+              "uses": "schedule-at"
+            },
+            {
+              "from": "notes",
+              "to": "smtp-mailer",
+              "uses": "send-email"
+            }
+          ]
+        },
+        "choose": [
+          {
+            "feature": "send-email",
+            "providers": [
+              "smtp-mailer",
+              "notify-hub"
+            ],
+            "pick": "smtp-mailer",
+            "rule": "in_use",
+            "reason": "Only smtp-mailer is in use, and the request needs one plain email, not push or text messages."
+          }
+        ],
+        "features": [
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "send-due-date-reminder",
+            "status": "new",
+            "lines": [
+              "R6",
+              "R7",
+              "R8",
+              "R9"
+            ]
+          },
+          {
+            "system": "scheduler",
+            "id": "schedule-at",
+            "status": "reused",
+            "lines": []
+          },
+          {
+            "system": "smtp-mailer",
+            "id": "send-email",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "create-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "due date is optional and a date only",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "due date not before today",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "note, set due date (or none)",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "due date given and 9:00 UTC on due date not passed",
+                "lines": [
+                  "R2",
+                  "R4",
+                  "R5"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "scheduler.schedule-at",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "send-due-date-reminder",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "JobDue",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "note of job, with author email",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists, not deleted",
+                "lines": [
+                  "R9"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "email subject and body, with note title and due date",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "smtp-mailer.send-email",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "send failed, no retry",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "error line, log",
+                "lines": [
+                  "R8"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "Use the scheduler: schedule-at (the only timer) sends the reminder at 9:00 on the due date, and a deleted note gets no reminder.",
+          "source": "sheet"
+        },
+        {
+          "id": "Q2",
+          "answer": "The sheet says list-notes can change, but it does not say whether it shows the due date. No recommended option was given, so I can't confirm either choice.",
+          "source": "recommended"
+        }
+      ]
+    }
+  ],
+  "error": null
+}

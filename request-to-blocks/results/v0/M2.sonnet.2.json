@@ -1,0 +1,106 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.021294599999999997,
+  "spec": {
+    "summary": "Show the number of notes each author has.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "note-counts-per-author",
+    "confidence": 0.6,
+    "status": "ready",
+    "actors": [
+      "user"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "CountNotesByAuthor slice",
+        "text": "When a user asks for note counts, the CountNotesByAuthor slice shall return each author with the number of notes that author has.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CountNotesByAuthor slice",
+        "text": "When an author has no notes, the CountNotesByAuthor slice shall not list that author or shall list a count of 0.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "CountNotesByAuthor slice",
+        "text": "The CountNotesByAuthor slice shall read notes from the NoteRepository without changing them.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Should authors with no notes be shown with a count of 0?",
+      "Is this a new view slice, or part of list-notes output?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of all authors, grouped by author",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes -> count per author; authors with no notes get count 0",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Should authors with no notes be shown with a count of 0, or left out?",
+      "Is this a new query, or part of the list-notes output?"
+    ]
+  },
+  "error": null
+}

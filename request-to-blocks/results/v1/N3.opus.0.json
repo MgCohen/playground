@@ -1,0 +1,156 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.1029606,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Is the note deleted in the same view that shows the list, or in another session or device?",
+        "changes": "requirement",
+        "default_answer": "Same view: the user deletes and the list should drop the note at once"
+      },
+      {
+        "id": "Q2",
+        "question": "Is this a bug in the current list (list-notes), or a new feature to push live updates?",
+        "changes": "change_type",
+        "default_answer": "Bug fix in list-notes"
+      },
+      {
+        "id": "Q3",
+        "question": "After a delete, should the list re-load from the repository, or just remove the one note?",
+        "changes": "target",
+        "default_answer": "Remove the deleted note from the shown list when NoteDeleted happens"
+      }
+    ],
+    "assumptions": [
+      "The delete itself works; only the list is out of date.",
+      "No new system (search, notify-hub) is needed.",
+      "The NoteDeleted event already exists and can be used.",
+      "A failed delete (not found) leaves the list unchanged.",
+      "Order of the other notes in the list stays the same."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Same view: the user deletes and the list should drop the note at once",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Bug fix in list-notes",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Remove the deleted note from the shown list when NoteDeleted happens",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Fix list-notes so that a deleted note leaves the shown list at once, without a refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.9,
+    "actors": [
+      "Author (user of the note list)"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "DeleteNoteRequest",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes view",
+        "text": "When NoteDeleted happens for a note in the shown list, the list-notes view shall remove that note from the shown list without a refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "list-notes view",
+        "text": "When the list-notes view removes a deleted note, the list-notes view shall keep the other notes in the same order.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "list-notes view",
+        "text": "If a DeleteNoteRequest fails with a not found error, then the list-notes view shall leave the shown list unchanged.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes view",
+        "text": "When NoteDeleted happens for a note that is not in the shown list, the list-notes view shall leave the shown list unchanged.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "remove-deleted-note-from-list",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "remove-deleted-note-from-list",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "deleted note is in shown list",
+            "lines": [
+              "R1",
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, shown list (other notes keep their order)",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

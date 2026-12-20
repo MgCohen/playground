@@ -1,0 +1,56 @@
+# System catalog: one entry for each system.
+# A system owns its entities. tier: app | service | infrastructure.
+# Shared systems also give when_to_use, avoid_when and preference (lower wins).
+systems:
+  notes:
+    tier: app
+    in_use: true
+    entities: [Note, Author]
+    events: [NoteCreated, NoteDeleted]
+    features:
+      create-note: "CreateNoteRequest(AuthorId, Title) -> NoteCreated; title required, max length"
+      delete-note: "DeleteNoteRequest(Id) -> NoteDeleted; not found error"
+      list-notes: "Lists the notes of an author from the note repository"
+      log-note-created: "On NoteCreated, writes a log line"
+  smtp-mailer:
+    tier: service
+    in_use: true
+    entities: [Email]
+    features:
+      send-email: "Sends one plain email to one address"
+      send-template: "Sends one email from a stored template"
+    when_to_use: plain email to one person
+    avoid_when: push or text messages
+    preference: 1
+  notify-hub:
+    tier: service
+    in_use: false
+    entities: [Message, Channel]
+    features:
+      send-email: "Sends one email"
+      send-push: "Sends one push notification to the devices of a user"
+      send-sms: "Sends one text message"
+    when_to_use: more than one channel, or push and text messages
+    preference: 2
+  scheduler:
+    tier: infrastructure
+    in_use: false
+    entities: [Job]
+    events: [JobDue]
+    features:
+      schedule-at: "Stores a job with a time; publishes JobDue at that time"
+      cancel-job: "Removes a stored job before its time"
+  file-store:
+    tier: infrastructure
+    in_use: false
+    entities: [File]
+    features:
+      read-file: "Reads the text of one uploaded file"
+      list-files: "Lists the files of a folder"
+  search-index:
+    tier: service
+    in_use: false
+    entities: [IndexedDocument]
+    features:
+      index-document: "Adds or updates one document in the index"
+      search: "Finds documents by words"

@@ -1,0 +1,218 @@
+{
+  "id": "N5",
+  "model": "sonnet",
+  "cost_usd": 0.0487403,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the author's email address come from? The Author entity has no email field in the catalog.",
+        "changes": "requirement",
+        "default_answer": "Add an Email field to Author, and the author's email is read from it."
+      },
+      {
+        "id": "Q2",
+        "question": "Should the email go in a new slice that reacts to NoteCreated, or be added to the existing log-note-created slice?",
+        "changes": "target",
+        "default_answer": "A new automation slice that reacts to NoteCreated."
+      }
+    ],
+    "assumptions": [
+      "Use smtp-mailer (send-email, already in use) because it is a plain email to one person.",
+      "The email is plain text with the note title. No template is used.",
+      "The email is sent after NoteCreated is published. A send failure does not undo the note.",
+      "One email is sent for each created note, to the note's author only."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Add an Email field to Author, and the author's email is read from it.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "A new automation slice that reacts to NoteCreated.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Send a plain email to the author when a note is created, using a new automation slice and a new Email field on Author.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-author-note-created",
+    "confidence": 0.8,
+    "actors": [
+      "NoteCreated event",
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "Email",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "email-author-note-created slice",
+        "text": "When NoteCreated is published, the email-author-note-created slice shall send one plain text email with the note title to the email address of the note's author through smtp-mailer send-email.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "Author",
+        "text": "The Author shall have an Email field that holds the author's email address.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "email-author-note-created slice",
+        "text": "When NoteCreated is published, the email-author-note-created slice shall read the author's email address from the Author Email field.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "email-author-note-created slice",
+        "text": "If sending the email fails, then the email-author-note-created slice shall keep the created note and not undo it.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "email-author-note-created slice",
+        "text": "The email-author-note-created slice shall send one email for each created note, to the note's author only.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "unwanted",
+        "subject": "email-author-note-created slice",
+        "text": "If the author has no email address, then the email-author-note-created slice shall not send an email.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "smtp-mailer is in use and notify-hub is not."
+      }
+    ],
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "features": [
+      {
+        "system": "notes",
+        "id": "email-author-note-created",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "add-author-email",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "add-author-email",
+        "steps": [
+          {
+            "op": "add",
+            "arg": "email, author fields",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "email-author-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1",
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author of note, with Email field",
+            "lines": [
+              "R3",
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author has email address",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R1",
+              "R4",
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

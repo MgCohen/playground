@@ -1,0 +1,303 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0522325,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Who is the author of the imported notes?",
+        "changes": "requirement",
+        "options": [
+          "One AuthorId given in the request",
+          "Taken from each file (e.g. front matter)",
+          "The signed-in user"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What happens if a file has no heading or has an invalid title (empty or too long)?",
+        "changes": "requirement",
+        "options": [
+          "Skip that file and report it",
+          "Reject the whole import",
+          "Use the file name as title"
+        ]
+      },
+      {
+        "id": "Q3",
+        "question": "Is this a new slice or a change to create-note?",
+        "changes": "target",
+        "options": [
+          "New import-notes slice in Notebook that reuses create-note rules",
+          "Extend create-note to accept files"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Only the first heading is used for the title; the rest of the file is not stored, because Note has only Id, Author and Title.",
+      "Each created note publishes NoteCreated, so log-note-created still runs.",
+      "Only .md files are accepted; other files are rejected.",
+      "The request returns the list of created notes and any skipped files.",
+      "No new system is needed; file-store is not used because files come in the request."
+    ],
+    "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      },
+      "Q3": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Let a user upload Markdown files and create one note from each, using the first heading as the title.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.6,
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "Markdown file",
+      "NoteCreated"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "ImportNotesHandler",
+        "text": "When a user uploads Markdown files in an import request, the ImportNotesHandler shall create one note for each file.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ImportNotesHandler",
+        "text": "The ImportNotesHandler shall use the first heading of each file as the title of its note.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ImportNotesHandler",
+        "text": "When a note is created from a file, the ImportNotesHandler shall publish NoteCreated for that note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "ImportNotesHandler",
+        "text": "If an uploaded file is not a .md file, then the ImportNotesHandler shall reject that file.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "ImportNotesHandler",
+        "text": "When the import ends, the ImportNotesHandler shall return the list of created notes and any skipped files.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "ImportNotesHandler",
+        "text": "Where the author is one AuthorId given in the request, the ImportNotesHandler shall set that AuthorId on every imported note. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "ImportNotesHandler",
+        "text": "Where the author is taken from each file, the ImportNotesHandler shall read the AuthorId from the front matter of that file. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "optional",
+        "subject": "ImportNotesHandler",
+        "text": "Where the author is the signed-in user, the ImportNotesHandler shall set the signed-in user as author of every imported note. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R9",
+        "pattern": "optional",
+        "subject": "ImportNotesHandler",
+        "text": "Where invalid files are skipped, if a file has no heading or an invalid title, then the ImportNotesHandler shall skip that file and report it. (Q2)",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-notes",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8",
+          "R9"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-notes",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "file has .md extension, else reject and mark skipped",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "file text -> first heading as title",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting skip-invalid-files is on",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "file has a heading and a valid title, else skip and report",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty, max length",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author-source is one AuthorId from request",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author -> AuthorId from request",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author-source is front matter of file",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author -> AuthorId from file front matter",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author-source is signed-in user",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note author -> signed-in user",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note, notes",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "import result -> created notes and skipped files",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

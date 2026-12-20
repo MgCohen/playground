@@ -1,0 +1,349 @@
+{
+  "id": "N5",
+  "model": "opus",
+  "cost_usd": 0.163737,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the author's email address come from? Note only has Author, and no email field is listed.",
+        "changes": "requirement",
+        "options": [
+          "Author already stores an email; read it",
+          "Add an Email field to Author",
+          "Add an email to CreateNoteRequest"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "What happens if sending the email fails?",
+        "changes": "requirement",
+        "options": [
+          "Log the error and go on",
+          "Retry the send",
+          "Ignore it"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Use smtp-mailer send-email: it is in use, preference 1, and fits a plain email to one person.",
+      "Add a new automation slice that reacts to NoteCreated. log-note-created stays as it is.",
+      "The email is sent after the note is saved. A failed send does not undo or block note creation.",
+      "The email body has the note title only. The subject is a short fixed text.",
+      "NoteCreated has, or can get, the AuthorId and Title the email needs."
+    ],
+    "facts": "Send a plain email to the email address of the author, with the note title.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "When a note is created, send a plain email with the note title to the note's author.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-author-on-note-created",
+    "confidence": 0.8,
+    "actors": [
+      "Author",
+      "EmailAuthorOnNoteCreated automation slice",
+      "smtp-mailer"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteCreated",
+      "Email",
+      "CreateNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "EmailAuthorOnNoteCreated slice",
+        "text": "When NoteCreated is published, the EmailAuthorOnNoteCreated slice shall send one plain email through smtp-mailer send-email to the email address of the note's author.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "EmailAuthorOnNoteCreated slice",
+        "text": "When the EmailAuthorOnNoteCreated slice sends the email, the EmailAuthorOnNoteCreated slice shall put the note title in the email body and a short fixed text in the subject.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "CreateNoteRequest handler",
+        "text": "If the email send fails, then the CreateNoteRequest handler shall still keep the saved note and return NoteCreated.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "optional",
+        "subject": "EmailAuthorOnNoteCreated slice",
+        "text": "Where Author already stores an email, the EmailAuthorOnNoteCreated slice shall read the address from the stored Author. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "Author",
+        "text": "Where an Email field is added to Author, the Author shall hold an email address that the EmailAuthorOnNoteCreated slice uses as the recipient. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "CreateNoteRequest",
+        "text": "Where the email comes with the request, the CreateNoteRequest shall carry an author email that NoteCreated passes to the EmailAuthorOnNoteCreated slice. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "optional",
+        "subject": "EmailAuthorOnNoteCreated slice",
+        "text": "Where failed sends are logged, the EmailAuthorOnNoteCreated slice shall write an error log line and stop; where failed sends are retried, it shall retry the send; where failed sends are ignored, it shall do nothing more. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "event",
+        "subject": "log-note-created slice",
+        "text": "When NoteCreated is published, the log-note-created slice shall still write its log line as it does today.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "forced_by",
+        "reason": "R1 names smtp-mailer send-email for one plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "email-author-on-note-created",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R4",
+          "R5",
+          "R6",
+          "R7",
+          "R8"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "set-author-email",
+        "status": "new",
+        "lines": [
+          "R5"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "email-author-on-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R1",
+              "R8"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting author-email-source is stored, added-field or request",
+            "lines": [
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author email, author of the note (source stored or added-field)",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author email, from the NoteCreated event (source request)",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "email: fixed subject text, note title in body",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "send failed, then setting on-send-failure is log, retry or ignore",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "error log line, logs (on-send-failure is log), then stop",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email (on-send-failure is retry)",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "on-send-failure is ignore: do nothing more",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting author-email-source is request",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "author email in request is present and valid (source request)",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "NoteCreated, add author email (source request)",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note is saved and NoteCreated is returned; email failure does not undo it",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "set-author-email",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting author-email-source is added-field",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "email address is valid",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author exists",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "author email, authors",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

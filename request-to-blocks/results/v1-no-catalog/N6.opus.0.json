@@ -1,0 +1,274 @@
+{
+  "id": "N6",
+  "model": "opus",
+  "cost_usd": 0.167884,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How does the user get the reminder: a log line, an email, or an in-app notice?",
+        "changes": "requirement",
+        "default_answer": "A log line, like log-note-created"
+      },
+      {
+        "id": "Q2",
+        "question": "Is the due date set when the note is created, or later with a new 'set due date' command?",
+        "changes": "target",
+        "default_answer": "At creation, as an optional field on CreateNoteRequest"
+      },
+      {
+        "id": "Q3",
+        "question": "Can the user change or remove the due date later?",
+        "changes": "change_type",
+        "default_answer": "No, not in this change"
+      }
+    ],
+    "assumptions": [
+      "The due date is optional. Notes without one get no reminder.",
+      "The due date is a date only, with no time. Times use UTC.",
+      "The reminder goes out once, on the due date, through a new automation slice that runs on a schedule.",
+      "A due date in the past is a validation error at creation.",
+      "list-notes also shows the due date."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "A log line, like log-note-created",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "At creation, as an optional field on CreateNoteRequest",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "No, not in this change",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an optional due date to notes at creation, and log a reminder once on that date through a new scheduled automation slice.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "actors": [
+      "author",
+      "scheduler"
+    ],
+    "entities": [
+      "Note",
+      "DueDate",
+      "CreateNoteRequest",
+      "NoteCreated",
+      "NoteRepository",
+      "reminder log line"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has a due date, the create-note slice shall save the due date, as a date with no time, on the new Note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "create-note slice",
+        "text": "When a CreateNoteRequest has no due date, the create-note slice shall create the Note with no due date.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "create-note slice",
+        "text": "If the due date in a CreateNoteRequest is before today in UTC, then the create-note slice shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "due-note reminder slice",
+        "text": "When the scheduled run happens on a UTC date, the due-note reminder slice shall write one reminder log line for each Note whose due date is that date.",
+        "source": "request"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "due-note reminder slice",
+        "text": "If a reminder for a Note was already written, then the due-note reminder slice shall not write a second reminder for that Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "state",
+        "subject": "due-note reminder slice",
+        "text": "While a Note has no due date, the due-note reminder slice shall write no reminder for that Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall show the due date of each Note that has one.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "scheduler",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "schedule-at"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "log-due-note-reminders",
+        "status": "new",
+        "lines": [
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "scheduler",
+        "id": "schedule-at",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "due date, if given, is a date with no time",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "due date, if given, is not before today in UTC",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "new note: set due date if given, else no due date",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note has a due date",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.schedule-at",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, with due date when set",
+            "lines": [
+              "R7"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "log-due-note-reminders",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "JobDue",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes whose due date is the UTC run date; notes with no due date left out",
+            "lines": [
+              "R4",
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "no reminder written yet for the note",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "reminder log line, reminder log",
+            "lines": [
+              "R4",
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

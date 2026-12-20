@@ -1,0 +1,199 @@
+{
+  "id": "M1",
+  "model": "sonnet",
+  "cost_usd": 0.07915440000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "notify-author-on-note-deleted",
+      "request": "Send the author a push notification when a note is deleted.",
+      "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Use notify-hub send-push, because it is the only system with push. It is not in use today, so the app starts to use it.",
+          "Add a new automation slice that reacts to NoteDeleted, like log-note-created. The delete-note slice does not change.",
+          "The push text is short and says that a note was deleted. The exact message text is set in the spec.",
+          "If the author has no devices, or the push fails, the delete still works. The error is logged and there is no retry.",
+          "The push is sent for every deleted note, with no user setting to turn it off."
+        ],
+        "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId."
+      },
+      "spec": {
+        "summary": "Send a push notification to the note's author when a note is deleted, using a new automation slice and notify-hub send-push.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author",
+          "NoteDeleted event"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted",
+          "Message",
+          "Channel"
+        ],
+        "capabilities": [
+          {
+            "id": "push-note-deleted",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "send-push",
+            "status": "new",
+            "system": "notify-hub"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "push-note-deleted slice",
+            "text": "When NoteDeleted is published, the push-note-deleted slice shall send one push notification to the author named by AuthorId in the event.",
+            "source": "request",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "push-note-deleted slice",
+            "text": "When the push-note-deleted slice sends a push, it shall use the notify-hub send-push feature.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "push-note-deleted slice",
+            "text": "The push-note-deleted slice shall send a short push text that says a note was deleted.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "push-note-deleted slice",
+            "text": "If the author has no devices or the push fails, then the push-note-deleted slice shall log the error and shall not retry.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "delete-note slice",
+            "text": "If the push fails, then the delete-note slice shall still complete the delete.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "push-note-deleted slice",
+            "text": "The push-note-deleted slice shall send a push for every deleted note, with no user setting to turn it off.",
+            "source": "inferred",
+            "capability": "push-note-deleted"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.6
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "notify-hub",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "notify-hub",
+              "uses": "send-push"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "push-note-deleted",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "system": "notify-hub",
+            "id": "send-push",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "push-note-deleted",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "notify-hub.send-push",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3",
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "push failed or author has no devices",
+                "lines": [
+                  "R4",
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "error entry, log (no retry)",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

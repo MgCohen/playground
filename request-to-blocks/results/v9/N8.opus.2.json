@@ -1,0 +1,292 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.1294882,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-notes-from-markdown",
+      "request": "Import notes from Markdown files.",
+      "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Should the import also save the Markdown text below the heading as the note body?",
+            "why": "Note has only Id, Author and Title today, so saving a body means changing the Note entity and maybe other slices.",
+            "options": [
+              "No, title only",
+              "Yes, add a body to Note"
+            ],
+            "recommended": "No, title only"
+          }
+        ],
+        "assumptions": [
+          "Each imported note publishes NoteCreated, the same as create-note, so log-note-created runs for it.",
+          "A title that breaks the create-note rules (empty or too long) is skipped like a file with no heading. The other files are still imported.",
+          "The response lists the notes that were created and the files that were skipped, with a reason for each.",
+          "Notes with a title that already exists are still created. There is no duplicate check, the same as create-note.",
+          "The first heading of any level (#, ##, ...) is the title. Its text is trimmed and the leading # marks are removed."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": {
+        "summary": "Add a new import slice that creates one note per uploaded Markdown file, using the first heading as the title.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "import-notes",
+        "actors": [
+          "User (author) who uploads Markdown files"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Markdown file",
+          "NoteCreated"
+        ],
+        "capabilities": [
+          {
+            "id": "import-notes",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Import Markdown files as notes"
+          },
+          {
+            "id": "B2",
+            "title": "Skip files that cannot become a note"
+          },
+          {
+            "id": "B3",
+            "title": "Show the import result"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "ImportNotes slice",
+            "text": "When a user uploads Markdown files in an import request, the ImportNotes slice shall create one note for each file that has a valid heading.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "ImportNotes slice",
+            "text": "When the ImportNotes slice creates a note from a file, the ImportNotes slice shall use the text of the first heading of any level, without the leading # marks and trimmed, as the note title.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ImportNotes slice",
+            "text": "When the ImportNotes slice creates a note, the ImportNotes slice shall set the uploading user as the author of the note.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "ImportNotes slice",
+            "text": "The ImportNotes slice shall not save the Markdown text below the heading in the note.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "ImportNotes slice",
+            "text": "When the ImportNotes slice creates a note, the ImportNotes slice shall publish NoteCreated for that note, the same as create-note.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "ImportNotes slice",
+            "text": "The ImportNotes slice shall create a note even when a note with the same title already exists.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "ImportNotes slice",
+            "text": "If a file has no heading, then the ImportNotes slice shall skip that file and still import the other files.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "ImportNotes slice",
+            "text": "If the heading of a file is empty or longer than the create-note maximum title length, then the ImportNotes slice shall skip that file and still import the other files.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R9",
+            "pattern": "event",
+            "subject": "ImportNotes slice",
+            "text": "When an import finishes, the ImportNotes slice shall return the list of created notes.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R10",
+            "pattern": "event",
+            "subject": "ImportNotes slice",
+            "text": "When an import finishes, the ImportNotes slice shall return the list of skipped files with a reason for each.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.72
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "import-notes",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "import-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "markdown files of the import request",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "file -> text of first heading of any level, # marks removed, trimmed; body dropped",
+                "lines": [
+                  "R2",
+                  "R4"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "file has a heading; if not, add file with reason 'no heading' to skipped list and go to next file",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "title not empty and not longer than create-note max title length; if not, add file with reason to skipped list and go to next file",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "new note (title, author = uploading user, no body), notes; no unique title check",
+                "lines": [
+                  "R1",
+                  "R3",
+                  "R4",
+                  "R6"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "note, created list",
+                "lines": [
+                  "R9"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "skipped file with reason, skipped list",
+                "lines": [
+                  "R7",
+                  "R8",
+                  "R10"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "created list and skipped list, returned as import result",
+                "lines": [
+                  "R9",
+                  "R10"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "No, title only",
+          "source": "recommended"
+        }
+      ]
+    }
+  ],
+  "error": null
+}

@@ -1,0 +1,600 @@
+{
+  "id": "X1",
+  "model": "sonnet",
+  "cost_usd": 0.13170579999999998,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "tag-notes",
+      "request": "We need tags on notes, and the list should filter by tag.",
+      "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Tags are compared without regard to upper or lower case, and spaces at the start and end are removed.",
+          "A tag that is empty or longer than 30 characters is rejected with a validation error, like the title rule in create-note.",
+          "Adding a tag that the note already has changes nothing and gives no error.",
+          "Removing a tag is out of scope, because the request does not ask for it.",
+          "Adding a tag to an existing note is a new command slice that publishes a new event, and it uses no other system. The read model change handles how the list reads the data."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": {
+        "summary": "Add tags to notes: set tags on create, add a tag to an existing note, and filter the list by one tag.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "author"
+        ],
+        "entities": [
+          "Note",
+          "Tag",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "create-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "add-tag-to-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "notebook",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Set tags when creating a note"
+          },
+          {
+            "id": "B2",
+            "title": "Add a tag to an existing note"
+          },
+          {
+            "id": "B3",
+            "title": "Filter the list of notes by one tag"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "CreateNoteRequest handler",
+            "text": "When a note is created with tags, the CreateNoteRequest handler shall save the tags on the note.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "unwanted",
+            "subject": "CreateNoteRequest handler",
+            "text": "If a tag is empty or longer than 30 characters, then the CreateNoteRequest handler shall reject the request with a validation error.",
+            "source": "inferred",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "AddTagToNote handler",
+            "text": "When an author adds a tag to an existing note, the AddTagToNote handler shall add the tag to the note and publish a TagAdded event.",
+            "source": "request",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "AddTagToNote handler",
+            "text": "If the note does not exist, then the AddTagToNote handler shall return a not found error.",
+            "source": "request",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "AddTagToNote handler",
+            "text": "If the tag is empty or longer than 30 characters, then the AddTagToNote handler shall reject the request with a validation error.",
+            "source": "inferred",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "state",
+            "subject": "AddTagToNote handler",
+            "text": "While the note already has the tag, the AddTagToNote handler shall leave the note unchanged and return no error.",
+            "source": "inferred",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "ubiquitous",
+            "subject": "Note",
+            "text": "The Note shall hold many tags, and shall compare tags without regard to case after removing spaces at the start and end.",
+            "source": "inferred",
+            "capability": "notebook",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When an author lists notes with a tag, the ListNotes slice shall return only the notes of that author that have the tag.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R9",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When an author lists notes without a tag, the ListNotes slice shall return all notes of that author.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-tag-to-note",
+            "status": "new",
+            "lines": [
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R8",
+              "R9"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "create-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "each tag not empty and at most 30 characters",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "tags, trim spaces and compare without case",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "tags, note tags",
+                "lines": [
+                  "R1"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "add-tag-to-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "tag not empty and at most 30 characters",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists, else not found error",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "tag, trim spaces and compare without case",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note does not already have the tag, else stop with no error",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "tag, note tags",
+                "lines": [
+                  "R3",
+                  "R7"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "TagAdded",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "tag filter is given",
+                "lines": [
+                  "R8",
+                  "R9"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author with the tag",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author, no tag filter",
+                "lines": [
+                  "R9"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "list-notes-read-model",
+      "request": "ListNotes still reads straight from the note repository; it must read from its own read model.",
+      "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The list-notes output stays the same for the user: same notes of an author, same fields as today. Only the data source changes.",
+          "The read model is a new part of the notebook capability. It uses only the notes system events, and no other system is added.",
+          "The read model loads from the repository once at app start, then changes only from NoteCreated and NoteDeleted events.",
+          "A restart rebuilds the read model from the repository, so nothing is stored outside memory.",
+          "Tags and tag filtering belong to the tag-notes change. The read model here holds only Id, AuthorId and Title."
+        ],
+        "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "Make ListNotes read from its own in-memory read model, built from the repository at start and updated by NoteCreated and NoteDeleted events.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteCreated",
+          "NoteDeleted",
+          "NoteReadModel"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "notebook",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "List notes of an author from the read model"
+          },
+          {
+            "id": "B2",
+            "title": "Load the read model at app start"
+          },
+          {
+            "id": "B3",
+            "title": "Add a note to the read model when it is created"
+          },
+          {
+            "id": "B4",
+            "title": "Remove a note from the read model when it is deleted"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall read the notes of an author from its own read model and not from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall return the same notes and fields for an author as before the change.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "notes read model",
+            "text": "When the app starts, the notes read model shall load all notes from the note repository into memory.",
+            "source": "request",
+            "capability": "notebook",
+            "behavior": "B2"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "notes read model",
+            "text": "The notes read model shall hold the Id, AuthorId and Title of each note.",
+            "source": "request",
+            "capability": "notebook",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "notes read model",
+            "text": "When NoteCreated is published, the notes read model shall add the note.",
+            "source": "request",
+            "capability": "notebook",
+            "behavior": "B3"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "notes read model",
+            "text": "When NoteDeleted is published, the notes read model shall remove the note.",
+            "source": "request",
+            "capability": "notebook",
+            "behavior": "B4"
+          },
+          {
+            "id": "R7",
+            "pattern": "event",
+            "subject": "notes read model",
+            "text": "When the app restarts, the notes read model shall rebuild its data from the note repository.",
+            "source": "inferred",
+            "capability": "notebook",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "load-notes-read-model",
+            "status": "new",
+            "lines": [
+              "R3",
+              "R4",
+              "R7"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-note-to-read-model",
+            "status": "new",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "remove-note-from-read-model",
+            "status": "new",
+            "lines": [
+              "R6"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of author, from notes read model (not note repository)",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "load-notes-read-model",
+            "steps": [
+              {
+                "op": "draft",
+                "arg": "on app start",
+                "lines": [
+                  "R3",
+                  "R7"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "all notes, from note repository",
+                "lines": [
+                  "R3",
+                  "R7"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "note -> read model row (Id, AuthorId, Title)",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "note row, notes read model",
+                "lines": [
+                  "R3",
+                  "R7"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "add-note-to-read-model",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "note row (Id, AuthorId, Title), notes read model",
+                "lines": [
+                  "R5"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "remove-note-from-read-model",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note row, notes read model",
+                "lines": [
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "on-app-start",
+              "does": "Starts a feature when the app starts or restarts",
+              "needed_by": "load-notes-read-model"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

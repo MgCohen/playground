@@ -1,0 +1,146 @@
+{
+  "id": "N7",
+  "model": "sonnet",
+  "cost_usd": 0.0288664,
+  "spec": {
+    "summary": "Make the ListNotes slice read from its own read model instead of the note repository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteRepository",
+      "ListNotes read model",
+      "NoteCreated",
+      "NoteDeleted"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read notes from its own read model.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall not depend on NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes slice",
+        "text": "When a list request has an AuthorId, the ListNotes slice shall return the notes of that author, as it does today.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteCreated or NoteDeleted occurs, the ListNotes read model shall update so that the list stays correct.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How should the read model be filled: from events (NoteCreated, NoteDeleted) or by a database view?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "update-list-notes-model",
+        "status": "new",
+        "lines": [
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author from ListNotes read model",
+            "lines": [
+              "R1",
+              "R2",
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "update-list-notes-model",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note, ListNotes read model",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, ListNotes read model",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Should the read model be filled from events (NoteCreated, NoteDeleted) or by a database view?"
+    ]
+  },
+  "error": null
+}

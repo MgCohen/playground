@@ -1,0 +1,63 @@
+{
+  "id": "N8",
+  "model": "opus",
+  "cost_usd": 0.0587324,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-notes-from-markdown",
+      "request": "Import notes from Markdown files.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Should the note store the Markdown body text, or only the title?",
+            "why": "Note has only Id, Author and Title, so storing the body adds a new field to the Note entity and to list-notes.",
+            "options": [
+              "Title only",
+              "Add a body field to Note"
+            ],
+            "recommended": ""
+          },
+          {
+            "id": "Q2",
+            "question": "What happens when the first heading is longer than the max title length?",
+            "why": "It changes what the user sees and what the acceptance test checks.",
+            "options": [
+              "Skip the file",
+              "Cut the title to max length",
+              "Reject the whole import"
+            ],
+            "recommended": "Skip the file"
+          },
+          {
+            "id": "Q3",
+            "question": "If one file fails, are the other files still imported?",
+            "why": "It decides between per-file results and all-or-nothing, which changes the response and the tests.",
+            "options": [
+              "Yes, per file",
+              "No, all or nothing"
+            ],
+            "recommended": "Yes, per file"
+          }
+        ],
+        "assumptions": [
+          "Each imported note publishes NoteCreated, like create-note, so log-note-created also runs for it.",
+          "The title is the text of the first Markdown heading of any level, without the # marks, with spaces trimmed.",
+          "The response lists the notes that were created and the files that were skipped, with the reason.",
+          "Files are read from the request only. No file-store, scheduler or search-index system is used.",
+          "Only .md files are accepted. The existing request size limits apply. No new limit on the number of files."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": null,
+      "stage1": {},
+      "blocks": null,
+      "asks": true,
+      "error": null
+    }
+  ],
+  "error": null
+}

@@ -1,0 +1,212 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.051116499999999995,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How should the list learn about a delete?",
+        "changes": "requirement",
+        "options": [
+          "React to NoteDeleted event and update the list",
+          "Delete handler updates the list directly",
+          "List reads the repository again on each view"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Target is the list-notes slice, with the delete-note flow as its trigger.",
+      "This is a bug fix: the list should match the repository after a delete.",
+      "No new capability or external system is needed.",
+      "The existing NoteDeleted event is used if an event is needed.",
+      "Only the list of the same author must update."
+    ],
+    "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "After a note is deleted, the list of notes must update right away and not show the deleted note until a refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteDeleted",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted, the list-notes slice shall stop showing that note in the list of its author without a page refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall show a list that matches the note repository after a delete.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "optional",
+        "subject": "list-notes slice",
+        "text": "Where the list learns about a delete from the NoteDeleted event, the list-notes slice shall remove the deleted note from the list when it receives NoteDeleted. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "optional",
+        "subject": "delete-note slice",
+        "text": "Where the delete handler updates the list directly, the delete-note slice shall update the list of the author when the note is deleted. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "list-notes slice",
+        "text": "Where the list reads the repository on each view, the list-notes slice shall read the notes from the note repository each time the list is shown. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note of one author is deleted, the list-notes slice shall keep the lists of other authors unchanged.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "remove-note-from-list",
+        "status": "new",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting list update mode is read on each view",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, from note repository, each time the list is shown",
+            "lines": [
+              "R1",
+              "R2",
+              "R5",
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "remove-note-from-list",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting list update mode is event",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, list of its author",
+            "lines": [
+              "R1",
+              "R3",
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting list update mode is direct",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "deleted note, list of its author",
+            "lines": [
+              "R1",
+              "R4",
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

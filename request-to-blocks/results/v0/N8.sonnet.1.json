@@ -1,0 +1,153 @@
+{
+  "id": "N8",
+  "model": "sonnet",
+  "cost_usd": 0.0319324,
+  "spec": {
+    "summary": "Add a way to import notes from Markdown files into the Notebook.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.6,
+    "status": "needs_answers",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Markdown file",
+      "Author",
+      "Title",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "Notebook",
+        "text": "When an author imports a Markdown file, the Notebook shall create a note for that author from the file.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "Notebook",
+        "text": "When a note is imported, the Notebook shall publish NoteCreated for the new note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "unwanted",
+        "subject": "Notebook",
+        "text": "If the Markdown file cannot be read or has no usable title, then the Notebook shall reject the import with an error.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "How is the note title found: file name, first heading, or front matter?",
+      "Is the input one file, many files, or a folder, and how is it given (upload, path, CLI)?",
+      "Does the Note need a body, since Note has only Id, Author and Title today?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "file-store",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "file-store",
+          "uses": "read-file"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "import-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3"
+        ]
+      },
+      {
+        "system": "file-store",
+        "id": "read-file",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "import-note",
+        "steps": [
+          {
+            "op": "call",
+            "arg": "file-store.read-file",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "file was read",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "markdown text -> title",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "validate",
+            "arg": "title not empty",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "note of author, notes",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "How is the note title found: file name, first heading, or front matter?",
+      "Is the input one file, many files, or a folder, and how is it given (upload, path, CLI)?",
+      "Does the Note need a body, since Note has only Id, Author and Title today?"
+    ]
+  },
+  "error": null
+}

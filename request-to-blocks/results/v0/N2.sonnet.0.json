@@ -1,0 +1,150 @@
+{
+  "id": "N2",
+  "model": "sonnet",
+  "cost_usd": 0.0301424,
+  "spec": {
+    "summary": "Add tags to notes and let users filter the list of notes by tag.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "status": "ready",
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "Tag",
+      "CreateNoteRequest",
+      "NoteRepository",
+      "list-notes"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Note",
+        "text": "The Note shall hold a list of tags.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "CreateNoteRequest",
+        "text": "When a CreateNoteRequest has tags, the CreateNoteRequest handler shall save the tags on the new Note.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "list-notes",
+        "text": "When a list request has a tag, the list-notes slice shall return only the notes of the author that have this tag.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "list-notes",
+        "text": "When a list request has no tag, the list-notes slice shall return all notes of the author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "CreateNoteRequest",
+        "text": "If a tag is empty or too long, then the CreateNoteRequest handler shall reject the request with a validation error.",
+        "source": "inferred"
+      }
+    ],
+    "open_questions": [
+      "Can tags be added or removed on existing notes, or only when a note is created?",
+      "What are the rules for tags (max count, max length, case-sensitive)?",
+      "Should the filter accept one tag or many tags?"
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "each tag not empty and not too long",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "tags, note -> tags of note",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, with tag when a tag is given",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, all, when no tag is given",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    },
+    "open_questions": [
+      "Can tags be added or removed on existing notes, or only when a note is created?",
+      "What are the rules for tags (max count, max length, case-sensitive)?",
+      "Should the filter accept one tag or many tags?"
+    ]
+  },
+  "error": null
+}

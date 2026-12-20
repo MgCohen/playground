@@ -1,0 +1,155 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.14495339999999998,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-updates-after-delete",
+      "request": "Deleted notes stay in the list until a refresh.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The list-notes view handles the NoteDeleted event and removes the note with that Id from the shown list. It does not reload the whole list from the repository.",
+          "If the deleted note is not in the shown list (for example, another author's note), the event changes nothing and gives no error.",
+          "If the delete fails (for example, the note is not found), no NoteDeleted event is raised and the list stays the same."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "Fix the list-notes view so a deleted note leaves the shown list right after the NoteDeleted event, without a page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When a NoteDeleted event is raised, the list-notes view shall remove the note with that Id from the shown list.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When a NoteDeleted event is raised, the list-notes view shall update the shown list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When a NoteDeleted event is raised, the list-notes view shall keep the other shown notes without a reload from the repository.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If the NoteDeleted event names a note that is not in the shown list, then the list-notes view shall keep the list unchanged and give no error.",
+            "source": "inferred",
+            "capability": "list-notes"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If a delete fails and no NoteDeleted event is raised, then the list-notes view shall keep the shown list unchanged.",
+            "source": "inferred",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.9
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "remove-deleted-note-from-list",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "remove-deleted-note-from-list",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note with event Id is in shown list; if not, keep list and give no error",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "note with event Id, shown list (no reload from repository, no page refresh)",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

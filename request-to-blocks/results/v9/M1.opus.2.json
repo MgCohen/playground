@@ -1,0 +1,241 @@
+{
+  "id": "M1",
+  "model": "opus",
+  "cost_usd": 0.1196734,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "notify-author-on-note-deleted",
+      "request": "Send the author a push notification when a note is deleted.",
+      "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Use notify-hub send-push, the only system that sends push notifications. This adds notify-hub to the app for the first time. smtp-mailer is not used because its catalog entry says to avoid it for push.",
+          "A new automation slice handles the NoteDeleted event. It sends the push to the author's devices using the AuthorId in the event.",
+          "The push has short fixed text saying a note was deleted, plus the note title if the event carries it.",
+          "The push goes out on every deletion, even when the author deleted the note.",
+          "If sending the push fails, the error is logged and the deletion is not undone. There is no retry."
+        ],
+        "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId."
+      },
+      "spec": {
+        "summary": "Send the author a push notification through notify-hub when one of their notes is deleted.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "notify-author-on-note-deleted",
+        "actors": [
+          "Author",
+          "NoteDeleted event"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted",
+          "Message"
+        ],
+        "capabilities": [
+          {
+            "id": "notify-author-on-note-deleted",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Push the author when a note is deleted"
+          },
+          {
+            "id": "B2",
+            "title": "Keep the deletion when the push fails"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "NotifyAuthorOnNoteDeleted handler",
+            "text": "When a NoteDeleted event is published, the NotifyAuthorOnNoteDeleted handler shall send a push notification with notify-hub send-push to the devices of the author with the AuthorId in the event.",
+            "source": "request",
+            "capability": "notify-author-on-note-deleted",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "NotifyAuthorOnNoteDeleted handler",
+            "text": "The NotifyAuthorOnNoteDeleted handler shall send a push with short fixed text that says a note was deleted.",
+            "source": "inferred",
+            "capability": "notify-author-on-note-deleted",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "optional",
+            "subject": "NotifyAuthorOnNoteDeleted handler",
+            "text": "Where the NoteDeleted event carries the note title, the NotifyAuthorOnNoteDeleted handler shall add the title to the push text.",
+            "source": "inferred",
+            "capability": "notify-author-on-note-deleted",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "NotifyAuthorOnNoteDeleted handler",
+            "text": "When the author deletes their own note, the NotifyAuthorOnNoteDeleted handler shall still send the push to that author.",
+            "source": "inferred",
+            "capability": "notify-author-on-note-deleted",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "NotifyAuthorOnNoteDeleted handler",
+            "text": "If notify-hub send-push fails, then the NotifyAuthorOnNoteDeleted handler shall log the error.",
+            "source": "inferred",
+            "capability": "notify-author-on-note-deleted",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "NotifyAuthorOnNoteDeleted handler",
+            "text": "If notify-hub send-push fails, then the NotifyAuthorOnNoteDeleted handler shall leave the note deleted.",
+            "source": "inferred",
+            "capability": "notify-author-on-note-deleted",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "NotifyAuthorOnNoteDeleted handler",
+            "text": "If notify-hub send-push fails, then the NotifyAuthorOnNoteDeleted handler shall not retry the push.",
+            "source": "inferred",
+            "capability": "notify-author-on-note-deleted",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "notify-hub",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "notify-hub",
+              "uses": "send-push"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "notify-author-on-note-deleted",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7"
+            ]
+          },
+          {
+            "system": "notify-hub",
+            "id": "send-push",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "notify-author-on-note-deleted",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R4"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "push text, set to fixed text: a note was deleted",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "setting include-note-title is on and event carries note title",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "push text, add note title",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "notify-hub.send-push",
+                "lines": [
+                  "R1",
+                  "R4"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "send-push failed; no retry, note stays deleted",
+                "lines": [
+                  "R5",
+                  "R6",
+                  "R7"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "error log line, log",
+                "lines": [
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

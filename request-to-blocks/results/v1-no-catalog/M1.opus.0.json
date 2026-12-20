@@ -1,0 +1,233 @@
+{
+  "id": "M1",
+  "model": "opus",
+  "cost_usd": 0.1055446,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "No push capability exists. Should we add a push notification port with a fake sender only, or connect a real push provider?",
+        "changes": "target",
+        "default_answer": "Add a port (interface) with a fake sender only"
+      },
+      {
+        "id": "Q2",
+        "question": "NoteDeleted has only the note Id. Can we add AuthorId and Title to NoteDeleted?",
+        "changes": "requirement",
+        "default_answer": "Yes, add AuthorId and Title"
+      },
+      {
+        "id": "Q3",
+        "question": "If sending the push fails, should the delete still succeed?",
+        "changes": "requirement",
+        "default_answer": "Yes, log the error and keep the delete"
+      }
+    ],
+    "assumptions": [
+      "The change is a new automation slice in Notebook that reacts to NoteDeleted, built like log-note-created.",
+      "The push goes to the author of the deleted note, even when that author did the delete.",
+      "The message text says that the note with the given title was deleted.",
+      "Authors cannot opt out. No user preference check is needed.",
+      "Tests use the fake sender to check that one push was sent to the author."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Add a port (interface) with a fake sender only",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Yes, add AuthorId and Title",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, log the error and keep the delete",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an automation slice that sends the note's author a push notification when a note is deleted.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "notify-note-deleted",
+    "confidence": 0.85,
+    "actors": [
+      "Author",
+      "NoteDeleted event (automation trigger)"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "AuthorId",
+      "Title",
+      "PushNotification",
+      "PushSender port",
+      "FakePushSender"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "NotifyNoteDeleted handler",
+        "text": "When a NoteDeleted event is published, the NotifyNoteDeleted handler shall send one push notification to the author of the deleted note through the PushSender port.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "NoteDeleted event",
+        "text": "The NoteDeleted event shall carry the note Id, AuthorId and Title.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "NotifyNoteDeleted handler",
+        "text": "The NotifyNoteDeleted handler shall use a message text that says the note with the given title was deleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "NotifyNoteDeleted handler",
+        "text": "If the PushSender port fails to send the push, then the NotifyNoteDeleted handler shall log the error and the note shall stay deleted.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "FakePushSender",
+        "text": "The FakePushSender shall record each push it receives so that tests can check that one push was sent to the author.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "NotifyNoteDeleted handler",
+        "text": "When the author deletes their own note, the NotifyNoteDeleted handler shall still send the push to that author.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "notify-hub",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "notify-hub",
+          "uses": "send-push"
+        }
+      ]
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "notify-note-deleted",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R2"
+        ]
+      },
+      {
+        "system": "notify-hub",
+        "id": "send-push",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "notify-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R1",
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note title -> push message text 'note was deleted'",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "notify-hub.send-push",
+            "lines": [
+              "R1",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log push error; note stays deleted",
+            "lines": [
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "note by Id, for AuthorId and Title",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log-error",
+          "does": "Writes an error log line when a call fails and does not undo the earlier change",
+          "needed_by": "notify-note-deleted"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

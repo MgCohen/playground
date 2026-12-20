@@ -1,0 +1,230 @@
+{
+  "id": "N5",
+  "model": "opus",
+  "cost_usd": 0.1173486,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Where does the author's email address come from? (The Author entity lists no email field.)",
+        "changes": "requirement",
+        "default_answer": "Add an Email field to Author and read it from there"
+      },
+      {
+        "id": "Q2",
+        "question": "Should the email be plain text or come from a stored template?",
+        "changes": "requirement",
+        "default_answer": "Plain text that includes the note title"
+      },
+      {
+        "id": "Q3",
+        "question": "If the email fails to send, should note creation still succeed?",
+        "changes": "requirement",
+        "default_answer": "Yes. Note creation succeeds and the failure is logged."
+      }
+    ],
+    "assumptions": [
+      "The email goes through smtp-mailer. It is already in use, has preference 1 and fits a plain email to one person.",
+      "This is a new automation slice that reacts to NoteCreated. It sits next to log-note-created and does not change it.",
+      "The email is sent once for each NoteCreated event. There is no batching or delay.",
+      "The author does not need a setting to opt out."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Add an Email field to Author and read it from there",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Plain text that includes the note title",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes. Note creation succeeds and the failure is logged.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new automation slice that sends a plain email to the author through smtp-mailer each time a note is created.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "email-note-created",
+    "confidence": 0.75,
+    "actors": [
+      "Author",
+      "email-note-created automation slice"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "Author.Email",
+      "NoteCreated",
+      "Email"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "Author entity",
+        "text": "The Author entity shall have an Email field.",
+        "source": "inferred"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "email-note-created slice",
+        "text": "When a NoteCreated event is published, the email-note-created slice shall send one email to the Email address of the note's author through the smtp-mailer send-email feature.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "email-note-created slice",
+        "text": "When the email-note-created slice sends the email, the email-note-created slice shall use plain text that includes the note title.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "email-note-created slice",
+        "text": "When one NoteCreated event is handled, the email-note-created slice shall send exactly one email, with no batching or delay.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "email-note-created slice",
+        "text": "If the email fails to send, then the email-note-created slice shall log the failure and the note creation shall still succeed.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "log-note-created slice",
+        "text": "When a NoteCreated event is published, the log-note-created slice shall still write its log line as before.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "in_use",
+        "reason": "Only smtp-mailer has in_use true, and it fits plain email to one person."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "email-note-created",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5",
+          "R6"
+        ]
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "email-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R2",
+              "R4",
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "author of the note, with Email",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author email exists",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note title -> plain text email body",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R2",
+              "R4"
+            ]
+          },
+          {
+            "op": "draft",
+            "arg": "log send failure; note creation still succeeds",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [
+        {
+          "name": "log",
+          "does": "Writes a log line for a failure, and does not stop the flow",
+          "needed_by": "email-note-created"
+        }
+      ],
+      "systems": []
+    }
+  },
+  "error": null
+}

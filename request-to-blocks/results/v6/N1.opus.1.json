@@ -1,0 +1,272 @@
+{
+  "id": "N1",
+  "model": "opus",
+  "cost_usd": 0.1308438,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "archive-notes",
+      "request": "Let users archive notes and undo it.",
+      "facts": "Undo is a separate unarchive action that works at any time. The notes list hides archived notes. Only the author can archive or unarchive a note. Archive of an archived note does nothing. No list of archived notes in this change.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Two new command slices in the Notebook module: archive-note (ArchiveNoteRequest(Id) -> NoteArchived) and unarchive-note (UnarchiveNoteRequest(Id) -> NoteUnarchived). Note gets an archived flag.",
+          "Unarchive of a note that is not archived does nothing, like archive of an archived note.",
+          "Archive or unarchive of a note that does not exist gives the same not found error as delete-note. A user who is not the author gets a forbidden error.",
+          "Archived notes can still be deleted with delete-note. Their data stays the same.",
+          "No other system is used. No email, scheduler or search change. log-note-created does not change."
+        ],
+        "facts": "Undo is a separate unarchive action that works at any time. The notes list hides archived notes. Only the author can archive or unarchive a note. Archive of an archived note does nothing. No list of archived notes in this change."
+      },
+      "spec": {
+        "summary": "Let the author of a note archive it and unarchive it, and hide archived notes from the notes list.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author (user who owns the note)"
+        ],
+        "entities": [
+          "Note",
+          "Note.Archived flag",
+          "ArchiveNoteRequest",
+          "UnarchiveNoteRequest",
+          "NoteArchived",
+          "NoteUnarchived"
+        ],
+        "capabilities": [
+          {
+            "id": "notebook",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "archive-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "unarchive-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "ArchiveNote handler",
+            "text": "When the author sends an ArchiveNoteRequest(Id) for a note that is not archived, the ArchiveNote handler shall mark the note as archived and publish NoteArchived.",
+            "source": "request",
+            "capability": "archive-note"
+          },
+          {
+            "id": "R2",
+            "pattern": "unwanted",
+            "subject": "ArchiveNote handler",
+            "text": "If the note in an ArchiveNoteRequest is already archived, then the ArchiveNote handler shall leave the note unchanged and publish no event.",
+            "source": "request",
+            "capability": "archive-note"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "UnarchiveNote handler",
+            "text": "When the author sends an UnarchiveNoteRequest(Id) for an archived note, the UnarchiveNote handler shall clear the archived flag and publish NoteUnarchived.",
+            "source": "request",
+            "capability": "unarchive-note"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "UnarchiveNote handler",
+            "text": "If the note in an UnarchiveNoteRequest is not archived, then the UnarchiveNote handler shall leave the note unchanged and publish no event.",
+            "source": "inferred",
+            "capability": "unarchive-note"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "ArchiveNote and UnarchiveNote handlers",
+            "text": "If the note in an ArchiveNoteRequest or UnarchiveNoteRequest does not exist, then the ArchiveNote and UnarchiveNote handlers shall return the same not found error as delete-note.",
+            "source": "inferred",
+            "capability": "archive-note"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "ArchiveNote and UnarchiveNote handlers",
+            "text": "If the user who sends an ArchiveNoteRequest or UnarchiveNoteRequest is not the author of the note, then the ArchiveNote and UnarchiveNote handlers shall return a forbidden error and leave the note unchanged.",
+            "source": "request",
+            "capability": "archive-note"
+          },
+          {
+            "id": "R7",
+            "pattern": "state",
+            "subject": "ListNotes view",
+            "text": "While a note is archived, the ListNotes view shall not include it in the notes of its author.",
+            "source": "request",
+            "capability": "list-notes"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "archive-note",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "unarchive-note",
+            "status": "new",
+            "lines": [
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "archive-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note exists, else not found error (same as delete-note)",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "user is author of note, else forbidden error",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note not archived, else leave unchanged and stop",
+                "lines": [
+                  "R2"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "note, set archived flag to true",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteArchived",
+                "lines": [
+                  "R1"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "unarchive-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note exists, else not found error (same as delete-note)",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "user is author of note, else forbidden error",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note is archived, else leave unchanged and stop",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "note, clear archived flag",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "publish",
+                "arg": "NoteUnarchived",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of author, not archived",
+                "lines": [
+                  "R7"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

@@ -18,3 +18,4 @@ A repository for small tools, spikes and experiments. Each project is one folder
 | `doc-kit/` | One simple look for document blocks (tree, columns, graph, stack, folds). Notion export and artifact render. Spike done |
 | `session-orchestrator/` | A local supervisor for many Claude Code sessions: one writer for each session, free-text decisions, stacked default PRs |
 | `block-store/` | A spike of a Notion-like store with no editor: block documents, collections, templates, HTTP API. C# and Blazor |
+| `request-to-blocks/` | A spike of the full flow: request to spec, then systems, features and primitive steps. Python and `claude -p` |

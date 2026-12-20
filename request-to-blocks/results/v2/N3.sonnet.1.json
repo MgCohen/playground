@@ -1,0 +1,242 @@
+{
+  "id": "N3",
+  "model": "sonnet",
+  "cost_usd": 0.0479855,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How should the list learn about a delete?",
+        "changes": "requirement",
+        "options": [
+          "React to the NoteDeleted event",
+          "Delete handler updates the list directly",
+          "List reloads from the repository after the delete call"
+        ]
+      },
+      {
+        "id": "Q2",
+        "question": "Where is the stale list shown?",
+        "changes": "target",
+        "options": [
+          "In the list-notes slice (view/presenter)",
+          "In a UI or page outside the app catalog",
+          "Both"
+        ]
+      }
+    ],
+    "assumptions": [
+      "The fix is a bug fix in the existing notebook module, not a new capability.",
+      "No other system (scheduler, search-index, etc.) is needed.",
+      "The delete itself works and does not change.",
+      "The list update happens right after a successful delete, with no polling."
+    ],
+    "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete.",
+    "answers": {
+      "Q1": {
+        "by": "open"
+      },
+      "Q2": {
+        "by": "open"
+      }
+    }
+  },
+  "spec": {
+    "summary": "After a note is deleted, the notes list must update right away and not wait for a page refresh.",
+    "change_type": "bug_fix",
+    "target": "list-notes",
+    "confidence": 0.8,
+    "actors": [
+      "author"
+    ],
+    "entities": [
+      "Note",
+      "NoteDeleted",
+      "NoteRepository",
+      "DeleteNoteRequest"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "list-notes slice",
+        "text": "When a note is deleted successfully, the list-notes slice shall show the list of the author without the deleted note, with no page refresh.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "optional",
+        "subject": "list-notes slice",
+        "text": "Where the list learns about a delete from the event, the list-notes slice shall remove the note when it receives NoteDeleted. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "optional",
+        "subject": "delete-note slice",
+        "text": "Where the delete handler updates the list directly, the delete-note slice shall remove the note from the list after the repository delete succeeds. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "optional",
+        "subject": "list-notes slice",
+        "text": "Where the list reloads from the repository after the delete call, the list-notes slice shall read the notes of the author from NoteRepository after the delete call ends. (Q1)",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "NotebookPresenter",
+        "text": "Where the stale list is shown in the view or presenter, the NotebookPresenter shall not return a deleted note after a delete. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "optional",
+        "subject": "notebook UI page",
+        "text": "Where the stale list is shown in a UI or page outside the app catalog, the notebook UI page shall refresh its list after a successful delete. (Q2)",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "unwanted",
+        "subject": "delete-note slice",
+        "text": "If the note is not found, then the delete-note slice shall return the not found error and the list shall stay as it is.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "bug_fix",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R3",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "remove-note-from-list",
+        "status": "new",
+        "lines": [
+          "R2"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "setting delete refresh mode is reload",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "notes of author, from NoteRepository, after the delete call ends",
+            "lines": [
+              "R1",
+              "R4"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "note exists, else return not found error and keep list as it is",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting delete refresh mode is direct",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, author list (after repository delete succeeds)",
+            "lines": [
+              "R1",
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "remove-note-from-list",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "setting delete refresh mode is event",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, author list",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": [
+        {
+          "need": "NotebookPresenter: do not return a deleted note after a delete (option Q2: view or presenter)",
+          "reason": "No presenter or view system in the catalog."
+        },
+        {
+          "need": "notebook UI page: refresh its list after a successful delete (option Q2: UI page)",
+          "reason": "The UI page is outside the app catalog."
+        }
+      ]
+    }
+  },
+  "error": null
+}

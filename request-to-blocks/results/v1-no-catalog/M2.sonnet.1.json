@@ -1,0 +1,167 @@
+{
+  "id": "M2",
+  "model": "sonnet",
+  "cost_usd": 0.0355105,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Should this be a new view slice (e.g. note-counts-by-author) or an extra field on the existing list-notes slice?",
+        "changes": "target",
+        "default_answer": "A new view slice that returns counts for all authors."
+      },
+      {
+        "id": "Q2",
+        "question": "Who sees the counts: all authors in one list, or one count for a given author?",
+        "changes": "requirement",
+        "default_answer": "All authors in one list, as pairs of AuthorId and note count."
+      }
+    ],
+    "assumptions": [
+      "Count is computed from the NoteRepository at read time; no new stored data.",
+      "Authors with zero notes are not shown.",
+      "Output is returned by the slice (and shown via NotebookPresenter if it fits); no new UI is needed.",
+      "No change to create-note or delete-note."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "A new view slice that returns counts for all authors.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "All authors in one list, as pairs of AuthorId and note count.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add a new view slice that lists, for all authors, the number of notes each author has.",
+    "change_type": "new_feature",
+    "target": "new",
+    "new_name": "note-counts-by-author",
+    "confidence": 0.85,
+    "actors": [
+      "Reader of the notebook"
+    ],
+    "entities": [
+      "Note",
+      "AuthorId",
+      "NoteRepository",
+      "NotebookPresenter"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "note-counts-by-author slice",
+        "text": "When the note counts are requested, the note-counts-by-author slice shall return a list of pairs of AuthorId and note count for all authors.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "note-counts-by-author slice",
+        "text": "The note-counts-by-author slice shall compute each count from the NoteRepository at read time.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "note-counts-by-author slice",
+        "text": "The note-counts-by-author slice shall leave out authors that have zero notes.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "note-counts-by-author slice",
+        "text": "If the NoteRepository holds no notes, then the note-counts-by-author slice shall return an empty list.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "optional",
+        "subject": "NotebookPresenter",
+        "text": "Where the counts fit the presenter output, the NotebookPresenter shall show each AuthorId with its note count.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "new_feature",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "count-notes-by-author",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R2",
+          "R3",
+          "R4",
+          "R5"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "count-notes-by-author",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of all authors, from note repository",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "notes -> pairs of AuthorId and note count",
+            "lines": [
+              "R1",
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "author count is more than zero; leave out others",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "no notes -> return empty list",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "pairs -> presenter output, AuthorId with note count",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

@@ -1,0 +1,213 @@
+{
+  "id": "N7",
+  "model": "opus",
+  "cost_usd": 0.1140486,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Must the read model be filled with the notes that already exist, or only with new events?",
+        "changes": "requirement",
+        "default_answer": "Only new events (NoteCreated, NoteDeleted); no backfill."
+      },
+      {
+        "id": "Q2",
+        "question": "Must a new or deleted note show in ListNotes at once, or can it show a bit later?",
+        "changes": "requirement",
+        "default_answer": "At once: the read model updates in the same flow as the event."
+      }
+    ],
+    "assumptions": [
+      "Target is the list-notes view slice. The change type is a change to an existing slice, not a new slice.",
+      "The read model is updated by NoteCreated (add a row) and NoteDeleted (remove the row). No new events are added.",
+      "The read model is stored in the app's own store, like NoteStore. It uses no external system from the system catalog.",
+      "ListNotes keeps the same input (AuthorId) and the same output fields (Id, Author, Title).",
+      "ListNotes no longer uses NoteRepository. Create and delete still write to NoteRepository."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Only new events (NoteCreated, NoteDeleted); no backfill.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "At once: the read model updates in the same flow as the event.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "The list-notes view slice must read from its own read model, kept up to date by NoteCreated and NoteDeleted, instead of from NoteRepository.",
+    "change_type": "refactor",
+    "target": "list-notes",
+    "confidence": 0.85,
+    "actors": [
+      "Author"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "NoteCreated",
+      "NoteDeleted",
+      "ListNotes read model",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall read the notes of an author from its own read model.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall not read from NoteRepository.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteCreated is published, the ListNotes read model shall add a row with the Id, Author and Title of the note in the same flow as the event.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "event",
+        "subject": "ListNotes read model",
+        "text": "When NoteDeleted is published, the ListNotes read model shall remove the row of that note in the same flow as the event.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes slice",
+        "text": "The ListNotes slice shall keep the same input (AuthorId) and the same output fields (Id, Author, Title).",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "ubiquitous",
+        "subject": "ListNotes read model",
+        "text": "The ListNotes read model shall be stored in the app's own store and shall not be backfilled with notes that existed before the change.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "ubiquitous",
+        "subject": "CreateNote and DeleteNote slices",
+        "text": "The CreateNote and DeleteNote slices shall still write to NoteRepository.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "refactor",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "change"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2",
+          "R5",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-created",
+        "status": "new",
+        "lines": [
+          "R3",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "project-note-deleted",
+        "status": "new",
+        "lines": [
+          "R4",
+          "R6"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "rows (Id, Author, Title) of AuthorId, from ListNotes read model, not NoteRepository",
+            "lines": [
+              "R1",
+              "R2",
+              "R5",
+              "R7"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-created",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "add",
+            "arg": "row (Id, Author, Title), ListNotes read model in app store",
+            "lines": [
+              "R3",
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "project-note-deleted",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "row of note Id, ListNotes read model in app store",
+            "lines": [
+              "R4",
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

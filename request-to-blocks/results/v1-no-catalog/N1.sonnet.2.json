@@ -1,0 +1,308 @@
+{
+  "id": "N1",
+  "model": "sonnet",
+  "cost_usd": 0.0604267,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "Should archived notes be hidden from the list-notes view by default?",
+        "changes": "requirement",
+        "default_answer": "Yes, list-notes hides archived notes by default."
+      },
+      {
+        "id": "Q2",
+        "question": "Is 'undo' a separate unarchive action (restore the note), or a short-time undo of the last archive?",
+        "changes": "change_type",
+        "default_answer": "A separate unarchive action that restores any archived note."
+      },
+      {
+        "id": "Q3",
+        "question": "Should archived notes still be deletable?",
+        "changes": "requirement",
+        "default_answer": "Yes, delete-note works on archived notes too."
+      }
+    ],
+    "assumptions": [
+      "Archive is a flag on Note (IsArchived), not a delete; the note data stays.",
+      "Two new command slices: archive-note and unarchive-note, each taking the note Id.",
+      "Each emits an event (NoteArchived, NoteUnarchived), like the existing slices.",
+      "Archiving a missing note gives a not found error, like delete-note.",
+      "Archiving an archived note, or undoing a note that is not archived, is a no-op, not an error."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Yes, list-notes hides archived notes by default.",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "A separate unarchive action that restores any archived note.",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "Yes, delete-note works on archived notes too.",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add archive and unarchive of notes as two new command slices, with archived notes hidden from list-notes by default.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.7,
+    "actors": [
+      "User"
+    ],
+    "entities": [
+      "Note",
+      "IsArchived",
+      "ArchiveNoteRequest",
+      "UnarchiveNoteRequest",
+      "NoteArchived",
+      "NoteUnarchived",
+      "NoteRepository"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "event",
+        "subject": "archive-note slice",
+        "text": "When an ArchiveNoteRequest with a note Id is received, the archive-note slice shall set IsArchived on the Note to true and emit NoteArchived.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "event",
+        "subject": "unarchive-note slice",
+        "text": "When an UnarchiveNoteRequest with a note Id is received, the unarchive-note slice shall set IsArchived on the Note to false and emit NoteUnarchived.",
+        "source": "request"
+      },
+      {
+        "id": "R3",
+        "pattern": "ubiquitous",
+        "subject": "list-notes slice",
+        "text": "The list-notes slice shall hide archived notes by default.",
+        "source": "request"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "archive-note slice",
+        "text": "If the note does not exist, then the archive-note slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "unwanted",
+        "subject": "unarchive-note slice",
+        "text": "If the note does not exist, then the unarchive-note slice shall return a not found error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R6",
+        "pattern": "complex",
+        "subject": "archive-note slice",
+        "text": "While a note is already archived, when an ArchiveNoteRequest for it is received, the archive-note slice shall leave the note unchanged and return no error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R7",
+        "pattern": "complex",
+        "subject": "unarchive-note slice",
+        "text": "While a note is not archived, when an UnarchiveNoteRequest for it is received, the unarchive-note slice shall leave the note unchanged and return no error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R8",
+        "pattern": "event",
+        "subject": "delete-note slice",
+        "text": "When a DeleteNoteRequest is received for an archived note, the delete-note slice shall delete the note.",
+        "source": "request"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        }
+      ],
+      "links": []
+    },
+    "choose": [],
+    "features": [
+      {
+        "system": "notes",
+        "id": "archive-note",
+        "status": "new",
+        "lines": [
+          "R1",
+          "R4",
+          "R6"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "unarchive-note",
+        "status": "new",
+        "lines": [
+          "R2",
+          "R5",
+          "R7"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "list-notes",
+        "status": "changed",
+        "lines": [
+          "R3"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "delete-note",
+        "status": "changed",
+        "lines": [
+          "R8"
+        ]
+      }
+    ],
+    "compose": [
+      {
+        "feature": "archive-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "ArchiveNoteRequest has note Id",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "note by Id",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note already archived, then leave unchanged and return no error",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, IsArchived -> true",
+            "lines": [
+              "R1"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteArchived",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "unarchive-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "UnarchiveNoteRequest has note Id",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "note by Id",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note exists, else not found error",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note not archived, then leave unchanged and return no error",
+            "lines": [
+              "R7"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "note, IsArchived -> false",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "publish",
+            "arg": "NoteUnarchived",
+            "lines": [
+              "R2"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "list-notes",
+        "steps": [
+          {
+            "op": "read",
+            "arg": "notes of author, not archived (default)",
+            "lines": [
+              "R3"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "delete-note",
+        "steps": [
+          {
+            "op": "check",
+            "arg": "archived note is allowed to be deleted",
+            "lines": [
+              "R8"
+            ]
+          },
+          {
+            "op": "remove",
+            "arg": "note, notes",
+            "lines": [
+              "R8"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

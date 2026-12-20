@@ -1,0 +1,358 @@
+{
+  "id": "N6",
+  "model": "opus",
+  "cost_usd": 0.1296366,
+  "clarify": {
+    "questions": [
+      {
+        "id": "Q1",
+        "question": "How does the user get the reminder: email, or push/text?",
+        "changes": "target",
+        "default_answer": "Email (smtp-mailer)"
+      },
+      {
+        "id": "Q2",
+        "question": "Is the due date set only when the note is created, or can it also be changed later?",
+        "changes": "change_type",
+        "default_answer": "Only at create, as an optional field"
+      },
+      {
+        "id": "Q3",
+        "question": "At what time on the due date is the reminder sent?",
+        "changes": "requirement",
+        "default_answer": "09:00 in the author's time zone"
+      }
+    ],
+    "assumptions": [
+      "The due date is optional. A note with no due date gets no reminder.",
+      "The scheduler system is added to plan the reminder and send JobDue on the due date.",
+      "The reminder goes to the note author.",
+      "If the note is deleted before the due date, its reminder job is cancelled.",
+      "A due date in the past is rejected with a validation error."
+    ],
+    "answers": {
+      "Q1": {
+        "answer": "Email (smtp-mailer)",
+        "by": "default"
+      },
+      "Q2": {
+        "answer": "Only at create, as an optional field",
+        "by": "default"
+      },
+      "Q3": {
+        "answer": "09:00 in the author's time zone",
+        "by": "default"
+      }
+    }
+  },
+  "spec": {
+    "summary": "Add an optional due date to a note at create time, and email the note author a reminder at 09:00 on that date.",
+    "change_type": "extend",
+    "target": "notebook",
+    "confidence": 0.75,
+    "actors": [
+      "Note author",
+      "scheduler (JobDue)"
+    ],
+    "entities": [
+      "Note",
+      "Author",
+      "DueDate",
+      "Job",
+      "Email",
+      "NoteCreated",
+      "NoteDeleted",
+      "JobDue"
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "pattern": "optional",
+        "subject": "CreateNoteRequest handler",
+        "text": "Where a due date is given in CreateNoteRequest, the CreateNoteRequest handler shall store the due date on the Note.",
+        "source": "request"
+      },
+      {
+        "id": "R2",
+        "pattern": "unwanted",
+        "subject": "CreateNoteRequest handler",
+        "text": "If the due date in CreateNoteRequest is in the past, then the CreateNoteRequest handler shall reject the request with a validation error.",
+        "source": "inferred"
+      },
+      {
+        "id": "R3",
+        "pattern": "event",
+        "subject": "note reminder automation",
+        "text": "When NoteCreated is published for a note with a due date, the note reminder automation shall schedule a job with the scheduler for 09:00 on the due date in the author's time zone.",
+        "source": "inferred"
+      },
+      {
+        "id": "R4",
+        "pattern": "unwanted",
+        "subject": "note reminder automation",
+        "text": "If NoteCreated is published for a note with no due date, then the note reminder automation shall not schedule a reminder job.",
+        "source": "inferred"
+      },
+      {
+        "id": "R5",
+        "pattern": "event",
+        "subject": "note reminder automation",
+        "text": "When JobDue is published for a note reminder job, the note reminder automation shall send one reminder email to the note author through smtp-mailer.",
+        "source": "request"
+      },
+      {
+        "id": "R6",
+        "pattern": "event",
+        "subject": "note reminder automation",
+        "text": "When NoteDeleted is published for a note with a scheduled reminder job, the note reminder automation shall cancel that job with the scheduler.",
+        "source": "inferred"
+      }
+    ]
+  },
+  "blocks": {
+    "scope": {
+      "change_type": "extend",
+      "systems": [
+        {
+          "id": "notes",
+          "role": "owner",
+          "change": "extend"
+        },
+        {
+          "id": "scheduler",
+          "role": "integration",
+          "change": "none"
+        },
+        {
+          "id": "smtp-mailer",
+          "role": "integration",
+          "change": "none"
+        }
+      ],
+      "links": [
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "schedule-at"
+        },
+        {
+          "from": "notes",
+          "to": "scheduler",
+          "uses": "cancel-job"
+        },
+        {
+          "from": "notes",
+          "to": "smtp-mailer",
+          "uses": "send-email"
+        }
+      ]
+    },
+    "choose": [
+      {
+        "feature": "send-email",
+        "providers": [
+          "smtp-mailer",
+          "notify-hub"
+        ],
+        "pick": "smtp-mailer",
+        "rule": "forced_by",
+        "reason": "R5 says the reminder email goes through smtp-mailer."
+      }
+    ],
+    "features": [
+      {
+        "system": "notes",
+        "id": "create-note",
+        "status": "changed",
+        "lines": [
+          "R1",
+          "R2"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "schedule-note-reminder",
+        "status": "new",
+        "lines": [
+          "R3",
+          "R4"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "send-note-reminder",
+        "status": "new",
+        "lines": [
+          "R5"
+        ]
+      },
+      {
+        "system": "notes",
+        "id": "cancel-note-reminder",
+        "status": "new",
+        "lines": [
+          "R6"
+        ]
+      },
+      {
+        "system": "scheduler",
+        "id": "schedule-at",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "scheduler",
+        "id": "cancel-job",
+        "status": "reused",
+        "lines": []
+      },
+      {
+        "system": "smtp-mailer",
+        "id": "send-email",
+        "status": "reused",
+        "lines": []
+      }
+    ],
+    "compose": [
+      {
+        "feature": "create-note",
+        "steps": [
+          {
+            "op": "validate",
+            "arg": "due date, if given, not in the past",
+            "lines": [
+              "R2"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "set due date on new note, if given",
+            "lines": [
+              "R1"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "schedule-note-reminder",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteCreated",
+            "lines": [
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note has a due date, else stop",
+            "lines": [
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "time zone of note author",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "due date -> 09:00 in author time zone",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.schedule-at",
+            "lines": [
+              "R3"
+            ]
+          },
+          {
+            "op": "transform",
+            "arg": "store reminder job id on note",
+            "lines": [
+              "R6"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "send-note-reminder",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "JobDue",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "job is a note reminder job",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "note and email of note author",
+            "lines": [
+              "R5"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "smtp-mailer.send-email",
+            "lines": [
+              "R5"
+            ]
+          }
+        ]
+      },
+      {
+        "feature": "cancel-note-reminder",
+        "steps": [
+          {
+            "op": "on",
+            "arg": "NoteDeleted",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "read",
+            "arg": "reminder job id of deleted note",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "check",
+            "arg": "note has a scheduled reminder job, else stop",
+            "lines": [
+              "R6"
+            ]
+          },
+          {
+            "op": "call",
+            "arg": "scheduler.cancel-job",
+            "lines": [
+              "R6"
+            ]
+          }
+        ]
+      }
+    ],
+    "drafts": {
+      "primitives": [],
+      "systems": []
+    }
+  },
+  "error": null
+}

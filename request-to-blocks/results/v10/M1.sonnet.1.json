@@ -1,0 +1,210 @@
+{
+  "id": "M1",
+  "model": "sonnet",
+  "cost_usd": 0.037552,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "notify-author-on-note-deleted",
+      "request": "Send the author a push notification when a note is deleted.",
+      "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Use notify-hub send-push. It is the only system with push, so the app starts to use it.",
+          "Add a new automation slice that reacts to NoteDeleted, like log-note-created. The delete-note slice does not change.",
+          "The push goes to the devices of the user whose ID is the event's AuthorId. notify-hub finds the devices.",
+          "The push text is short and fixed, for example 'Your note was deleted'. The exact words are set in the spec review.",
+          "If the push fails or the author has no devices, the delete still works. The error is logged and there is no retry."
+        ],
+        "facts": "Send the push to the author of the note. Use the NoteDeleted event that exists. The NoteDeleted event already carries the AuthorId."
+      },
+      "spec": {
+        "summary": "Send a push notification to the author through notify-hub when a note is deleted, using a new automation slice that reacts to NoteDeleted.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author",
+          "Note deletion (NoteDeleted event)"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted",
+          "Message",
+          "Channel"
+        ],
+        "capabilities": [
+          {
+            "id": "notify-note-deleted",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Author gets a push when a note is deleted"
+          },
+          {
+            "id": "B2",
+            "title": "Delete still works if the push fails"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "notify-note-deleted slice",
+            "text": "When NoteDeleted is published, the notify-note-deleted slice shall send a push notification to the author of the note using notify-hub send-push.",
+            "source": "request",
+            "capability": "notify-note-deleted",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "notify-note-deleted slice",
+            "text": "When NoteDeleted is published, the notify-note-deleted slice shall address the push to the user whose ID is the AuthorId of the event.",
+            "source": "request",
+            "capability": "notify-note-deleted",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "notify-note-deleted slice",
+            "text": "The notify-note-deleted slice shall send a short fixed push text, for example 'Your note was deleted'.",
+            "source": "inferred",
+            "capability": "notify-note-deleted",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "notify-note-deleted slice",
+            "text": "If the push fails or the author has no devices, then the notify-note-deleted slice shall log the error and shall not retry.",
+            "source": "inferred",
+            "capability": "notify-note-deleted",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "delete-note slice",
+            "text": "If the push fails, then the delete-note slice shall still complete the delete and publish NoteDeleted.",
+            "source": "inferred",
+            "capability": "notify-note-deleted",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "notify-hub",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "notify-hub",
+              "uses": "send-push"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "notify-note-deleted",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          },
+          {
+            "system": "notify-hub",
+            "id": "send-push",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "notify-note-deleted",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "notify-hub.send-push",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ],
+                "note": "User is AuthorId of the event. Text is fixed: 'Your note was deleted'."
+              },
+              {
+                "op": "check",
+                "arg": "push failed or author has no devices",
+                "lines": [
+                  "R4",
+                  "R5"
+                ],
+                "note": "Handle the failure here only. Do not affect delete-note. NoteDeleted is already published."
+              },
+              {
+                "op": "draft",
+                "arg": "log error, no retry",
+                "lines": [
+                  "R4",
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "log-error",
+              "does": "Writes an error log line and does not retry",
+              "needed_by": "notify-note-deleted"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "stage2_from": "results/v9/M1.sonnet.1.json"
+}
