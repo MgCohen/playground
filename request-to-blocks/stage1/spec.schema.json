@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Spec v3",
+  "title": "Spec v4",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,6 +10,7 @@
     "actors",
     "entities",
     "capabilities",
+    "behaviors",
     "requirements"
   ],
   "properties": {
@@ -81,6 +82,29 @@
       },
       "description": "The data that the request names"
     },
+    "behaviors": {
+      "type": "array",
+      "description": "The behaviours that the user sees: one OpenSpec requirement each",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^B[0-9]+$",
+            "description": "B1, B2, ..."
+          },
+          "title": {
+            "type": "string",
+            "description": "What the user sees happen, in a few words"
+          }
+        }
+      }
+    },
     "requirements": {
       "type": "array",
       "items": {
@@ -92,7 +116,8 @@
           "subject",
           "text",
           "source",
-          "capability"
+          "capability",
+          "behavior"
         ],
         "properties": {
           "id": {
@@ -129,10 +154,15 @@
           "capability": {
             "type": "string",
             "description": "The capability of this line, from capabilities"
+          },
+          "behavior": {
+            "type": "string",
+            "pattern": "^B[0-9]+$",
+            "description": "The behaviour of this line, from behaviors"
           }
         }
       },
-      "description": "EARS lines: one testable behaviour each, with an ID that later steps use"
+      "description": "EARS lines: the scenarios of the behaviours, one testable case each, with an ID that later steps use"
     }
   }
 }

@@ -1,0 +1,189 @@
+{
+  "id": "N3",
+  "model": "opus",
+  "cost_usd": 0.1250456,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-updates-after-delete",
+      "request": "Deleted notes stay in the list until a refresh.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Only the list on the page where the user deleted the note updates. Other open pages or other users do not get a live update.",
+          "The list removes the deleted note when it gets the NoteDeleted event. It does not reload the whole list from the repository.",
+          "If the delete fails (note not found), the list does not change and shows the existing error.",
+          "No other system is used. The fix stays inside the notebook module (list-notes, delete-note, NotebookPresenter)."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "Fix the notes list so a deleted note leaves the list right after the delete, without a page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Deleted note leaves the list at once"
+          },
+          {
+            "id": "B2",
+            "title": "Failed delete keeps the list as it is"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When the NoteDeleted event arrives for a note in the shown list, the list-notes view shall remove that note from the list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When the NoteDeleted event arrives, the list-notes view shall keep all other notes of the author in the list.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "list-notes view",
+            "text": "When the NoteDeleted event arrives, the list-notes view shall update the list without a new read of the whole list from the repository.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "list-notes view",
+            "text": "If the delete fails with a not found error, then the list-notes view shall keep the list unchanged.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "NotebookPresenter",
+            "text": "If the delete fails with a not found error, then the NotebookPresenter shall show the existing not found error.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.88
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "deleted note is in shown list",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "remove",
+                "arg": "deleted note, shown list (no new read from repository; other notes stay)",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "delete failed with not found error -> keep shown list unchanged",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "draft",
+                "arg": "show existing not found error in NotebookPresenter",
+                "lines": [
+                  "R5"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "show-error",
+              "does": "Shows an existing error message to the user in the view",
+              "needed_by": "list-notes"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null
+}

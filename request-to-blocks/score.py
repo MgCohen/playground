@@ -50,6 +50,15 @@ def checks(spec, b, schema=SCHEMA):
             fails.append(f"{f['status']} feature not in catalog: {f['system']}.{f['id']}")
         if f["status"] == "new" and known:
             fails.append(f"new feature is in catalog: {f['id']}")
+    # From v8: each behaviour has an EARS line, and each line names a behaviour of the spec.
+    if "behaviors" in spec:
+        bids = {x["id"] for x in spec["behaviors"]}
+        for x in spec["behaviors"]:
+            if not any(r.get("behavior") == x["id"] for r in spec["requirements"]):
+                fails.append(f"behaviour with no line: {x['id']}")
+        for r in spec["requirements"]:
+            if r.get("behavior") not in bids:
+                fails.append(f"line with no behaviour: {r['id']}")
     # From v7: a modified capability of the spec is a changed feature in the blocks (not a new feature).
     changed_ids = {(f["system"], f["id"]) for f in b["features"] if f["status"] == "changed"}
     for cap in spec.get("capabilities", []):

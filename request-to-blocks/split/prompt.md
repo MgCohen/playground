@@ -10,10 +10,11 @@ You get three inputs:
 Do these steps in order.
 
 ## 1. Find the intents
-An intent is one outcome that the user wants. A change has one intent. Use these tests:
-- Same intent: the parts solve the same problem, and one part cannot be "done" without the other. Keep them in one change.
-- Different intents: each part can be done and shipped alone, or the parts have different kinds of work (for example a feature and a refactor, or a bug fix and a feature). Make one change for each.
-- One intent can touch many capabilities and many systems. That is not a reason to split. Example: "archive a note and email the author" is one change.
+An intent is one goal of the user: one problem to solve. A change has one intent. Use these tests:
+- Same intent: the parts serve the same goal. Keep them in one change.
+- Different intents: the parts serve different goals, or they are different kinds of work (for example a feature and a refactor, or a bug fix and a feature). Make one change for each.
+- One intent can have many behaviours that the user sees. They stay in one change: the spec step writes one requirement for each behaviour (user decision, 2026-12-20). Example: "archive a note, show an archive list, email the author, undo the archive" is one intent (archive notes) with four behaviours. It is one change.
+- One intent can touch many capabilities and many systems. That is not a reason to split.
 - Do not split one behaviour into its steps.
 - The number of changes follows the size of the request. A short request is often one change. A large request can give many changes. There is no fixed maximum.
 

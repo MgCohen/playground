@@ -1,0 +1,366 @@
+{
+  "id": "N2",
+  "model": "opus",
+  "cost_usd": 0.1716972,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "tag-notes",
+      "request": "Add tags to notes and filter the list by tag.",
+      "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can a user also remove a tag from a note in this change?",
+            "why": "A yes adds a new remove-tag command slice and its event.",
+            "options": [
+              "Yes, add a remove-tag slice",
+              "No, not in this change"
+            ],
+            "recommended": "No, not in this change"
+          }
+        ],
+        "assumptions": [
+          "The tag filter on list-notes is optional. Without a tag, the list shows all notes of the author, as today.",
+          "Tags are matched without regard to upper or lower case, and spaces at the start and end are trimmed.",
+          "Adding a tag that the note already has does nothing and gives no error.",
+          "An empty tag, or a tag longer than 30 characters, gives a validation error, like the title rules in create-note.",
+          "Tags are stored on Note in the notes repository. No search-index or other new system is used."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": {
+        "summary": "Let authors put tags on notes, when they create a note or later, and filter the list of notes by one tag.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Tag",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "notebook",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "create-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "add-tag-to-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Set tags when creating a note"
+          },
+          {
+            "id": "B2",
+            "title": "Add a tag to an existing note"
+          },
+          {
+            "id": "B3",
+            "title": "Filter the note list by one tag"
+          },
+          {
+            "id": "B4",
+            "title": "Reject invalid tags"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "create-note slice",
+            "text": "When an author creates a note with one or more tags, the create-note slice shall save the note with all of those tags.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "create-note slice",
+            "text": "When an author creates a note without tags, the create-note slice shall save the note with no tags.",
+            "source": "inferred",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "add-tag-to-note slice",
+            "text": "When an author adds a tag to an existing note, the add-tag-to-note slice shall add the tag to the tags of that note and keep its other tags.",
+            "source": "request",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "add-tag-to-note slice",
+            "text": "If the note does not exist, then the add-tag-to-note slice shall return a not found error.",
+            "source": "request",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "add-tag-to-note slice",
+            "text": "If the note already has the tag, ignoring case and spaces at the start and end, then the add-tag-to-note slice shall not change the note and shall not return an error.",
+            "source": "inferred",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When an author lists notes with a tag, the list-notes slice shall return only the notes of that author that have the tag, ignoring case and spaces at the start and end.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R7",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When an author lists notes without a tag, the list-notes slice shall return all notes of that author, as today.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "Note",
+            "text": "If a tag is empty after trimming spaces, then the Note shall reject it with a validation error.",
+            "source": "inferred",
+            "capability": "notebook",
+            "behavior": "B4"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "Note",
+            "text": "If a tag is longer than 30 characters, then the Note shall reject it with a validation error.",
+            "source": "request",
+            "capability": "notebook",
+            "behavior": "B4"
+          },
+          {
+            "id": "R10",
+            "pattern": "ubiquitous",
+            "subject": "Note",
+            "text": "The Note shall store tags trimmed of spaces at the start and end.",
+            "source": "inferred",
+            "capability": "notebook",
+            "behavior": "B4"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R8",
+              "R9",
+              "R10"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-tag-to-note",
+            "status": "new",
+            "lines": [
+              "R3",
+              "R4",
+              "R5",
+              "R8",
+              "R9",
+              "R10"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R6",
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "create-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "each tag not empty after trim",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "each tag at most 30 characters",
+                "lines": [
+                  "R9"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "tags trimmed of start and end spaces",
+                "lines": [
+                  "R10"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "tags (zero or more), note.tags",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "add-tag-to-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note exists, else not found error",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "tag not empty after trim",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "tag at most 30 characters",
+                "lines": [
+                  "R9"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "tag trimmed of start and end spaces",
+                "lines": [
+                  "R10"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note does not have tag, ignoring case; if it has, stop with no change and no error",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "add",
+                "arg": "tag, note.tags (keep other tags)",
+                "lines": [
+                  "R3"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "tag filter given",
+                "lines": [
+                  "R6",
+                  "R7"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "tag filter trimmed of start and end spaces",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "notes of author with tag, ignoring case",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "all notes of author, when no tag filter",
+                "lines": [
+                  "R7"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "No, not in this change",
+          "source": "recommended"
+        }
+      ]
+    }
+  ],
+  "error": null
+}

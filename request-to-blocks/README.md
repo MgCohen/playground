@@ -78,6 +78,21 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
+## Results (v8: one change for each intent, behaviours in the spec)
+
+User decision (2026-12-20): one change for each intent (one goal). The behaviours that the user sees stay in that change: the spec gives one requirement (behaviour) for each, as OpenSpec does ("state one behavior per requirement"). Changes: the split prompt no longer has my example "archive and email is one change", and the spec has a new level `behaviors` (B1, B2, ...). Each EARS line names its behaviour. Two new code checks: each behaviour has a line, and each line names a behaviour.
+
+| Test | Opus | Sonnet |
+|---|---|---|
+| All gold tests pass (54 units each) | 96% | 81% |
+| Split right (X samples) | 100% | 100% |
+| Changes that ask (answered by the test user) | 16 of 54 | 1 of 54 |
+| Cost for each run (USD) | 0.172 | 0.072 |
+
+- The split is now stable: each sample gives the same number of changes in all runs of both models (1, or the number of parts).
+- About 3 behaviours for each change. P1 gives 4 to 5 (archive, leave the list, archive list, email, undo).
+- Sonnet misses M1 (3 runs) and N5 (1 run): stage 1 marks the provider feature (`notify-hub.send-push`, `smtp-mailer.send-email`) as a modified capability, but the change only calls it. The v7 rule then makes it a changed feature.
+
 ## Results (v7: stage 2 reads the spec capabilities)
 
 One change: stage 2 starts from the spec capabilities. A `modified` capability becomes a changed feature, not a new one. A new code check finds a `modified` capability that is not changed. To isolate the change, `run.py --stage2-from results/v6` keeps the v6 splits, answers and specs, and runs stage 2 only.

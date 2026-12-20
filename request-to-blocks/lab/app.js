@@ -3,9 +3,9 @@
    Runs and edited config: db (configs/current, configs/<hash>, batches/<id>, runs/<id>). Model: sample. */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v7"};
+const S = {data: null, cfg: null, repoCfg: null, configs: {}, db: null, sample: null, batches: [], runs: [], busy: false, stop: false, openBatch: "v8"};
 const KEYS = ["split_prompt", "clarify_prompt", "stage1_prompt", "stage1_context", "stage2_prompt", "systems", "primitives"];
-const BASE = [{id: "v7", name: "v7 · stage 2 reads the spec capabilities (stage 2 only, on the v6 specs)", tier: "claude -p: opus 3, sonnet 3", at: 8, edited: []}, {id: "v6", name: "v6 · repository runs, test user answers, 3 runs for each model", tier: "claude -p: opus 3, sonnet 3", at: 7, edited: []}, {id: "v5", name: "v5 · repository runs, facts for each change, free split size", tier: "claude -p: opus 1, sonnet 3", at: 6, edited: []}, {id: "v4", name: "v4 · repository runs, split and OpenSpec rules", tier: "claude -p: opus 1, sonnet 3", at: 5, edited: []}, {id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
+const BASE = [{id: "v8", name: "v8 · one change for each intent, behaviours in the spec", tier: "claude -p: opus 3, sonnet 3", at: 9, edited: []}, {id: "v7", name: "v7 · stage 2 reads the spec capabilities (stage 2 only, on the v6 specs)", tier: "claude -p: opus 3, sonnet 3", at: 8, edited: []}, {id: "v6", name: "v6 · repository runs, test user answers, 3 runs for each model", tier: "claude -p: opus 3, sonnet 3", at: 7, edited: []}, {id: "v5", name: "v5 · repository runs, facts for each change, free split size", tier: "claude -p: opus 1, sonnet 3", at: 6, edited: []}, {id: "v4", name: "v4 · repository runs, split and OpenSpec rules", tier: "claude -p: opus 1, sonnet 3", at: 5, edited: []}, {id: "v3", name: "v3 · repository runs, confidence out of the spec", tier: "claude -p: opus 1, sonnet 3", at: 4, edited: []}, {id: "v2", name: "v2 · repository runs, facts and open points", tier: "claude -p: opus 1, sonnet 3", at: 3, edited: []}, {id: "v1", name: "v1 · repository runs, default answers", tier: "claude -p: opus 1, sonnet 3", at: 2, edited: []}, {id: "v0", name: "v0 · repository runs, no questions", tier: "claude -p: opus 1, sonnet 3", at: 1, edited: []}];
 
 /* ---------- code colors and fit (from the house style) ---------- */
 const color = text => text.split("\n").map(line => {
@@ -79,6 +79,10 @@ function checks(spec, b, CAT, schema) {
   b.features.forEach(x => { const known = CAT[x.system] && x.id in (CAT[x.system].features || {});
     if (x.status !== "new" && !known) f.push(`${x.status} feature not in catalog: ${x.system}.${x.id}`);
     if (x.status === "new" && known) f.push(`new feature is in catalog: ${x.id}`); });
+  /* from v8: each behaviour has an EARS line, and each line names a behaviour of the spec (as checks() in score.py) */
+  if (spec.behaviors) { const bids = new Set(spec.behaviors.map(x => x.id));
+    spec.behaviors.forEach(x => { if (!(spec.requirements || []).some(r => r.behavior === x.id)) f.push(`behaviour with no line: ${x.id}`); });
+    (spec.requirements || []).forEach(r => { if (!bids.has(r.behavior)) f.push(`line with no behaviour: ${r.id}`); }); }
   /* from v7: a modified capability of the spec is a changed feature in the blocks (as checks() in score.py) */
   const chg = new Set(b.features.filter(x => x.status === "changed").map(x => x.system + "." + x.id));
   (spec.capabilities || []).forEach(c => { if (c.status === "modified" && CAT[c.system] && c.id in (CAT[c.system].features || {}) && !chg.has(c.system + "." + c.id)) f.push(`modified capability not changed: ${c.system}.${c.id}`); });
@@ -227,7 +231,7 @@ const SHAPES = [
 ];
 const specOnly = sp => { const {confidence, ...rest} = sp; return rest; }; /* runs before v3 kept confidence in the spec */
 const asPlain = n => n.kids ? Object.fromEntries(n.kids.map(k => [k.key, asPlain(k)])) : n.vals ? n.vals.join(" | ") : n.val !== undefined ? n.val : n.type;
-const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v7", "v6", "v5", "v4", "v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
+const exampleRun = () => { const all = allRuns().filter(r => r.sample === EX && r.blocks && r.spec); for (const b of ["v8", "v7", "v6", "v5", "v4", "v3", "v2"]) { const r = all.find(x => x.batch === b && x.model === "sonnet"); if (r) return r; } return all[0]; };
 
 function renderShapes() {
   const sh = SHAPES.find(x => x.id === S.sub) || SHAPES[0];
