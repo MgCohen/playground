@@ -72,7 +72,10 @@ public class SwapTests {
         public int Value { get; set; }
     }
 
-    sealed class ScopeHost() : AppHost([]) {
+    sealed class ScopeHost : AppHost {
+        protected override void Configure(string[] args) {
+        }
+
         public Task<IMessageResult> SendIn(IServiceProvider scope, Operation operation) => Channel.SendAsync(operation, default, scope);
     }
 

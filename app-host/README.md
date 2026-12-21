@@ -63,7 +63,16 @@ The host is selected in three layers:
 
 The builder does not guess. If the artifact has several hosts and `APPHOST_HOST` is missing, or names a host that is not in the artifact, the app writes the hosts that it has and exits with code 2.
 
-The build files name no host. The generator finds each host in the referenced assemblies: a public, concrete subclass of `AppHost` with a public constructor `(string[] args)`. Its name is the class name without `Host`: `WebHost` is `Web`.
+The build files name no host. The generator finds each host in the referenced assemblies: each public, concrete subclass of `AppHost`. Its name is the class name without `Host`: `WebHost` is `Web`. A host reads the command line in one abstract method, so its constructor stays free for its own parts:
+
+```csharp
+public class WebHost : AppHost {
+    protected override void Configure(string[] args) => builder = WebApplication.CreateBuilder(args);
+    ...
+}
+```
+
+The compiler requires `Configure`. The generator writes `new WebHost()`, so a host needs a public constructor with no required parameter; if it has none, the generator stops the build (`APPHOST006`). `LocalHost` is in the core assembly, so it is never a deploy host. In code, give the command line to the builder: `AppBuilder<MyApp>.WithHost(new WebHost(), args)`.
 
 A new host is a new project `AppHosting.<Name>` with such a class. Nothing else changes. If the manifest names a host or a type that the build cannot find, the generator stops the build with an error (`APPHOST002`, `APPHOST003`).
 

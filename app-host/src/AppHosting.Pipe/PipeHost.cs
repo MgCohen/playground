@@ -6,13 +6,13 @@ public class PipeHost : AppHost {
     readonly TextReader input;
     readonly TextWriter output;
 
-    // The constructor of an entry. The pipe host reads no arguments.
-    public PipeHost(string[] args) : this(null, null) {
-    }
-
-    public PipeHost(TextReader? input = null, TextWriter? output = null) : base([]) {
+    public PipeHost(TextReader? input = null, TextWriter? output = null) {
         this.input = input ?? System.Console.In;
         this.output = output ?? System.Console.Out;
+    }
+
+    // The pipe host reads no arguments.
+    protected override void Configure(string[] args) {
     }
 
     protected override void Start(AppStop stop) =>

@@ -13,13 +13,13 @@ public class McpHost : AppHost {
     readonly Stream? output;
     McpServer? server;
 
-    // The constructor of an entry. The MCP host reads no arguments.
-    public McpHost(string[] args) : this(null, null) {
-    }
-
-    public McpHost(Stream? input = null, Stream? output = null) : base([]) {
+    public McpHost(Stream? input = null, Stream? output = null) {
         this.input = input;
         this.output = output;
+    }
+
+    // The MCP host reads no arguments.
+    protected override void Configure(string[] args) {
     }
 
     protected virtual string ServerName => "apphost";

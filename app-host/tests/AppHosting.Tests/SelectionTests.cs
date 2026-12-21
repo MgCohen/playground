@@ -4,8 +4,8 @@ using Calculator.Full;
 
 // Host selection: the build gives the hosts, APPHOST_HOST selects one. It does not guess.
 public class SelectionTests {
-    static readonly HostOption Console = new("Console", _ => new LocalHost());
-    static readonly HostOption Web = new("Web", _ => new LocalHost());
+    static readonly HostOption Console = new("Console", () => new LocalHost());
+    static readonly HostOption Web = new("Web", () => new LocalHost());
 
     [Test]
     public void The_name_selects_the_host_in_any_case() {
@@ -36,7 +36,7 @@ public class SelectionTests {
 
     [Test]
     public async Task The_selected_host_runs_the_app() {
-        var console = new HostOption("Console", args => new Hosts.ConsoleHost(args));
+        var console = new HostOption("Console", () => new Hosts.ConsoleHost());
         string[] args = ["calc", "add", "--a", "2", "--b", "3"];
         Assert.That(await AppBuilder<CalculatorApp>.Create(args, "console", [console]).Run(), Is.EqualTo(0));
     }

@@ -1,7 +1,7 @@
 namespace AppHosting;
 
-// A host that the build put in the artifact: its name and how to make it from the arguments.
-public sealed record HostOption(string Name, Func<string[], AppHost> Create) {
+// A host that the build put in the artifact: its name and how to make it.
+public sealed record HostOption(string Name, Func<AppHost> Create) {
     // Finds the host. It does not guess: several hosts and no name is an error.
     public static HostOption? Select(IReadOnlyList<HostOption> hosts, string? name, out string error) {
         error = "";
@@ -22,7 +22,10 @@ public sealed record HostOption(string Name, Func<string[], AppHost> Create) {
 }
 
 // The host of a failed selection: it writes the error and stops the app with exit code 2.
-sealed class NoHost(string error) : AppHost([]) {
+sealed class NoHost(string error) : AppHost {
+    protected override void Configure(string[] args) {
+    }
+
     protected override void Start(AppStop stop) {
         Console.Error.WriteLine(error);
         stop.Request(2);

@@ -18,9 +18,11 @@ public sealed class AppBuilder<TApp> where TApp : App {
         this.host = host;
     }
 
-    public static AppBuilder<TApp> WithHost(AppHost host) {
+    // The host and the command line of the app. The host reads the command line in its Configure.
+    public static AppBuilder<TApp> WithHost(AppHost host, string[]? args = null) {
         ArgumentNullException.ThrowIfNull(host);
         host.Claim();
+        host.UseArgs(args ?? []);
         return new AppBuilder<TApp>(host);
     }
 
@@ -32,7 +34,7 @@ public sealed class AppBuilder<TApp> where TApp : App {
     public static AppBuilder<TApp> Create(string[] args, string? hostName, IReadOnlyList<HostOption> hosts) {
         ArgumentNullException.ThrowIfNull(args);
         var selected = HostOption.Select(hosts, hostName, out var error);
-        var builder = WithHost(selected is null ? new NoHost(error) : selected.Create(args));
+        var builder = WithHost(selected is null ? new NoHost(error) : selected.Create(), args);
         foreach (var compose in AppBuilder.Compositions) {
             builder.WithStep(compose);
         }
@@ -94,7 +96,7 @@ public sealed class AppBuilder<TApp> where TApp : App {
     // The fixed order: host, app, steps, then the defaults. Each default uses TryAdd,
     // so a registration of the app replaces it.
     void Compose(TApp app, IServiceCollection services) {
-        host.ConfigureServices(services);
+        host.AddServices(services);
         var composition = new AppComposition(services);
         app.Compose(composition);
         foreach (var step in steps) {

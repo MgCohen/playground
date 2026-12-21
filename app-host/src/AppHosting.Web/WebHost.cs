@@ -13,7 +13,10 @@ public class WebHost : AppHost {
     StopSignals? signals;
     CancellationTokenRegistration stopping;
 
-    public WebHost(string[] args) : base(args) {
+    // The web host gives its command line to ASP.NET Core (for example --urls).
+    protected override void Configure(string[] args) {
+        builder = WebApplication.CreateBuilder(args);
+        builder.Services.AddSingleton<IHostLifetime, NoConsoleLifetime>();
     }
 
     protected virtual string Prefix => "/api";
@@ -22,11 +25,8 @@ public class WebHost : AppHost {
     public IReadOnlyList<string> Urls =>
         web?.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? [];
 
-    protected override IServiceCollection CreateServices() {
-        builder = WebApplication.CreateBuilder(Args);
-        builder.Services.AddSingleton<IHostLifetime, NoConsoleLifetime>();
-        return builder.Services;
-    }
+    protected override IServiceCollection CreateServices() =>
+        builder?.Services ?? throw new InvalidOperationException($"{GetType().Name} has no services. Run it with an AppBuilder.");
 
     protected override IServiceProvider BuildProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container) {
         var built = builder ?? throw new InvalidOperationException($"{GetType().Name} has no services. Run it with an AppBuilder.");

@@ -10,9 +10,9 @@ using Microsoft.CodeAnalysis.Text;
 namespace AppHosting.Generators;
 
 // Writes AppHostRegistration.g.cs for a project with apphost.json:
-// - the hosts: each AppHost subclass in the referenced assemblies, filtered by "hosts";
+// - the hosts: each public, concrete AppHost subclass in the referenced host assemblies, filtered by "hosts";
 // - the composition: "services", "operations" and "expose", as typed calls.
-// A new host needs no change here: it is a subclass of AppHost with a constructor (string[] args).
+// A new host needs no change here: it is a subclass of AppHost.
 [Generator(LanguageNames.CSharp)]
 public sealed class AppHostGenerator : IIncrementalGenerator {
     const string ManifestName = "apphost.json";
@@ -24,6 +24,8 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
     static readonly DiagnosticDescriptor NoType = Rule("APPHOST003", "A type is not found", "The type '{0}' in \"{1}\" of {2} is not found.");
     static readonly DiagnosticDescriptor SameName = Rule("APPHOST005", "Two hosts have the same name",
         "Two host classes have the name '{0}': {1}. Rename one of them.");
+    static readonly DiagnosticDescriptor NoConstructor = Rule("APPHOST006", "A host has no public constructor without required parameters",
+        "The host {0} needs a public constructor with no required parameter. Each public, concrete AppHost subclass is a host; it reads its command line in Configure(string[] args).");
     static readonly DiagnosticDescriptor NoHosts = Rule("APPHOST004", "No host",
         "{0} selects no host. Reference a host project or package, for example AppHosting.Console.");
 
@@ -51,7 +53,7 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
             return;
         }
         var listed = targets.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(name => name.Trim()).ToList();
-        var hosts = SelectHosts(output, path, listed.Count > 0 ? listed : manifest.Hosts, ReferencedHosts(compilation));
+        var hosts = SelectHosts(output, path, listed.Count > 0 ? listed : manifest.Hosts, ReferencedHosts(output, compilation));
         var compose = new List<string>();
         foreach (var name in manifest.Services) {
             if (Type(output, compilation, name, "services", path) is { } type)
@@ -71,7 +73,7 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
             .AppendLine("    [global::System.Runtime.CompilerServices.ModuleInitializer]")
             .AppendLine("    internal static void Register() {");
         foreach (var host in hosts) {
-            code.AppendLine($"        global::AppHosting.AppBuilder.Register(new global::AppHosting.HostOption({Literal(host.Name)}, args => new {host.Type}(args)));");
+            code.AppendLine($"        global::AppHosting.AppBuilder.Register(new global::AppHosting.HostOption({Literal(host.Name)}, () => new {host.Type}()));");
         }
         if (compose.Count > 0) {
             code.AppendLine("        global::AppHosting.AppBuilder.AddComposition(static app => {");
@@ -82,23 +84,28 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         output.AddSource("AppHostRegistration.g.cs", SourceText.From(code.ToString(), Encoding.UTF8));
     }
 
-    // Each host in the referenced assemblies: a public, concrete subclass of AppHosting.AppHost with a public
-    // constructor (string[] args), other parameters optional. Its name is the class name without "Host": WebHost is "Web".
-    // Only assemblies that reference AppHosting can have a host, so the others are not read.
-    static List<(string Name, string Type)> ReferencedHosts(Compilation compilation) {
+    // Each host in the referenced host assemblies (the assemblies that reference AppHosting): each public, concrete
+    // subclass of AppHosting.AppHost. Its name is the class name without "Host": WebHost is "Web".
+    // A host must have a public constructor with no required parameter. C# cannot require a constructor in a
+    // subclass, so a host without it is a build error (APPHOST006), not a host that is left out.
+    // The core assembly is not read: LocalHost is for code that holds the app, not for a deploy.
+    static List<(string Name, string Type)> ReferencedHosts(SourceProductionContext output, Compilation compilation) {
         var result = new List<(string, string)>();
         var baseType = compilation.GetTypeByMetadataName(HostBase);
         if (baseType is null) return result;
+        var core = baseType.ContainingAssembly;
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols) {
-            if (!SymbolEqualityComparer.Default.Equals(assembly, baseType.ContainingAssembly) &&
-                !assembly.Modules.Any(module => module.ReferencedAssemblySymbols.Any(reference => SymbolEqualityComparer.Default.Equals(reference, baseType.ContainingAssembly)))) {
+            if (!assembly.Modules.Any(module => module.ReferencedAssemblySymbols.Any(reference => SymbolEqualityComparer.Default.Equals(reference, core)))) {
                 continue;
             }
-            foreach (var type in Types(assembly.GlobalNamespace)) {
-                if (IsHost(type, baseType)) {
-                    var name = type.Name.EndsWith("Host", StringComparison.Ordinal) && type.Name.Length > 4 ? type.Name.Substring(0, type.Name.Length - 4) : type.Name;
-                    result.Add((name, type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+            foreach (var type in Types(assembly.GlobalNamespace).Where(type => IsHost(type, baseType))) {
+                var display = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                if (!HasDefaultConstructor(type)) {
+                    output.ReportDiagnostic(Diagnostic.Create(NoConstructor, Location.None, display));
+                    continue;
                 }
+                var name = type.Name.EndsWith("Host", StringComparison.Ordinal) && type.Name.Length > 4 ? type.Name.Substring(0, type.Name.Length - 4) : type.Name;
+                result.Add((name, display));
             }
         }
         return result.OrderBy(host => host.Item1, StringComparer.OrdinalIgnoreCase).ToList();
@@ -106,16 +113,15 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
 
     static bool IsHost(INamedTypeSymbol type, INamedTypeSymbol baseType) {
         if (type.IsAbstract || type.IsGenericType || type.DeclaredAccessibility != Accessibility.Public || type.ContainingType is not null) return false;
-        var inherits = false;
-        for (var current = type.BaseType; current is not null && !inherits; current = current.BaseType) {
-            inherits = SymbolEqualityComparer.Default.Equals(current, baseType);
+        for (var current = type.BaseType; current is not null; current = current.BaseType) {
+            if (SymbolEqualityComparer.Default.Equals(current, baseType)) return true;
         }
-        return inherits && type.InstanceConstructors.Any(constructor =>
-            constructor.DeclaredAccessibility == Accessibility.Public &&
-            constructor.Parameters.Length >= 1 &&
-            constructor.Parameters[0].Type is IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_String } &&
-            constructor.Parameters.Skip(1).All(parameter => parameter.IsOptional));
+        return false;
     }
+
+    // A public constructor with no required parameter: the generator writes new T().
+    static bool HasDefaultConstructor(INamedTypeSymbol type) => type.InstanceConstructors.Any(constructor =>
+        constructor.DeclaredAccessibility == Accessibility.Public && constructor.Parameters.All(parameter => parameter.IsOptional));
 
     static IEnumerable<INamedTypeSymbol> Types(INamespaceSymbol space) {
         foreach (var type in space.GetTypeMembers()) yield return type;

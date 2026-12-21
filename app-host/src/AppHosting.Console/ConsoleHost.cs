@@ -7,8 +7,12 @@ public class ConsoleHost : AppHost {
     readonly HostLoop loop = new();
     readonly ConsoleOutput output;
 
-    public ConsoleHost(string[] args, TextWriter? output = null, TextWriter? error = null) : base(args) {
+    public ConsoleHost(TextWriter? output = null, TextWriter? error = null) {
         this.output = new ConsoleOutput(output ?? System.Console.Out, error ?? System.Console.Error);
+    }
+
+    // The console host reads its command line when it starts, because the parse needs the operation names.
+    protected override void Configure(string[] args) {
     }
 
     protected override void Start(AppStop stop) {

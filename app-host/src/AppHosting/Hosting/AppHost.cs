@@ -15,12 +15,14 @@ public abstract class AppHost : IDisposable {
     int sends;
     int claimed;
 
-    protected AppHost(string[] args) {
-        Args = args ?? throw new ArgumentNullException(nameof(args));
+    // The constructor is free for the parts of the host. A deploy host (each public, concrete subclass outside the
+    // core) needs a public constructor with no required parameter: the source generator stops the build if it has none.
+    protected AppHost() {
         Channel = new RoutingChannel(this);
     }
 
-    protected string[] Args { get; set; }
+    // The command line of the app. The builder gives it before Configure.
+    protected string[] Args { get; private set; } = [];
 
     // The root provider of the app. Null before the start and after the stop.
     protected IServiceProvider? Services {
@@ -76,8 +78,11 @@ public abstract class AppHost : IDisposable {
 
     protected virtual IServiceCollection CreateServices() => new ServiceCollection();
 
-    // The services of the platform. The builder calls it before the kernel and the modules.
-    protected virtual void Configure(IServiceCollection services) {
+    // Each host reads its command line here, before the services. The builder calls it once.
+    protected abstract void Configure(string[] args);
+
+    // The services of the platform. The builder calls it before the composition of the app.
+    protected virtual void ConfigureServices(IServiceCollection services) {
     }
 
     // The container is a choice: the builder gives its container function, else the default provider.
@@ -104,7 +109,12 @@ public abstract class AppHost : IDisposable {
 
     internal IServiceCollection NewServices() => CreateServices();
 
-    internal void ConfigureServices(IServiceCollection services) => Configure(services);
+    internal void UseArgs(string[] args) {
+        Args = args ?? throw new ArgumentNullException(nameof(args));
+        Configure(Args);
+    }
+
+    internal void AddServices(IServiceCollection services) => ConfigureServices(services);
 
     internal IServiceProvider NewProvider(IServiceCollection services, Func<IServiceCollection, IServiceProvider>? container) =>
         BuildProvider(services, container);
@@ -181,5 +191,9 @@ sealed class RoutingChannel(AppHost host) : IOperationChannel {
         host.RouteAsync(message, ct, scope);
 }
 
-// A host with no transport: the code that holds the app sends with app.SendAsync.
-public sealed class LocalHost() : AppHost([]);
+// A host with no transport, for code that holds the app (a Unity shell, a test): it sends with app.SendAsync.
+// It is in the core, so it is never a deploy host.
+public sealed class LocalHost : AppHost {
+    protected override void Configure(string[] args) {
+    }
+}
