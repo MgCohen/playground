@@ -1,49 +1,72 @@
-# Operation providers: design for review
+# Operation strategies
 
-Status: proposal. Nothing in this file is built yet, except the section "Today".
+An operation is a call that each host can make by name: `calc/add` on the console, `POST /api/calc/add` on the web, the MCP tool `calc_add`. AppHost gets its operations from three strategies. An app can use one, two or all three.
 
-## Today
-
-An operation provider tells the app which operations exist and which code each one calls. The spike has six providers. Each one adds an `IOperationSource` service, or replaces the converter. The default converter (`DescriptorConverter`) reads all sources into one catalog.
-
-| Provider | What you write | Manifest | `App.Compose` | Builder |
-|---|---|---|---|---|
-| Exposed type | Nothing. Each public method is an operation. | `"expose"` | `app.Expose<T>("calc")` | none |
-| Descriptor class | An `IOperationSource` with names, descriptions and delegates | `"operations"` | `app.AddOperations<T>()` | `WithOperations<T>()` |
-| Attribute class | `[Operations("notes")]` on a class, `[Operation]` on its methods | `"operations"` | `app.AddOperations<T>()` | `WithOperations<T>()` |
-| Inline set | Delegates in code | none | `app.AddOperations(set => ...)` | `WithOperations(set => ...)` |
-| Typed message | `IMessage<T>` and `IHandler<,>` | none | `app.Services.AddHandler<T>()` | `WithServices(...)` |
-| Converter | Your own `IOperationConverter` | none | `app.Services.AddSingleton<IOperationConverter, ...>()` | `WithServices(...)` |
-
-The binding is the same for each provider: a parameter of a service type comes from the scope, a `CancellationToken` is the cancel of the call, and each other parameter is an operation value.
-
-## Problems
-
-1. The three places use different words: `"operations"`, `AddOperations`, `WithOperations`. The builder has no `Expose`.
-2. `AddOperations<T>()` does two different things: a descriptor class, or an attribute class.
-3. The attribute class and the exposed type are almost the same: a class whose methods are operations.
-4. A typed message has no name, so a host cannot call it. Only code that holds the app can send it.
-
-## Proposal
-
-One word for each provider, the same in the manifest, in `App.Compose` and on the builder. A builder call is a composition step, so it uses the same verb.
-
-| Provider | Manifest | `App.Compose` and builder |
+| Strategy | You write | For |
 |---|---|---|
-| Exposed type, with optional attributes | `"expose": { "calc": "T" }` | `Expose<T>("calc")` |
-| Descriptor class | `"descriptors": ["T"]` | `AddDescriptor<T>()` |
-| One inline operation | none | `AddOperation("calc/add", "Adds two numbers.", (Calculator c, double a, double b) => c.Add(a, b))` |
-| Typed message | `"messages": ["T"]` | `AddMessage<TMessage, THandler>("calc/add")` |
-| Converter | none | `UseConverter<T>()` |
+| Message integration | A command type and its handler | An architecture with its own request types (VSA) |
+| Manual definition | A descriptor: names, descriptions and delegates | An app that wants full control of the names |
+| Expose | Nothing. Each public method of a type is an operation | A plain library |
 
-- **Expose with attributes.** `Expose<T>` replaces the attribute class. If `T` has no `[Operation]` methods, each public method is an operation. If it has some, only those are operations, with the names and descriptions of the attributes. `[Operations("group")]` gives the group when the call gives none.
-- **Builder sugar.** `AppBuilder` gets the same methods, so the minimal level needs no lambda: `AppBuilder.Create(args).Expose<Calculator>("calc").Run()`.
-- **Typed messages by name.** `AddMessage` gives a message type an operation name. The binder fills the message from the values by property name. Then each host can call it, and code that holds the app can still send it typed.
-- **Later: the SDK level.** The generator finds the handler types in the project and writes the same `AddMessage` calls. No manifest entry is necessary.
+## Routing
 
-## Questions for review
+```text
+host ── Operation(name, values) ──► base AppHost routing
+                                     ├─ find the name in all converters (full name, or a unique short name)
+                                     ├─ that converter makes the message
+                                     └─ Bus.PublishObject ─► stages ─► handler
+```
 
-1. Do we merge the attribute class into `Expose<T>`?
-2. Do we give typed messages an operation name (`AddMessage`)?
-3. Do the builder methods use the same verbs as `App.Compose` (`Expose`, `AddDescriptor`), or keep `With...`?
-4. Are the manifest keys right: `"expose"`, `"descriptors"`, `"messages"`?
+Each strategy is an `IOperationConverter`. The app can register more than one; the routing reads all of them:
+
+```csharp
+public interface IOperationConverter {
+    IReadOnlyList<OperationInfo> Operations { get; }   // name, description, values, result type
+    bool Accepts(Type message);                        // for a typed send from code
+    Result<object> Convert(Operation operation);       // the operation, with its full name, to a message
+}
+```
+
+| Converter | Strategy | Message |
+|---|---|---|
+| `MessageConverter` | Message integration | The command, bound by the serializer |
+| `DescriptorConverter` | Manual definition and expose | `OperationCall`: the bound method and its values |
+| Your own class | Any | Any message that has a handler |
+
+## Message integration
+
+The command type is the one definition for all hosts and for the local send:
+
+```csharp
+[Description("Answers with pong and the name.")]
+public sealed record Ping(string Name) : ICommand<Pong>;
+public sealed record Pong(string Text) : IResponse;
+
+public sealed class PingHandler : IHandler<Ping, Pong> { ... }
+```
+
+- **Discovery:** each `ICommand` type of the type scan that has a handler is an operation. The default scan is the assembly of the app class and the entry assembly. `AppComposition.ScanTypes(...)` changes it.
+- **Name:** the serializer key: `group/name` in kebab case. The name is the type name without the base suffix. The group is the last part of the namespace. A static `Name` or `Group` on the type overrides them. `Ping` in `AppHosting.Tests` is `tests/ping`.
+- **Values:** the serializer binds the values from JSON. Text values (command line, query) are read as numbers or booleans when the type needs it.
+- **Local send:** `Result<Pong> pong = await app.SendAsync(new Ping("ann"))`. The result is typed from `ICommand<Pong>`.
+- **Stages:** the type scan finds each `Validator<T>`, `BeforeHook<T>` and `AfterHook<T>`.
+
+## Manual definition and expose
+
+Both use `OperationSet` and become `OperationCall` messages, so the same stages run on them.
+
+| Place | Manual definition | Expose |
+|---|---|---|
+| Manifest | `"operations": ["T"]` | `"expose": { "calc": "T" }` |
+| `App.Compose` | `app.AddOperations<T>()`, `app.AddOperations(set => ...)` | `app.Expose<T>("calc")` |
+| Builder | `WithOperations(set => ...)` | none |
+
+The binding is the same for both: a parameter of a service type comes from the scope, a `CancellationToken` is the cancel of the call, and each other parameter is an operation value.
+
+## Open questions
+
+1. One verb for each strategy in the manifest, `App.Compose` and the builder: `Expose`, `AddDescriptor`, `AddMessages`?
+2. Merge the attribute class (`[Operations]`, `[Operation]`) into `Expose<T>`?
+3. Do manual definition and expose make commands too, so one serializer binds all values? Today they use `ValueBinder`.
+4. Is the default type scan (app assembly and entry assembly) right, or must the app name its assemblies?
+5. A command needs an `IResponse` result. Does an exposed method that returns `double` need a wrapper type, or does it stay an `OperationCall`?

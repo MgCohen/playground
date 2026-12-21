@@ -10,8 +10,7 @@ public class CalculatorApp : App {
     protected override void Compose(AppComposition app) {
         app.Services
             .AddSingleton<Calculator>()
-            .AddSingleton<NoteBook>()
-            .AddSingleton<IAfterCall, CallLog>();   // infrastructure: a pipeline stage
+            .AddSingleton<NoteBook>();              // the CallLog stage comes from the type scan
         app.AddOperations<CalculatorOperations>()   // descriptors: they map library methods to operations
             .AddOperations<NotesOperations>();
     }

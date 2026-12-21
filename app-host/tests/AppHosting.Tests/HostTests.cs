@@ -54,7 +54,7 @@ public class HostTests {
         Assert.That(exit, Is.EqualTo(0));
         Assert.That(lines[0].GetProperty("value").GetDouble(), Is.EqualTo(5));
         Assert.That(lines[1].GetProperty("error").GetProperty("code").GetString(), Is.EqualTo(Errors.Failed));
-        Assert.That(lines[2].GetProperty("value").GetArrayLength(), Is.EqualTo(6));
+        Assert.That(lines[2].GetProperty("value").GetArrayLength(), Is.EqualTo(7));
         Assert.That(lines[3].GetProperty("error").GetProperty("code").GetString(), Is.EqualTo(Errors.NotValid));
     }
 
@@ -73,7 +73,7 @@ public class HostTests {
 
         Assert.That(await add.Content.ReadAsStringAsync(), Is.EqualTo("5"));
         Assert.That(query, Is.EqualTo("3"));
-        Assert.That(list.GetArrayLength(), Is.EqualTo(6));
+        Assert.That(list.GetArrayLength(), Is.EqualTo(7));
         Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(failed.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
@@ -102,6 +102,6 @@ public class HostTests {
 
         var result = await app.SendAsync(new Ping("x"));
 
-        Assert.That(result.Value, Is.EqualTo("pong x"));
+        Assert.That(result.Value.Text, Is.EqualTo("pong x"));
     }
 }

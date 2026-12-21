@@ -24,7 +24,7 @@ public class LocalTests {
     public async Task A_typed_message_gives_a_typed_result() {
         var result = await app.SendAsync(new Ping("ann"));
 
-        Assert.That(result.Value, Is.EqualTo("pong ann"));
+        Assert.That(result.Value.Text, Is.EqualTo("pong ann"));
     }
 
     [Test]

@@ -5,6 +5,8 @@ using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Serialization;
+using TypeScan;
 
 // The execution root: it makes one app, composes its services and runs it on one host.
 public sealed class AppBuilder<TApp> where TApp : App {
@@ -104,10 +106,14 @@ public sealed class AppBuilder<TApp> where TApp : App {
         }
         services.TryAddSingleton(host.ReadArguments());
         services.TryAddSingleton<AppStop>();
-        services.TryAddSingleton<BusContext>();
-        services.TryAddScoped<IBus, Bus>();
-        services.TryAddScoped<IHandler<OperationCall, object?>, OperationCallHandler>();
-        services.TryAddSingleton<IOperationConverter, DescriptorConverter>();
+        if (services.LastOrDefault(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf)?.ImplementationInstance is not TypesOf types) {
+            services.AddTypeScan(TypeScopes.Default(typeof(TApp)));
+            types = (TypesOf)services.Last(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf).ImplementationInstance!;
+        }
+        services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
+        services.AddSerializer(types);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, MessageConverter>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, DescriptorConverter>());
         if (!services.Any(d => d.ServiceType == typeof(ILoggerFactory))) {
             services.AddLogging();
         }

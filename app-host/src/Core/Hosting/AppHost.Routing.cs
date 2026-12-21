@@ -1,6 +1,7 @@
 namespace AppHosting;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 // The part of the base host that the builder and the app use: claim, start, and the routing of each send.
 public abstract partial class AppHost {
@@ -25,58 +26,49 @@ public abstract partial class AppHost {
         BuildProvider(services, container);
 
     internal void Begin(IServiceProvider provider, AppStop stop) {
-        if (provider.GetService<BusContext>() is { } context) {
-            context.Context ??= SynchronizationContext.Current;
-        }
         lock (gate) {
             services = provider;
-            converter = provider.GetService<IOperationConverter>();
+            converters = [.. provider.GetServices<IOperationConverter>()];
             running = true;
         }
         Start(stop);
     }
 
-    internal IReadOnlyList<OperationInfo> OperationList() => Converter switch {
-        IOperationCatalog catalog => catalog.Operations,
-        { } plain => [.. plain.Names.Select(n => new OperationInfo(n, null, [], typeof(object)))],
-        null => [],
-    };
+    internal IReadOnlyList<OperationInfo> OperationList() =>
+        [.. Converters.SelectMany(c => c.Operations).OrderBy(o => o.Name, StringComparer.Ordinal)];
 
-    internal IReadOnlyCollection<string> OperationNameList() => Converter?.Names ?? [];
+    internal IReadOnlyCollection<string> OperationNameList() => [.. OperationList().Select(o => o.Name)];
 
     internal async Task<IMessageResult> RouteAsync(object message, CancellationToken ct, IServiceProvider? scope) {
         ArgumentNullException.ThrowIfNull(message);
         IServiceProvider root;
-        IOperationConverter? convert;
+        IReadOnlyList<IOperationConverter> convert;
         lock (gate) {
             if (!running || services is null) {
                 return (Result<Unit>)Errors.Of(Errors.NotRunning, $"{GetType().Name} does not run.");
             }
             root = services;
-            convert = converter;
+            convert = converters;
             sends++;
             noSends.Reset();
         }
         try {
             SendFlow.Enter();
             if (message is Operation operation) {
-                if (convert is null) {
-                    return (Result<Unit>)Errors.Of(Errors.NotExposed, "The app has no operation converter.");
-                }
-                var converted = convert.Convert(operation);
+                var converted = Convert(convert, operation);
                 if (converted.Error is { } error) {
                     return (Result<Unit>)error;
                 }
                 message = converted.Value;
-            } else if (convert?.Accepts(message.GetType()) != true) {
+            } else if (!convert.Any(c => c.Accepts(message.GetType()))) {
                 return (Result<Unit>)Errors.Of(Errors.NotExposed,
-                    $"The app does not expose {message.GetType().Name}. A send needs a message that the converter accepts.");
+                    $"The app does not expose {message.GetType().Name}. A send needs a message that a converter accepts.");
             }
             if (scope is not null) {
-                return await scope.GetRequiredService<IBus>().PublishObjectAsync(message, ct).ConfigureAwait(false);
+                return await PublishAsync(scope, message, ct).ConfigureAwait(false);
             }
             await using var owned = root.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
-            return await owned.ServiceProvider.GetRequiredService<IBus>().PublishObjectAsync(message, ct).ConfigureAwait(false);
+            return await PublishAsync(owned.ServiceProvider, message, ct).ConfigureAwait(false);
         } finally {
             lock (gate) {
                 if (--sends == 0) {
@@ -84,5 +76,36 @@ public abstract partial class AppHost {
                 }
             }
         }
+    }
+
+    // The bus throws the exception of the responder to the caller. The routing is the edge of the app, so it gives
+    // an error result: each host then shows it in its own form.
+    static async Task<IMessageResult> PublishAsync(IServiceProvider scope, object message, CancellationToken ct) {
+        try {
+            return await scope.GetRequiredService<Bus>().PublishObject(message, ct).ConfigureAwait(false);
+        } catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) {
+            scope.GetService<ILoggerFactory>()?.CreateLogger<AppHost>().LogError(e, "{Message} failed.", message.GetType().Name);
+            return (Result<Unit>)Errors.Of(Errors.Failed, e.Message);
+        }
+    }
+
+    // The one name lookup over all converters: the full name, or a short name that one operation has.
+    // The converter that has the name gets the operation with its full name.
+    static Result<object> Convert(IReadOnlyList<IOperationConverter> converters, Operation operation) {
+        if (converters.Count == 0) {
+            return Errors.Of(Errors.NotExposed, "The app has no operation converter.");
+        }
+        var owners = converters
+            .SelectMany(c => c.Operations.Select(o => (Name: o.Name, Converter: c)))
+            .GroupBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+        var name = OperationNames.Find(owners.Keys, operation.Name);
+        if (name.Error is { } notFound) {
+            return notFound;
+        }
+        var found = owners[name.Value];
+        return found.Count > 1
+            ? Errors.Of(Errors.Ambiguous, $"Two converters have the operation '{name.Value}'. Give one of them another name.")
+            : found[0].Converter.Convert(operation with { Name = found[0].Name });
     }
 }

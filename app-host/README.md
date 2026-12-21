@@ -91,7 +91,7 @@ holder of App ── app.SendAsync ──┐
 transport → host subclass ───────┤
                                  ▼
           base AppHost routing: state check, scope, send count
-          → IOperationConverter (Operation → message) → Bus → stages → handler → library
+          → IOperationConverter (Operation → message) → Bus → stages → handler
 ```
 
 | Layer | Has |
@@ -106,15 +106,18 @@ transport → host subclass ───────┤
 Folders have short names. Each assembly keeps the prefix `AppHosting.`, because a package needs a unique name.
 
 ```text
+libraries/              Shared with an architecture package; see libraries/README.md
+  TypeScan/             Type scope and type scan
+  Messages/             Contracts (IMessage<T>, ICommand<T>, Result) and the bus
+  Serialization/        ISerializer: type by key, values from JSON
 src/
   Core/                 AppHosting.dll
     Apps/               App, AppState, IApp, DefaultApp, AppStop
     Builder/            AppBuilder<TApp>, AppBuilder (registry), AppComposition, ICompositionStep, HostOption
     Hosting/            AppHost (base + routing), LocalHost, IOperationChannel, HostLoop, StopSignals, CommandLine
-    Operations/         Operation, converter, catalog, names, binder, JSON
+    Operations/         Operation, IOperationConverter, OperationInfo, names, binder, JSON, Errors
+      Commands/         MessageConverter (message integration)
       Descriptors/      IOperationSource, OperationSet, attributes, OperationCall, DescriptorConverter
-    Messages/           IMessage, Result, IHandler, IBus, Bus, Envelope, Errors
-      Stages/           IBeforeCall, IValidation, IAfterCall, Validator
     build/              AppHosting.Entry.targets (MSBuild: the host references)
   Generators/           AppHosting.Generators.dll: apphost.json to typed code
   Hosts/
@@ -141,9 +144,9 @@ APPHOST_HOST=mcp dotnet run --project samples/Calculator/Full                   
 dotnet publish samples/Calculator/Default -o out/console -p:AppHostTargets=Console            # a console-only artifact
 ```
 
-## Operation providers
+## Operation strategies
 
-The ways to provide operations, and a proposal to clean them: [docs/operations.md](docs/operations.md).
+Three strategies give operations to the hosts: message integration (a command type and its handler), manual definition (a descriptor) and expose (the public methods of a type). See [docs/operations.md](docs/operations.md).
 
 ## Spike findings
 

@@ -17,10 +17,12 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 - A host is a public, concrete `AppHost` subclass; its name is the class name without `Host`. The generator finds it. It reads the command line in `Configure(string[] args)` (abstract); its constructor is free for its own parts and needs no required parameter. Do not name a host in the build files or the generator.
 - Generate code with the source generator (`src/Generators/`), not with MSBuild tasks. The targets file only adds references.
 - Each host has its own folder and project. Its parts are internal services of that project, so the host class stays small.
-- A library needs no reference to AppHost. A descriptor binds it. The samples share the library source `samples/Calculator/Core/`; each sample is one project.
+- A library needs no reference to AppHost. A descriptor or `Expose` binds it. A command type references only `libraries/Messages`.
+- Operations come from three strategies, each an `IOperationConverter`: message integration (`MessageConverter`), manual definition and expose (`DescriptorConverter`). See `docs/operations.md`.
+- `libraries/` holds the code shared with an architecture package: `TypeScan`, `Messages`, `Serialization`. They know nothing of AppHost or Umpire. Keep them close to vsa-template PR 681; write each change in `libraries/README.md`. The samples share the library source `samples/Calculator/Core/`; each sample is one project.
 - AppHost adds no behavior to a library. A sample exposes only library methods; its extra parts are infrastructure.
 - Each default is a choice: register it with `TryAdd` after the app steps. The container (`WithContainer`) and the scope (`SendAsync(..., scope)`) are choices too.
-- Layout: `src/Core/` (folders by concern: `Apps/`, `Builder/`, `Hosting/`, `Operations/`, `Messages/`), `src/Hosts/<Name>/`, `src/Generators/`. Short folder and project names; assembly names keep the prefix `AppHosting.`. One type for each file; split a big class into partial files by concern.
+- Layout: `src/Core/` (folders by concern: `Apps/`, `Builder/`, `Hosting/`, `Operations/`), `src/Hosts/<Name>/`, `src/Generators/`. Short folder and project names; assembly names keep the prefix `AppHosting.`. One type for each file; split a big class into partial files by concern.
 - One copy of each shared piece in `src/Core/`: the command line parser, the name rule, the binder, the JSON forms, the error map, the stop signals. A host does not repeat them.
 - Keep the concepts and names of `vsa-template` unless the findings say why.
 

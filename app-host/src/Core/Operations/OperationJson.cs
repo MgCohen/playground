@@ -25,6 +25,26 @@ public static class OperationJson {
         return result;
     }
 
+    // Operation values to a JSON object for the serializer: a text that is a JSON object or array is that JSON;
+    // each other text stays text (the serializer reads numbers and true/false from text).
+    public static JsonObject Node(IReadOnlyDictionary<string, string?> values) {
+        var node = new JsonObject();
+        foreach (var (key, text) in values) {
+            node[key] = text is null ? null
+                : text.TrimStart() is ['{', ..] or ['[', ..] && TryParse(text) is { } parsed ? parsed
+                : JsonValue.Create(text);
+        }
+        return node;
+    }
+
+    static JsonNode? TryParse(string text) {
+        try {
+            return JsonNode.Parse(text);
+        } catch (JsonException) {
+            return null;
+        }
+    }
+
     public static JsonNode? Value(object? value) =>
         value is null or Unit ? null : JsonSerializer.SerializeToNode(value, value.GetType(), Options);
 

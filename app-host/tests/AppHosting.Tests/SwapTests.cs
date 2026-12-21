@@ -41,14 +41,14 @@ public class SwapTests {
     }
 
     [Test]
-    public async Task The_app_can_replace_the_converter() {
+    public async Task The_app_can_add_a_converter_of_its_own() {
         await using var app = ProbeApp.On(new LocalHost())
             .WithServices(services => services.AddSingleton<IOperationConverter, PingConverter>())
             .Run();
 
         var result = await app.SendAsync(Operation.Of("anything", ("name", "bo")));
 
-        Assert.That(result.Value, Is.EqualTo("pong bo"));
+        Assert.That(result.Value, Is.EqualTo(new Pong("pong bo")));
     }
 
     [Test]
@@ -56,8 +56,8 @@ public class SwapTests {
         var after = new Seen();
         await using var app = ProbeApp.On(new LocalHost())
             .WithServices(services => services
-                .AddSingleton<IValidation, NoNegative>()
-                .AddSingleton<IAfterCall>(after))
+                .AddSingleton(new NoNegative(on: true))
+                .AddSingleton(after))
             .Run();
 
         var rejected = await app.SendAsync(Operation.Of("calc/add", ("a", "-1"), ("b", "1")));
@@ -65,7 +65,7 @@ public class SwapTests {
 
         Assert.That(rejected.Error?.Code, Is.EqualTo("calc.negative"));
         Assert.That(passed.Value, Is.EqualTo(2d));
-        Assert.That(after.Results, Is.EqualTo(new object?[] { 2d }));
+        Assert.That(after.Results, Is.EqualTo(new object?[] { "calc.negative", 2d }));
     }
 
     sealed class Counter {
@@ -80,26 +80,28 @@ public class SwapTests {
     }
 
     sealed class PingConverter : IOperationConverter {
-        public IReadOnlyCollection<string> Names => ["anything"];
+        public IReadOnlyList<OperationInfo> Operations { get; } = [new("anything", null, [], typeof(Pong))];
 
         public bool Accepts(Type message) => message == typeof(Ping);
 
         public Result<object> Convert(Operation operation) => new Ping(operation.Values["name"] ?? "");
     }
 
-    sealed class NoNegative : Validator<OperationCall> {
+    // The type scan finds each stage of the test assembly, so it runs in each app of the tests. A stage acts only
+    // when its test registers it as a service; the bus then takes that instance.
+    public sealed class NoNegative(bool on = false) : Validator<OperationCall> {
         public override Error? Validate(IEnvelope<OperationCall> envelope) =>
-            envelope.Message.Name == "calc/add" && envelope.Message.Values["a"] is double a && a < 0
+            on && envelope.Message.Name == "calc/add" && envelope.Message.Values["a"] is double a && a < 0
                 ? new Error("calc.negative", "The calculator takes no negative numbers.")
                 : null;
     }
 
-    sealed class Seen : IAfterCall {
+    public sealed class Seen : AfterHook<OperationCall> {
         public List<object?> Results { get; } = [];
 
-        public ValueTask AfterAsync(Envelope envelope, IMessageResult result) {
-            Results.Add(result.Value);
-            return ValueTask.CompletedTask;
+        public override Task AfterAsync(IEnvelope<OperationCall> envelope, IMessageResult outcome) {
+            Results.Add(outcome.Error?.Code ?? outcome.Value);
+            return Task.CompletedTask;
         }
     }
 }

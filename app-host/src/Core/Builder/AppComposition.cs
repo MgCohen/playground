@@ -1,9 +1,13 @@
 namespace AppHosting;
 
 using Microsoft.Extensions.DependencyInjection;
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TypeScan;
 
-// What an app adds in its one composition hook (App.Compose): its services and its operation descriptors.
+// What an app adds in its one composition hook (App.Compose): its services and its operations.
+// The operations come from three strategies: messages (each handled ICommand type of the type scan),
+// manual operations (AddOperations) and exposed methods (Expose).
 public sealed class AppComposition {
     internal AppComposition(IServiceCollection services) {
         Services = services;
@@ -32,6 +36,13 @@ public sealed class AppComposition {
     public AppComposition AddOperations(Action<OperationSet> describe) {
         ArgumentNullException.ThrowIfNull(describe);
         Services.AddSingleton<IOperationSource>(new InlineSource(describe));
+        return this;
+    }
+
+    // The assemblies of the type scan: the message integration finds the commands and their handlers there.
+    // The default is the assembly of the app class and the entry assembly.
+    public AppComposition ScanTypes(params Assembly[] assemblies) {
+        Services.AddTypeScan(TypeScopes.Of(assemblies));
         return this;
     }
 

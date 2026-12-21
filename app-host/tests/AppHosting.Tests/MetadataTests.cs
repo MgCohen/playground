@@ -7,16 +7,28 @@ public class MetadataTests {
     [Test]
     public async Task The_catalog_has_the_values_but_not_the_services() {
         await using var app = ProbeApp.On(new LocalHost()).Run();
-        var catalog = (IOperationCatalog)app.Provider.GetRequiredService<IOperationConverter>();
+        var operations = app.Provider.GetServices<IOperationConverter>().SelectMany(c => c.Operations).ToList();
 
-        var add = catalog.Operations.Single(o => o.Name == "calc/add");
-        var notes = catalog.Operations.Single(o => o.Name == "notes/add");
+        var add = operations.Single(o => o.Name == "calc/add");
+        var notes = operations.Single(o => o.Name == "notes/add");
 
         Assert.That(add.Description, Is.EqualTo("Adds two numbers."));
         Assert.That(add.Parameters.Select(p => (p.Name, p.Required)), Is.EqualTo(new[] { ("a", true), ("b", true) }));
         Assert.That(add.Parameters[0].Description, Is.EqualTo("The first number."));
         Assert.That(notes.Parameters.Select(p => (p.Name, p.Required)), Is.EqualTo(new[] { ("text", true), ("tags", false) }));
-        Assert.That(catalog.Operations.Single(o => o.Name == "notes/list").Parameters, Is.Empty);
+        Assert.That(operations.Single(o => o.Name == "notes/list").Parameters, Is.Empty);
+    }
+
+    [Test]
+    public async Task A_command_gives_its_key_values_description_and_result() {
+        await using var app = ProbeApp.On(new LocalHost()).Run();
+        var operations = app.Provider.GetServices<IOperationConverter>().SelectMany(c => c.Operations).ToList();
+
+        var ping = operations.Single(o => o.Name == "tests/ping");
+
+        Assert.That(ping.Description, Is.EqualTo("Answers with pong and the name."));
+        Assert.That(ping.Parameters.Select(p => (p.Name, p.Required)), Is.EqualTo(new[] { ("Name", true) }));
+        Assert.That(ping.Result, Is.EqualTo(typeof(Pong)));
     }
 
     [Test]
