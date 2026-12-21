@@ -10,18 +10,20 @@ using Microsoft.CodeAnalysis.Text;
 namespace AppHosting.Generators;
 
 // Writes AppHostRegistration.g.cs for a project with apphost.json:
-// - the hosts: each referenced assembly with [assembly: AppHostTarget(name, type)], filtered by "hosts";
+// - the hosts: each AppHost subclass in the referenced assemblies, filtered by "hosts";
 // - the composition: "services", "operations" and "expose", as typed calls.
-// A new host needs no change here: its project declares the attribute.
+// A new host needs no change here: it is a subclass of AppHost with a constructor (string[] args).
 [Generator(LanguageNames.CSharp)]
 public sealed class AppHostGenerator : IIncrementalGenerator {
     const string ManifestName = "apphost.json";
-    const string TargetAttribute = "AppHosting.AppHostTargetAttribute";
+    const string HostBase = "AppHosting.AppHost";
 
     static readonly DiagnosticDescriptor NotValid = Rule("APPHOST001", "The manifest is not valid", "{0}: {1}");
     static readonly DiagnosticDescriptor NoHost = Rule("APPHOST002", "A host is not referenced",
         "The host '{0}' in {1} is not in a referenced assembly. The referenced hosts are: {2}.");
     static readonly DiagnosticDescriptor NoType = Rule("APPHOST003", "A type is not found", "The type '{0}' in \"{1}\" of {2} is not found.");
+    static readonly DiagnosticDescriptor SameName = Rule("APPHOST005", "Two hosts have the same name",
+        "Two host classes have the name '{0}': {1}. Rename one of them.");
     static readonly DiagnosticDescriptor NoHosts = Rule("APPHOST004", "No host",
         "{0} selects no host. Reference a host project or package, for example AppHosting.Console.");
 
@@ -80,13 +82,21 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         output.AddSource("AppHostRegistration.g.cs", SourceText.From(code.ToString(), Encoding.UTF8));
     }
 
-    // Each [assembly: AppHostTarget(name, type)] in the referenced assemblies.
+    // Each host in the referenced assemblies: a public, concrete subclass of AppHosting.AppHost with a public
+    // constructor (string[] args), other parameters optional. Its name is the class name without "Host": WebHost is "Web".
+    // Only assemblies that reference AppHosting can have a host, so the others are not read.
     static List<(string Name, string Type)> ReferencedHosts(Compilation compilation) {
         var result = new List<(string, string)>();
+        var baseType = compilation.GetTypeByMetadataName(HostBase);
+        if (baseType is null) return result;
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols) {
-            foreach (var attribute in assembly.GetAttributes()) {
-                if (attribute.AttributeClass?.ToDisplayString() != TargetAttribute || attribute.ConstructorArguments.Length != 2) continue;
-                if (attribute.ConstructorArguments[0].Value is string name && attribute.ConstructorArguments[1].Value is INamedTypeSymbol type) {
+            if (!SymbolEqualityComparer.Default.Equals(assembly, baseType.ContainingAssembly) &&
+                !assembly.Modules.Any(module => module.ReferencedAssemblySymbols.Any(reference => SymbolEqualityComparer.Default.Equals(reference, baseType.ContainingAssembly)))) {
+                continue;
+            }
+            foreach (var type in Types(assembly.GlobalNamespace)) {
+                if (IsHost(type, baseType)) {
+                    var name = type.Name.EndsWith("Host", StringComparison.Ordinal) && type.Name.Length > 4 ? type.Name.Substring(0, type.Name.Length - 4) : type.Name;
                     result.Add((name, type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
                 }
             }
@@ -94,8 +104,31 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
         return result.OrderBy(host => host.Item1, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    static bool IsHost(INamedTypeSymbol type, INamedTypeSymbol baseType) {
+        if (type.IsAbstract || type.IsGenericType || type.DeclaredAccessibility != Accessibility.Public || type.ContainingType is not null) return false;
+        var inherits = false;
+        for (var current = type.BaseType; current is not null && !inherits; current = current.BaseType) {
+            inherits = SymbolEqualityComparer.Default.Equals(current, baseType);
+        }
+        return inherits && type.InstanceConstructors.Any(constructor =>
+            constructor.DeclaredAccessibility == Accessibility.Public &&
+            constructor.Parameters.Length >= 1 &&
+            constructor.Parameters[0].Type is IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_String } &&
+            constructor.Parameters.Skip(1).All(parameter => parameter.IsOptional));
+    }
+
+    static IEnumerable<INamedTypeSymbol> Types(INamespaceSymbol space) {
+        foreach (var type in space.GetTypeMembers()) yield return type;
+        foreach (var inner in space.GetNamespaceMembers()) {
+            foreach (var type in Types(inner)) yield return type;
+        }
+    }
+
     // No list: each referenced host. Else the listed hosts, in the order of the list.
     static List<(string Name, string Type)> SelectHosts(SourceProductionContext output, string path, IReadOnlyList<string>? listed, List<(string Name, string Type)> referenced) {
+        foreach (var group in referenced.GroupBy(host => host.Name, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1)) {
+            output.ReportDiagnostic(Diagnostic.Create(SameName, Location.None, group.Key, string.Join(", ", group.Select(host => host.Type))));
+        }
         var names = string.Join(", ", referenced.Select(host => host.Name));
         var result = new List<(string, string)>();
         if (listed is null) {

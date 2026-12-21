@@ -72,7 +72,7 @@ The API stays `AppBuilder`, `App` and `AppHost`. An earlier step added a static 
 
 There is one builder. A consumer changes it with steps (`WithStep`) and `With...` calls, not with a subclass of `AppBuilder`.
 
-The source generator `AppHosting.Generators` writes typed code from the manifest (a module initializer that calls `AppBuilder.Register` and `AppBuilder.AddComposition`). It finds the hosts by `[assembly: AppHostTarget(name, type)]` in the referenced assemblies, so a new host changes no build file. A host or a type that it cannot find is a build error (`APPHOST001` to `APPHOST004`), so nothing reads the manifest at run time. The registry in the static `AppBuilder` is static: one app for each process.
+The source generator `AppHosting.Generators` writes typed code from the manifest (a module initializer that calls `AppBuilder.Register` and `AppBuilder.AddComposition`). It finds the hosts in the referenced assemblies that reference AppHosting: each public, concrete `AppHost` subclass with a public constructor `(string[] args)`, named by its class name without `Host`. So a new host changes no build file and needs no attribute. A host or a type that it cannot find, or two hosts with one name, is a build error (`APPHOST001` to `APPHOST005`), so nothing reads the manifest at run time. The registry in the static `AppBuilder` is static: one app for each process.
 
 Spike limits: MSBuild reads the `"hosts"` list with a regular expression, because only MSBuild can add references. The generator reads the JSON with a small reader, because a `netstandard2.0` generator has no JSON library. The `-p:AppHostTargets` list reaches the generator as `AppHostTargetList`, with commas: a semicolon starts a comment in `.editorconfig`.
 
