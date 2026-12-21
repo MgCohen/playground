@@ -57,11 +57,19 @@ The API is `AppBuilder`, `App` and `AppHost`. `AppBuilder.Create(args)` selects 
 
 The host is selected in three layers:
 
-1. **Build:** the manifest `apphost.json` gives the hosts in the artifact. The build references only those host projects and writes one file into `obj` that registers them and the composition of the manifest. No manifest: all hosts. A publish can override it: `-p:AppHostTargets=Console`.
+1. **Build:** the manifest `apphost.json` gives the hosts in the artifact. `build/AppHosting.Entry.targets` references only those host projects. The source generator `AppHosting.Generators` reads the manifest and writes typed code that registers the hosts and the composition. No manifest: all hosts. A publish can override it: `-p:AppHostTargets=Console`.
 2. **Run:** the environment variable `APPHOST_HOST` selects the host to start. Set it one time in the deploy (Dockerfile, MCP client config, launch profile), not on each command. With one host in the artifact, it is optional.
 3. **Entry:** `AppBuilder.Create(args)` (the default app) or `AppBuilder<TApp>.Create(args)` selects the host. The app and the library do not know which host runs.
 
 The builder does not guess. If the artifact has several hosts and `APPHOST_HOST` is missing, or names a host that is not in the artifact, the app writes the hosts that it has and exits with code 2.
+
+A host declares itself in its own project, and the build files name no host:
+
+```csharp
+[assembly: AppHostTarget("Web", typeof(WebHost))]
+```
+
+A new host is a new project `AppHosting.<Name>` with this attribute and a constructor `(string[] args)`. Nothing else changes. If the manifest names a host or a type that the build cannot find, the generator stops the build with an error (`APPHOST002`, `APPHOST003`).
 
 A holder of the app (Unity shell, test) uses `LocalHost` in code and needs only the app:
 
@@ -92,10 +100,11 @@ transport → host subclass ───────┤
 
 | Folder | Content |
 |---|---|
-| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, `HostOption`, `DefaultApp`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
+| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, `HostOption`, `DefaultApp`, `AppHostTargetAttribute`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
 | `src/AppHosting.Console/` | `ConsoleHost`: `ConsoleCommand` (parse), `ConsoleOutput` (write) |
 | `src/AppHosting.Pipe/` | `PipeHost`: `PipeProtocol` (JSON lines) |
 | `src/AppHosting.Web/` | `WebHost`: `OperationEndpoints` (minimal API) |
+| `src/AppHosting.Generators/` | The source generator: `apphost.json` and the host attributes to typed registration code |
 | `src/AppHosting.Mcp/` | `McpHost`: `McpTools` (official C# MCP SDK) |
 | `samples/Calculator/` | `Core/` (the library source, no AppHost) and three apps, one project each: `Default/`, `Minimal/`, `Full/` |
 | `tests/` | One test class for each concern; each host runs the same sample |

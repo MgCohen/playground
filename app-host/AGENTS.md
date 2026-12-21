@@ -14,6 +14,8 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 - `App` has the lifecycle and one `SendAsync` that forwards to the host. It has no routing.
 - The base `AppHost` holds all routing. A host subclass adds only its transport, through `Channel`: it never calls the converter or the bus.
 - The host is selected in three layers: the manifest `apphost.json` at build time (the hosts in the artifact), `APPHOST_HOST` at run time (the host to start), and `AppBuilder.Create(args)` (the agnostic entry). `Program.cs` is one line. The API is `AppBuilder`, `App`, `AppHost`: do not add a new entry type. Do not infer the host from the input.
+- A host declares itself with `[assembly: AppHostTarget(name, type)]`. Do not name a host in the build files or the generator.
+- Generate code with the source generator `AppHosting.Generators`, not with MSBuild tasks. The targets file only adds references.
 - Each host has its own folder and project. Its parts are internal services of that project, so the host class stays small.
 - A library needs no reference to AppHost. A descriptor binds it. The samples share the library source `samples/Calculator/Core/`; each sample is one project.
 - AppHost adds no behavior to a library. A sample exposes only library methods; its extra parts are infrastructure.

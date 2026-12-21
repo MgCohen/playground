@@ -53,7 +53,7 @@ The core is about 1,500 lines. Each host class is 30 to 60 lines; all source wit
 
 The host is selected in three layers. This follows prior art: Microsoft's MCP sample (one entry, `--http` or the `UseHttp` variable), AWS Lambda hosting (one app, the host comes from the environment) and ASP.NET Core hosting startup assemblies (a variable at deploy time).
 
-- Build: the manifest `apphost.json` gives the hosts of the artifact. `build/AppHosting.Entry.targets` reads it at evaluation (so restore sees the host references), references only those host projects, and writes a module initializer into `obj` that registers them in `AppBuilder`. `-p:AppHostTargets=Console` overrides it. A console-only artifact has no ASP.NET Core or MCP files.
+- Build: the manifest `apphost.json` gives the hosts of the artifact. `build/AppHosting.Entry.targets` reads only the `"hosts"` list at evaluation (restore must see the references) and references those host projects by the convention `AppHosting.<Name>`. It names no host. `-p:AppHostTargets=Console` overrides the list. A console-only artifact has no ASP.NET Core or MCP files.
 - Run: `APPHOST_HOST` selects the host. It is set one time in the deploy (Dockerfile, MCP client config, launch profile), not on each command.
 - Entry: `Program.cs` is one line, `AppBuilder<TApp>.Create(args).Run()`. `Create` selects the host. It does not infer the host from the input. Several hosts and no variable, or an unknown name, is an error with exit code 2.
 - A holder of the app (Unity shell, test) uses `LocalHost` in code.
@@ -72,8 +72,8 @@ The API stays `AppBuilder`, `App` and `AppHost`. An earlier step added a static 
 
 There is one builder. A consumer changes it with steps (`WithStep`) and `With...` calls, not with a subclass of `AppBuilder`.
 
-The build writes typed code from the manifest (a module initializer that calls `AppBuilder.Register` and `AppBuilder.AddComposition`), so nothing reads the manifest at run time. The registry in the static `AppBuilder` is static: one app for each process.
+The source generator `AppHosting.Generators` writes typed code from the manifest (a module initializer that calls `AppBuilder.Register` and `AppBuilder.AddComposition`). It finds the hosts by `[assembly: AppHostTarget(name, type)]` in the referenced assemblies, so a new host changes no build file. A host or a type that it cannot find is a build error (`APPHOST001` to `APPHOST004`), so nothing reads the manifest at run time. The registry in the static `AppBuilder` is static: one app for each process.
 
-Spike limit: MSBuild reads the `"hosts"` list with a regular expression at evaluation (restore must see the host references). An inline build task reads the rest. The own repository can use a source generator on `apphost.json` (it also gives the SDK-integrated level: find handler types at build), and ship the import as an MSBuild SDK (`<Project Sdk="AppHosting.Sdk">`).
+Spike limits: MSBuild reads the `"hosts"` list with a regular expression, because only MSBuild can add references. The generator reads the JSON with a small reader, because a `netstandard2.0` generator has no JSON library. The `-p:AppHostTargets` list reaches the generator as `AppHostTargetList`, with commas: a semicolon starts a comment in `.editorconfig`.
 
-Open: in the own repository, ship the targets file in a NuGet package (`build/` folder) or as a `dotnet new` template.
+Open: in the own repository, ship the targets file in the `build/` folder of a NuGet package (or as an MSBuild SDK), with package references in place of project paths, and the generator in its `analyzers/` folder.

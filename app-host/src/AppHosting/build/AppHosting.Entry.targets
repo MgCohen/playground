@@ -1,102 +1,42 @@
 <Project>
   <!--
-    Makes an app project an entry. Import this file at the end of the project.
-    The manifest apphost.json, next to the project:
-      {
-        "hosts": ["Console", "Web"],                     the hosts in the artifact (none: all hosts)
-        "services": ["My.Lib.Clock"],                    singletons to register
-        "operations": ["My.App.MyOperations"],           descriptors (IOperationSource or [Operation] classes)
-        "expose": { "calc": "My.Lib.Calculator" }        each public method of the type is an operation of the group
-      }
-    A publish can override the hosts: -p:AppHostTargets=Console
-    The build references only those host projects and writes one file that registers the hosts and the
-    composition in AppBuilder, as typed code. Program.cs stays one line: return await AppBuilder.Create(args).Run();
-    At run time, APPHOST_HOST selects the host. With one host, it is optional.
+    Makes an app project an entry. Import it at the end of the project. It names no host.
+    - The source generator (AppHosting.Generators) reads apphost.json and writes the host registration
+      and the composition as typed code. It finds the hosts by their [assembly: AppHostTarget] attribute.
+    - This file adds only what the compiler cannot add: the references to the host projects of the manifest.
+      A host is the project AppHosting.<Name>. No "hosts" in the manifest: each host project.
+      A publish can override the list: -p:AppHostTargets=Console
+    A new host is a new project AppHosting.<Name> with the attribute. This file does not change.
+    In a NuGet package, this file goes in build/ and the references become package references.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
-    <AppHostHostsDir>$(MSBuildThisFileDirectory)../../</AppHostHostsDir>
-    <!-- Read at evaluation, so that restore sees the host references. -->
+    <AppHostSourceDir>$(MSBuildThisFileDirectory)../../</AppHostSourceDir>
+    <!-- Read at evaluation, so that restore sees the references: only the "hosts" list. -->
     <_AppHostJson Condition="Exists('$(AppHostManifest)')">$([System.IO.File]::ReadAllText('$(AppHostManifest)'))</_AppHostJson>
     <_AppHostList Condition="'$(AppHostTargets)' == '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_AppHostJson)', '&quot;hosts&quot;\s*:\s*\['))">$([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostJson)', '(?s)^.*"hosts"\s*:\s*\[([^\]]*)\].*$', '$1'))</_AppHostList>
     <AppHostTargets Condition="'$(AppHostTargets)' == '' and '$(_AppHostList)' != ''">$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostList)', '[\s"]', '').Replace(',', ';'))))</AppHostTargets>
-    <AppHostTargets Condition="'$(AppHostTargets)' == ''">Console;Pipe;Web;Mcp</AppHostTargets>
+    <!-- For the generator, with commas: a semicolon starts a comment in .editorconfig. -->
+    <AppHostTargetList>$(AppHostTargets.Replace(';', ','))</AppHostTargetList>
   </PropertyGroup>
 
   <ItemGroup>
-    <AppHostTarget Include="$(AppHostTargets)" />
-    <ProjectReference Include="@(AppHostTarget->'$(AppHostHostsDir)AppHosting.%(Identity)/AppHosting.%(Identity).csproj')" />
-    <None Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
+    <AdditionalFiles Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
+    <CompilerVisibleProperty Include="AppHostTargetList" />
+    <ProjectReference Include="$(AppHostSourceDir)AppHosting.Generators/AppHosting.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <UsingTask TaskName="AppHostWriteRegistrationTask" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
-    <ParameterGroup>
-      <Manifest ParameterType="System.String" Required="true" />
-      <Hosts ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
-      <OutputFile ParameterType="System.String" Required="true" />
-    </ParameterGroup>
-    <Task>
-      <Using Namespace="System.Linq" />
-      <Using Namespace="System.Text" />
-      <Using Namespace="System.Xml" />
-      <Using Namespace="System.Xml.Linq" />
-      <Using Namespace="System.Runtime.Serialization.Json" />
-      <Code Type="Fragment" Language="cs"><![CDATA[
-        string Name(string type) => "global::" + type.Trim();
-        string Text(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
-        var compose = new List<string>();
-        if (System.IO.File.Exists(Manifest)) {
-            try {
-                // The JSON reader of netstandard gives the JSON as XML: an object member is an element, an array has item elements.
-                var bytes = System.IO.File.ReadAllBytes(Manifest);
-                XElement root;
-                using (var reader = JsonReaderWriterFactory.CreateJsonReader(bytes, XmlDictionaryReaderQuotas.Max)) root = XElement.Load(reader);
-                IEnumerable<string> Items(string name) => root.Element(name)?.Elements().Select(e => e.Value) ?? Enumerable.Empty<string>();
-                foreach (var type in Items("services"))
-                    compose.Add("global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<" + Name(type) + ">(app.Services);");
-                foreach (var type in Items("operations"))
-                    compose.Add("app.AddOperations<" + Name(type) + ">();");
-                foreach (var group in root.Element("expose")?.Elements() ?? Enumerable.Empty<XElement>())
-                    compose.Add("app.Expose<" + Name(group.Value) + ">(" + Text(group.Name.LocalName) + ");");
-            } catch (Exception e) when (e is XmlException || e is System.Runtime.Serialization.SerializationException) {
-                Log.LogError("The manifest " + Manifest + " is not valid: " + e.Message);
-                return false;
-            }
-        }
-        var hosts = string.Join(", ", Hosts.Select(h => "new global::AppHosting.HostOption(" + Text(h.ItemSpec) + ", a => new global::AppHosting.Hosts." + h.ItemSpec + "Host(a))"));
-        var code = new StringBuilder()
-            .AppendLine("// Written by AppHosting.Entry.targets from the manifest. Do not edit.")
-            .AppendLine("#pragma warning disable CA2255")
-            .AppendLine("file static class AppHostRegistration {")
-            .AppendLine("    [global::System.Runtime.CompilerServices.ModuleInitializer]")
-            .AppendLine("    internal static void Register() {")
-            .AppendLine("        global::AppHosting.AppBuilder.Register(" + hosts + ");");
-        if (compose.Count > 0) {
-            code.AppendLine("        global::AppHosting.AppBuilder.AddComposition(static app => {");
-            foreach (var line in compose) code.AppendLine("            " + line);
-            code.AppendLine("        });");
-        }
-        code.AppendLine("    }").AppendLine("}");
-        var text = code.ToString();
-        if (!System.IO.File.Exists(OutputFile) || System.IO.File.ReadAllText(OutputFile) != text) {
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(OutputFile));
-            System.IO.File.WriteAllText(OutputFile, text);
-        }
-      ]]></Code>
-    </Task>
-  </UsingTask>
+  <!-- The hosts of the manifest. A name with no project is left out: the generator then reports it. -->
+  <ItemGroup Condition="'$(AppHostTargets)' != ''">
+    <_AppHostTarget Include="$(AppHostTargets)" />
+    <_AppHostProject Include="@(_AppHostTarget->'$(AppHostSourceDir)AppHosting.%(Identity)/AppHosting.%(Identity).csproj')" />
+    <ProjectReference Include="@(_AppHostProject->Exists())" />
+  </ItemGroup>
 
-  <Target Name="AppHostWriteRegistration" BeforeTargets="CoreCompile">
-    <Error Condition="!Exists('$(AppHostHostsDir)AppHosting.%(AppHostTarget.Identity)/AppHosting.%(AppHostTarget.Identity).csproj')"
-           Text="The host '%(AppHostTarget.Identity)' in $(AppHostManifest) does not exist. The hosts are: Console, Pipe, Web, Mcp." />
-    <AppHostWriteRegistrationTask Manifest="$(AppHostManifest)" Hosts="@(AppHostTarget)" OutputFile="$(IntermediateOutputPath)AppHostRegistration.g.cs" />
-  </Target>
-
-  <Target Name="AppHostAddRegistration" BeforeTargets="CoreCompile" AfterTargets="AppHostWriteRegistration">
-    <ItemGroup>
-      <Compile Include="$(IntermediateOutputPath)AppHostRegistration.g.cs" />
-      <FileWrites Include="$(IntermediateOutputPath)AppHostRegistration.g.cs" />
-    </ItemGroup>
-  </Target>
+  <!-- No list: each host project. -->
+  <ItemGroup Condition="'$(AppHostTargets)' == ''">
+    <ProjectReference Include="$(AppHostSourceDir)AppHosting.*/AppHosting.*.csproj"
+                      Exclude="$(AppHostSourceDir)AppHosting.Generators/AppHosting.Generators.csproj" />
+  </ItemGroup>
 </Project>
