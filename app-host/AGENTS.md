@@ -15,12 +15,13 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 - The base `AppHost` holds all routing. A host subclass adds only its transport, through `Channel`: it never calls the converter or the bus.
 - The host is selected in three layers: the manifest `apphost.json` at build time (the hosts in the artifact), `APPHOST_HOST` at run time (the host to start), and `AppBuilder.Create(args)` (the agnostic entry). `Program.cs` is one line. The API is `AppBuilder`, `App`, `AppHost`: do not add a new entry type. Do not infer the host from the input.
 - A host is a public, concrete `AppHost` subclass; its name is the class name without `Host`. The generator finds it. It reads the command line in `Configure(string[] args)` (abstract); its constructor is free for its own parts and needs no required parameter. Do not name a host in the build files or the generator.
-- Generate code with the source generator `AppHosting.Generators`, not with MSBuild tasks. The targets file only adds references.
+- Generate code with the source generator (`src/Generators/`), not with MSBuild tasks. The targets file only adds references.
 - Each host has its own folder and project. Its parts are internal services of that project, so the host class stays small.
 - A library needs no reference to AppHost. A descriptor binds it. The samples share the library source `samples/Calculator/Core/`; each sample is one project.
 - AppHost adds no behavior to a library. A sample exposes only library methods; its extra parts are infrastructure.
 - Each default is a choice: register it with `TryAdd` after the app steps. The container (`WithContainer`) and the scope (`SendAsync(..., scope)`) are choices too.
-- One copy of each shared piece in `src/AppHosting/`: the command line parser, the name rule, the binder, the JSON forms, the error map, the stop signals. A host does not repeat them.
+- Layout: `src/Core/` (folders by concern: `Apps/`, `Builder/`, `Hosting/`, `Operations/`, `Messages/`), `src/Hosts/<Name>/`, `src/Generators/`. Short folder and project names; assembly names keep the prefix `AppHosting.`. One type for each file; split a big class into partial files by concern.
+- One copy of each shared piece in `src/Core/`: the command line parser, the name rule, the binder, the JSON forms, the error map, the stop signals. A host does not repeat them.
 - Keep the concepts and names of `vsa-template` unless the findings say why.
 
 ## Stack

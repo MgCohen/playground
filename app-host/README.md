@@ -57,7 +57,7 @@ The API is `AppBuilder`, `App` and `AppHost`. `AppBuilder.Create(args)` selects 
 
 The host is selected in three layers:
 
-1. **Build:** the manifest `apphost.json` gives the hosts in the artifact. `build/AppHosting.Entry.targets` references only those host projects. The source generator `AppHosting.Generators` reads the manifest and writes typed code that registers the hosts and the composition. No manifest: all hosts. A publish can override it: `-p:AppHostTargets=Console`.
+1. **Build:** the manifest `apphost.json` gives the hosts in the artifact. `build/AppHosting.Entry.targets` references only those host projects. The source generator (`src/Generators/`) reads the manifest and writes typed code that registers the hosts and the composition. No manifest: all hosts. A publish can override it: `-p:AppHostTargets=Console`.
 2. **Run:** the environment variable `APPHOST_HOST` selects the host to start. Set it one time in the deploy (Dockerfile, MCP client config, launch profile), not on each command. With one host in the artifact, it is optional.
 3. **Entry:** `AppBuilder.Create(args)` (the default app) or `AppBuilder<TApp>.Create(args)` selects the host. The app and the library do not know which host runs.
 
@@ -74,7 +74,7 @@ public class WebHost : AppHost {
 
 The compiler requires `Configure`. The generator writes `new WebHost()`, so a host needs a public constructor with no required parameter; if it has none, the generator stops the build (`APPHOST006`). `LocalHost` is in the core assembly, so it is never a deploy host. In code, give the command line to the builder: `AppBuilder<MyApp>.WithHost(new WebHost(), args)`.
 
-A new host is a new project `AppHosting.<Name>` with such a class. Nothing else changes. If the manifest names a host or a type that the build cannot find, the generator stops the build with an error (`APPHOST002`, `APPHOST003`).
+A new host is a new project `src/Hosts/<Name>/<Name>.csproj` with such a class. Nothing else changes. If the manifest names a host or a type that the build cannot find, the generator stops the build with an error (`APPHOST002`, `APPHOST003`).
 
 A holder of the app (Unity shell, test) uses `LocalHost` in code and needs only the app:
 
@@ -103,16 +103,30 @@ transport → host subclass ───────┤
 
 ## Projects
 
-| Folder | Content |
-|---|---|
-| `src/AppHosting/` | Core: app, builder, base host, `LocalHost`, `HostLoop`, `HostOption`, `DefaultApp`, the entry build file `build/AppHosting.Entry.targets`, operations, descriptors, bus, and the shared parser, names, binder, JSON, errors, signals |
-| `src/AppHosting.Console/` | `ConsoleHost`: `ConsoleCommand` (parse), `ConsoleOutput` (write) |
-| `src/AppHosting.Pipe/` | `PipeHost`: `PipeProtocol` (JSON lines) |
-| `src/AppHosting.Web/` | `WebHost`: `OperationEndpoints` (minimal API) |
-| `src/AppHosting.Generators/` | The source generator: `apphost.json` and the `AppHost` subclasses to typed registration code |
-| `src/AppHosting.Mcp/` | `McpHost`: `McpTools` (official C# MCP SDK) |
-| `samples/Calculator/` | `Core/` (the library source, no AppHost) and three apps, one project each: `Default/`, `Minimal/`, `Full/` |
-| `tests/` | One test class for each concern; each host runs the same sample |
+Folders have short names. Each assembly keeps the prefix `AppHosting.`, because a package needs a unique name.
+
+```text
+src/
+  Core/                 AppHosting.dll
+    Apps/               App, AppState, IApp, DefaultApp, AppStop
+    Builder/            AppBuilder<TApp>, AppBuilder (registry), AppComposition, ICompositionStep, HostOption
+    Hosting/            AppHost (base + routing), LocalHost, IOperationChannel, HostLoop, StopSignals, CommandLine
+    Operations/         Operation, converter, catalog, names, binder, JSON
+      Descriptors/      IOperationSource, OperationSet, attributes, OperationCall, DescriptorConverter
+    Messages/           IMessage, Result, IHandler, IBus, Bus, Envelope, Errors
+      Stages/           IBeforeCall, IValidation, IAfterCall, Validator
+    build/              AppHosting.Entry.targets (MSBuild: the host references)
+  Generators/           AppHosting.Generators.dll: apphost.json to typed code
+  Hosts/
+    Console/            AppHosting.Console.dll: ConsoleHost, ConsoleCommand, ConsoleOutput
+    Pipe/               AppHosting.Pipe.dll: PipeHost, PipeProtocol
+    Web/                AppHosting.Web.dll: WebHost, OperationEndpoints
+    Mcp/                AppHosting.Mcp.dll: McpHost, McpTools
+samples/Calculator/     Core/ (library source) and three apps: Default/, Minimal/, Full/
+tests/                  One test class for each concern; each host runs the same sample
+```
+
+The builder folder is `Builder/`, not `Build/`: on Windows and macOS, `Build/` and the MSBuild folder `build/` are the same folder.
 
 ## Run
 
@@ -126,6 +140,10 @@ APPHOST_HOST=web dotnet run --project samples/Calculator/Full -- --urls http://l
 APPHOST_HOST=mcp dotnet run --project samples/Calculator/Full                                   # MCP over stdio
 dotnet publish samples/Calculator/Default -o out/console -p:AppHostTargets=Console            # a console-only artifact
 ```
+
+## Operation providers
+
+The ways to provide operations, and a proposal to clean them: [docs/operations.md](docs/operations.md).
 
 ## Spike findings
 
