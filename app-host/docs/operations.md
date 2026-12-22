@@ -63,6 +63,23 @@ Both use `OperationSet` and become `OperationCall` messages, so the same stages 
 
 The binding is the same for both: a parameter of a service type comes from the scope, a `CancellationToken` is the cancel of the call, and each other parameter is an operation value.
 
+## An app with its own container
+
+A VSA app can compose in the AppHost container (one container, one bus). It can also keep its own container and ignore the host. For that case, the plumbing stays in AppHost: the app gives only its service provider.
+
+```csharp
+var vsa = VsaApp.Build();                                          // its own container, serializer and bus
+return await AppBuilder.Create(args).WithStep(app => app.AddGateway(vsa.Services)).Run();
+```
+
+```text
+host → Operation → AppHost routing → gateway → serializer and bus of the app → handler
+```
+
+- The gateway is an AppHost class. It reads `ISerializer`, `TypesOf` and `Bus` from the given provider. The app writes no AppHost code.
+- The stages of the app run. The AppHost stages do not run for these calls.
+- Status: proposal, not built.
+
 ## Open questions
 
 1. One verb for each strategy in the manifest, `App.Compose` and the builder: `Expose`, `AddDescriptor`, `AddMessages`?
