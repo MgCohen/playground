@@ -4,7 +4,7 @@ Read `README.md` first. The plan is the Claude Doc "AppHost: analysis and spike 
 
 ## Status
 
-Spike. After the spike: domain model, then a move to its own repo. `vsa-template` and Umpire will consume it.
+A record. Do not change this folder. The maintained code is in `ABox-labs/apphost`, and the shared libraries are in `ABox-labs/core`.
 
 ## Rules
 

@@ -18,4 +18,4 @@ A repository for small tools, spikes and experiments. Each project is one folder
 | `doc-kit/` | One simple look for document blocks (tree, columns, graph, stack, folds). Notion export and artifact render. Spike done |
 | `session-orchestrator/` | A local supervisor for many Claude Code sessions: one writer for each session, free-text decisions, stacked default PRs |
 | `block-store/` | A spike of a Notion-like store with no editor: block documents, collections, templates, HTTP API. C# and Blazor |
-| `app-host/` | A host-agnostic entry point for any app or library: app builder, app lifecycle, selectable host (console, pipe, web, MCP, local), operation descriptors. Spike |
+| `app-host/` | A host-agnostic entry point for any app or library: app builder, app lifecycle, selectable host (console, pipe, web, MCP, local), operation descriptors. Spike, a record: the code moved to `ABox-labs/apphost` and `ABox-labs/core` |

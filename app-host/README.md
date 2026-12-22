@@ -1,5 +1,7 @@
 # AppHost
 
+**This spike is a record. The maintained code is in [ABox-labs/apphost](https://github.com/ABox-labs/apphost), and the shared libraries are in [ABox-labs/core](https://github.com/ABox-labs/core).** Make each change there.
+
 A spike of a host-agnostic entry point for any app or library. Select a host (console, pipe, web, MCP, local), bind the operations with a descriptor, add your services, and run. The library does not change.
 
 The plan and the design decisions: [AppHost: analysis and spike plan](https://claude.ai/artifact/Jzfr5sivM1wZuSxzEUQtQb). The source of the design is the host and app builder of `vsa-template` (`src/framework/Kernel`, `src/framework/Hosts`).
