@@ -64,12 +64,19 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return this;
     }
 
-    public AppBuilder<TApp> WithOperations<TSource>() where TSource : class => WithStep(new Step(app => app.AddOperations<TSource>()));
+    // The same verbs as AppComposition, so the minimal level needs no lambda.
+    public AppBuilder<TApp> Expose<TTarget>(string? group = null) where TTarget : class =>
+        WithStep(new Step(app => app.Expose<TTarget>(group)));
 
-    public AppBuilder<TApp> WithOperations(Action<OperationSet> describe) {
-        ArgumentNullException.ThrowIfNull(describe);
-        return WithStep(new Step(app => app.AddOperations(describe)));
-    }
+    public AppBuilder<TApp> AddDescriptor<TDescriptor>() where TDescriptor : class, IOperationSource =>
+        WithStep(new Step(app => app.AddDescriptor<TDescriptor>()));
+
+    public AppBuilder<TApp> AddOperation(string name, Delegate run) => WithStep(new Step(app => app.AddOperation(name, run)));
+
+    public AppBuilder<TApp> AddOperation(string name, string? description, Delegate run, Effect effect = Effect.Write) =>
+        WithStep(new Step(app => app.AddOperation(name, description, run, effect)));
+
+    public AppBuilder<TApp> ScanTypes(params Assembly[] assemblies) => WithStep(new Step(app => app.ScanTypes(assemblies)));
 
     public AppBuilder<TApp> WithApp(Func<TApp> factory) {
         create = factory ?? throw new ArgumentNullException(nameof(factory));
@@ -107,7 +114,8 @@ public sealed class AppBuilder<TApp> where TApp : App {
         services.TryAddSingleton(host.ReadArguments());
         services.TryAddSingleton<AppStop>();
         if (services.LastOrDefault(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf)?.ImplementationInstance is not TypesOf types) {
-            services.AddTypeScan(TypeScopes.Default(typeof(TApp)));
+            var scan = services.LastOrDefault(d => d.ImplementationInstance is ScanList)?.ImplementationInstance as ScanList;
+            services.AddTypeScan(scan is null ? TypeScopes.Default(typeof(TApp)) : TypeScopes.Of(scan.Assemblies));
             types = (TypesOf)services.Last(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf).ImplementationInstance!;
         }
         services.AddSerializer(types);

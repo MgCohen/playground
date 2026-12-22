@@ -94,7 +94,7 @@ public class GatewayTests {
             .Run();
         using var http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
-        var pong = await http.PostAsJsonAsync("/api/tests/ping", new { name = "bo" });
+        var pong = await http.GetAsync("/api/tests/ping?name=bo");
 
         Assert.That((await pong.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("text").GetString(), Is.EqualTo("pong bo"));
         Assert.That(inner.GetRequiredService<InnerCalls>().Names, Is.EqualTo(new[] { "bo" }));

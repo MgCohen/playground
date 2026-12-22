@@ -28,7 +28,7 @@ public class SwapTests {
         var host = new ScopeHost();
         await using var app = ProbeApp.On(host)
             .WithServices(services => services.AddScoped<Counter>())
-            .WithOperations(set => set.Add("count/next", (Counter counter) => ++counter.Value))
+            .AddOperation("count/next", (Counter counter) => ++counter.Value)
             .Run();
         using var scope = app.Provider.CreateScope();
 
@@ -76,6 +76,21 @@ public class SwapTests {
         Assert.That(add.Value, Is.EqualTo(3d));
         Assert.That(noAdd.Error?.Code, Is.EqualTo(Errors.NotFound));
         Assert.That(pong.Value, Is.EqualTo(new Pong("pong bo")));
+    }
+
+    [Test]
+    public async Task Each_ScanTypes_call_adds_assemblies_and_turns_off_the_default() {
+        await using var other = ProbeApp.On(new LocalHost()).ScanTypes(typeof(Calculator.Full.CalculatorApp).Assembly).Run();
+        await using var both = ProbeApp.On(new LocalHost())
+            .ScanTypes(typeof(Calculator.Full.CalculatorApp).Assembly)
+            .ScanTypes(typeof(Ping).Assembly)
+            .Run();
+
+        var missing = await other.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
+        var found = await both.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
+
+        Assert.That(missing.Error?.Code, Is.EqualTo(Errors.NotFound));
+        Assert.That(found.Value, Is.EqualTo(new Pong("pong bo")));
     }
 
     [Test]

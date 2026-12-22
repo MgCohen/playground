@@ -11,7 +11,7 @@ namespace AppHosting.Generators;
 
 // Writes AppHostRegistration.g.cs for a project with apphost.json:
 // - the hosts: each public, concrete AppHost subclass in the referenced host assemblies, filtered by "hosts";
-// - the composition: "services", "operations" and "expose", as typed calls.
+// - the composition: "services", "descriptors", "scan" and "expose", as typed calls.
 // A new host needs no change here: it is a subclass of AppHost.
 [Generator(LanguageNames.CSharp)]
 public sealed class AppHostGenerator : IIncrementalGenerator {
@@ -59,8 +59,11 @@ public sealed class AppHostGenerator : IIncrementalGenerator {
             if (Type(output, compilation, name, "services", path) is { } type)
                 compose.Add($"global::Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<{type}>(app.Services);");
         }
-        foreach (var name in manifest.Operations) {
-            if (Type(output, compilation, name, "operations", path) is { } type) compose.Add($"app.AddOperations<{type}>();");
+        foreach (var name in manifest.Descriptors) {
+            if (Type(output, compilation, name, "descriptors", path) is { } type) compose.Add($"app.AddDescriptor<{type}>();");
+        }
+        foreach (var name in manifest.Scan) {
+            compose.Add($"app.ScanTypes(global::System.Reflection.Assembly.Load({Literal(name)}));");
         }
         foreach (var pair in manifest.Expose) {
             if (Type(output, compilation, pair.Value, "expose", path) is { } type) compose.Add($"app.Expose<{type}>({Literal(pair.Key)});");

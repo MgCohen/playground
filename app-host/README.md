@@ -29,7 +29,7 @@ An app is one project: a manifest, one line in `Program.cs`, and the classes tha
 return await AppBuilder.Create(args).Run();
 ```
 
-Each public method of an exposed type is an operation: `calc/add`, `notes/all`. The manifest can also list `"services"` (singletons) and `"operations"` (descriptor types). The build writes typed code from the manifest, so nothing reads the manifest at run time.
+Each public method of an exposed type is an operation: `calc/add`, `notes/all`. The manifest can also list `"services"` (singletons), `"descriptors"` (descriptor types) and `"scan"` (assemblies with commands). The build writes typed code from the manifest, so nothing reads the manifest at run time.
 
 **Minimal** (`samples/Calculator/Minimal/`): the same manifest, and one change to the builder (here: the logs go to the standard error):
 
@@ -44,8 +44,9 @@ return await AppBuilder.Create(args)
 ```csharp
 public class CalculatorApp : App {
     protected override void Compose(AppComposition app) {
-        app.Services.AddSingleton<Calculator>().AddSingleton<IAfterCall, CallLog>();
-        app.AddOperations<CalculatorOperations>();   // a descriptor: it maps library methods to operations
+        app.Services.AddSingleton<Calculator>().AddSingleton<NoteBook>();
+        app.AddDescriptor<CalculatorOperations>()   // a descriptor: it maps library methods to operations
+            .Expose<NotesOperations>();             // the [Operation] methods of an app class
     }
     protected override void OnStart() => ...;
 }
@@ -53,7 +54,7 @@ public class CalculatorApp : App {
 return await AppBuilder<CalculatorApp>.Create(args).WithServices(...).Run();
 ```
 
-The API is `AppBuilder`, `App` and `AppHost`. `AppBuilder.Create(args)` selects the host (below) and adds the composition of the manifest. There is one builder: change it with steps and `With...` calls, not with a subclass. AppHost adds no behavior to the library: the operations are the library methods.
+The API is `AppBuilder`, `App` and `AppHost`. `AppBuilder.Create(args)` selects the host (below) and adds the composition of the manifest. There is one builder: change it with steps and `With...` calls, not with a subclass. The builder has the same operation verbs as `App.Compose`, so `AppBuilder.Create(args).Expose<Calculator>("calc").Run()` needs no lambda. AppHost adds no behavior to the library: the operations are the library methods.
 
 The host is selected in three layers:
 
@@ -115,7 +116,7 @@ src/
     Apps/               App, AppState, IApp, DefaultApp, AppStop
     Builder/            AppBuilder<TApp>, AppBuilder (registry), AppComposition, ICompositionStep, HostOption
     Hosting/            AppHost (base + routing), LocalHost, IOperationChannel, HostLoop, StopSignals, CommandLine
-    Operations/         Operation, IOperationConverter, OperationInfo, names, binder, JSON, Errors
+    Operations/         Operation, IOperationConverter, OperationInfo, names, JSON, Errors
       Commands/         MessageConverter (message integration)
       Gateways/         GatewayConverter (an app with its own container)
       Descriptors/      IOperationSource, OperationSet, attributes, OperationCall, DescriptorConverter

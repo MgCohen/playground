@@ -1,6 +1,6 @@
 # Spike findings
 
-The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 60 tests pass: each host, the host selection, the lifecycle, the metadata, the message integration, the gateway, and each swap (container, scope, converter, stages).
+The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 63 tests pass: each host, the host selection, the lifecycle, the metadata, the message integration, the gateway, and each swap (container, scope, converter, stages).
 
 ## What moved, and how it changed
 
@@ -14,7 +14,7 @@ The spike runs one plain library (`samples/Calculator`) on five hosts with one d
 | `Operation`, `IOperationConverter` | One converter for each operation strategy; the routing reads all of them | 30 |
 | `RequestConverter` (PR 681: `ISerializer`) | `MessageConverter` on the shared serializer | 60 |
 | Bus, pipeline, contracts, serializer, type scan | Copied to `libraries/` (see `libraries/README.md`) | about 3,500 |
-| `RequestBinder`, `HttpValues` | One `ValueBinder` (text and JSON) and `OperationJson` | 126 |
+| `RequestBinder`, `HttpValues` | The serializer binds all values; `OperationJson` has the JSON forms | 90 |
 | `HostArguments`, `CommandLine`, tool line parse | One `CommandLine` parser | 40 |
 | `AppSignals` + SIGTERM in each host | One `StopSignals` | 37 |
 | Error to exit code and to HTTP status | One `Errors` map | 26 |
@@ -64,7 +64,7 @@ Rejected: a flag on each command, an inference from the input, and one entry pro
 
 An app is one project with a manifest and a one-line `Program.cs`. Three levels of use, each on the same library source (`samples/Calculator/Core/`; each sample is one project that compiles it):
 
-- Default: no class. The manifest exposes library types (`"expose"`: each public method is an operation), and can list `"services"` and `"operations"` (descriptor types). `AppBuilder.Create(args).Run()` runs `DefaultApp`.
+- Default: no class. The manifest exposes library types (`"expose"`: each public method is an operation), and can list `"services"`, `"descriptors"` and `"scan"`. `AppBuilder.Create(args).Run()` runs `DefaultApp`.
 - Minimal: the same, plus one change to the builder: `AppBuilder.Create(args).WithServices(...)`. No class.
 - Full: your `App` class (composition and lifecycle hooks), descriptors, and infrastructure such as a pipeline stage. `AppBuilder<TApp>.Create(args)`.
 

@@ -14,7 +14,7 @@ public class LifecycleTests {
     [Test]
     public async Task AppStop_in_an_operation_stops_the_app_with_its_code() {
         var app = ProbeApp.On(new LocalHost())
-            .WithOperations(set => set.Add("app/quit", (AppStop stop, int code) => stop.Request(code)))
+            .AddOperation("app/quit", (AppStop stop, int code) => stop.Request(code))
             .Run();
 
         var result = await app.SendAsync(Operation.Of("app/quit", ("code", "3")));
@@ -27,7 +27,7 @@ public class LifecycleTests {
     public async Task Stop_in_a_send_does_not_wait_for_itself() {
         ProbeApp? app = null;
         app = ProbeApp.On(new LocalHost())
-            .WithOperations(set => set.Add("app/stop", () => app!.Stop(5)))
+            .AddOperation("app/stop", () => app!.Stop(5))
             .Run();
 
         var result = await app.SendAsync(Operation.Of("app/stop")).WaitAsync(TimeSpan.FromSeconds(5));
@@ -40,11 +40,11 @@ public class LifecycleTests {
     public async Task The_stop_waits_for_the_sends_that_run() {
         var started = new TaskCompletionSource();
         var app = ProbeApp.On(new LocalHost())
-            .WithOperations(set => set.Add("app/slow", async () => {
+            .AddOperation("app/slow", async () => {
                 started.SetResult();
                 await Task.Delay(200);
                 return "done";
-            }))
+            })
             .Run();
 
         var send = app.SendAsync(Operation.Of("app/slow"));

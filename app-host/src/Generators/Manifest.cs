@@ -9,7 +9,8 @@ namespace AppHosting.Generators;
 sealed class Manifest {
     public IReadOnlyList<string>? Hosts { get; private set; }
     public IReadOnlyList<string> Services { get; private set; } = [];
-    public IReadOnlyList<string> Operations { get; private set; } = [];
+    public IReadOnlyList<string> Descriptors { get; private set; } = [];
+    public IReadOnlyList<string> Scan { get; private set; } = [];
     public IReadOnlyList<KeyValuePair<string, string>> Expose { get; private set; } = [];
 
     // Reads the manifest. A netstandard2.0 generator has no JSON library, so a small reader reads it.
@@ -20,7 +21,8 @@ sealed class Manifest {
         return new Manifest {
             Hosts = root.TryGetValue("hosts", out var hosts) ? Strings(hosts, "hosts") : null,
             Services = root.TryGetValue("services", out var services) ? Strings(services, "services") : [],
-            Operations = root.TryGetValue("operations", out var operations) ? Strings(operations, "operations") : [],
+            Descriptors = root.TryGetValue("descriptors", out var descriptors) ? Strings(descriptors, "descriptors") : [],
+            Scan = root.TryGetValue("scan", out var scan) ? Strings(scan, "scan") : [],
             Expose = root.TryGetValue("expose", out var expose) ? Pairs(expose, "expose") : [],
         };
     }

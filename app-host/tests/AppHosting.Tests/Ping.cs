@@ -5,7 +5,10 @@ using System.ComponentModel;
 // A command of the message integration, as a VSA app has it: one type for all hosts and for the local send.
 // The type scan finds the handler. Only tests use it.
 [Description("Answers with pong and the name.")]
-public sealed record Ping(string Name) : ICommand<Pong>;
+// A read: the web host maps it to GET, and MCP marks it read only.
+public sealed record Ping(string Name) : ICommand<Pong> {
+    public static Effect Effect => Effect.Read;
+}
 
 public sealed record Pong(string Text) : IResponse;
 
