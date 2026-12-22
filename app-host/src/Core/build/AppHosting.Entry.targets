@@ -1,0 +1,43 @@
+<Project>
+  <!--
+    Makes an app project an entry. Import it at the end of the project. It names no host.
+    - The source generator (AppHosting.Generators) reads apphost.json and writes the host registration
+      and the composition as typed code. It finds the hosts: each AppHost subclass
+      with a public constructor (string[] args) in the referenced assemblies.
+    - This file adds only what the compiler cannot add: the references to the host projects of the manifest.
+      A host is the project src/Hosts/<Name>/<Name>.csproj. No "hosts" in the manifest: each host project.
+      A publish can override the list: -p:AppHostTargets=Console
+    A new host is a new project src/Hosts/<Name> with an AppHost subclass. This file does not change.
+    In a NuGet package, this file goes in build/ and the references become package references.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AppHostManifest Condition="'$(AppHostManifest)' == ''">$(MSBuildProjectDirectory)/apphost.json</AppHostManifest>
+    <AppHostSourceDir>$(MSBuildThisFileDirectory)../../</AppHostSourceDir>
+    <AppHostHostsDir>$(AppHostSourceDir)Hosts/</AppHostHostsDir>
+    <!-- Read at evaluation, so that restore sees the references: only the "hosts" list. -->
+    <_AppHostJson Condition="Exists('$(AppHostManifest)')">$([System.IO.File]::ReadAllText('$(AppHostManifest)'))</_AppHostJson>
+    <_AppHostList Condition="'$(AppHostTargets)' == '' and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_AppHostJson)', '&quot;hosts&quot;\s*:\s*\['))">$([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostJson)', '(?s)^.*"hosts"\s*:\s*\[([^\]]*)\].*$', '$1'))</_AppHostList>
+    <AppHostTargets Condition="'$(AppHostTargets)' == '' and '$(_AppHostList)' != ''">$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(_AppHostList)', '[\s"]', '').Replace(',', ';'))))</AppHostTargets>
+    <!-- For the generator, with commas: a semicolon starts a comment in .editorconfig. -->
+    <AppHostTargetList>$(AppHostTargets.Replace(';', ','))</AppHostTargetList>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(AppHostManifest)" Condition="Exists('$(AppHostManifest)')" />
+    <CompilerVisibleProperty Include="AppHostTargetList" />
+    <ProjectReference Include="$(AppHostSourceDir)Generators/Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The hosts of the manifest. A name with no project is left out: the generator then reports it. -->
+  <ItemGroup Condition="'$(AppHostTargets)' != ''">
+    <_AppHostTarget Include="$(AppHostTargets)" />
+    <_AppHostProject Include="@(_AppHostTarget->'$(AppHostHostsDir)%(Identity)/%(Identity).csproj')" />
+    <ProjectReference Include="@(_AppHostProject->Exists())" />
+  </ItemGroup>
+
+  <!-- No list: each host project. -->
+  <ItemGroup Condition="'$(AppHostTargets)' == ''">
+    <ProjectReference Include="$(AppHostHostsDir)*/*.csproj" />
+  </ItemGroup>
+</Project>
