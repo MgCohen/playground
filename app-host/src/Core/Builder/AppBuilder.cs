@@ -95,8 +95,8 @@ public sealed class AppBuilder<TApp> where TApp : App {
         return app;
     }
 
-    // The fixed order: host, app, steps, then the defaults. Each default uses TryAdd,
-    // so a registration of the app replaces it.
+    // The fixed order: host, app, steps, then the defaults. Each default uses TryAdd, so a registration of the app
+    // replaces it. The app removes a default strategy with AppComposition.Without...
     void Compose(TApp app, IServiceCollection services) {
         host.AddServices(services);
         var composition = new AppComposition(services);
@@ -107,14 +107,20 @@ public sealed class AppBuilder<TApp> where TApp : App {
         services.TryAddSingleton(host.ReadArguments());
         services.TryAddSingleton<AppStop>();
         if (services.LastOrDefault(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf)?.ImplementationInstance is not TypesOf types) {
-            var gateway = services.Any(d => d.ServiceType == typeof(IOperationConverter) && d.ImplementationInstance is GatewayConverter);
-            services.AddTypeScan(gateway ? TypeScopes.Of([]) : TypeScopes.Default(typeof(TApp)));
+            services.AddTypeScan(TypeScopes.Default(typeof(TApp)));
             types = (TypesOf)services.Last(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf).ImplementationInstance!;
         }
-        services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
         services.AddSerializer(types);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, MessageConverter>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, DescriptorConverter>());
+        services.AddBus();
+        if (!DefaultChoice.IsRemoved(services, DefaultChoice.Messages)) {
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, MessageConverter>());
+        }
+        if (!DefaultChoice.IsRemoved(services, DefaultChoice.Descriptors)) {
+            if (!services.HasPipeline(typeof(OperationCall))) {
+                services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));
+            }
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationConverter, DescriptorConverter>());
+        }
         if (!services.Any(d => d.ServiceType == typeof(ILoggerFactory))) {
             services.AddLogging();
         }

@@ -131,7 +131,7 @@ public sealed class Pipeline {
         types is null
             ? throw new InvalidOperationException(
                 $"Where<IHandler>({handlerBase.Name}) needs the module types, and these services have none. "
-                + "Build the pipeline from the services of an Umpire app, "
+                + "Build the pipeline from services that have a type scan (AddTypeScan), "
                 + "or list the handlers with Handlers(typeof(...)).")
             : MessageTypes.HandlersIn(types).Where(h => MessageTypes.DerivesFrom(h, handlerBase));
 

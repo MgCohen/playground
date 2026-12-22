@@ -62,6 +62,8 @@ Both use `OperationSet` and become `OperationCall` messages, so the same stages 
 | `App.Compose` | `app.AddOperations<T>()`, `app.AddOperations(set => ...)` | `app.Expose<T>("calc")` |
 | Builder | `WithOperations(set => ...)` | none |
 
+Each default strategy is a choice: `AppComposition.WithoutMessageIntegration()` and `WithoutDescriptors()` remove one. If the app adds its own `OperationCall` pipeline, AppHost does not add one.
+
 The binding is the same for both: a parameter of a service type comes from the scope, a `CancellationToken` is the cancel of the call, and each other parameter is an operation value.
 
 ## An app with its own container
@@ -84,7 +86,10 @@ host → Operation → AppHost routing → gateway → serializer and bus of the
 
 - `GatewayConverter` is an AppHost class. It reads `ISerializer`, `TypesOf` and `Pipelines` from the given provider, and lists each handled command of that container.
 - It is also an `IMessageDispatcher`, so the routing sends its messages to the bus of the app container, in a new scope of that container.
-- With a gateway, the default AppHost type scan is empty, so each command has one owner. `ScanTypes` still adds one.
+- A command that the gateway accepts belongs to the gateway, so `MessageConverter` skips it. Each command has one owner.
+- The AppHost type scan stays, so the stages of the app still run on its other operations (for example `Expose`).
+- At the start, AppHost runs the checks of the bus of each container (`Pipelines.CheckStart`).
+- The app owns its container: AppHost does not dispose it.
 - The stages of the app run. The AppHost stages do not run for these calls.
 - The app container must have the type scan, the serializer and the bus. If not, `Run` stops with an error that names the missing service.
 

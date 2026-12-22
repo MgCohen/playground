@@ -48,10 +48,25 @@ public sealed class AppComposition {
 
     // Fronts an app that keeps its own container: its handled commands become operations, and each send goes to its
     // own bus. The container needs the type scan, the serializer and the bus of the shared libraries. With a gateway,
-    // the default type scan of AppHost is empty, so each command has one owner. ScanTypes still adds one.
+    // the commands that the gateway accepts belong to it, so each command has one owner. The type scan of AppHost stays,
+    // so the stages of the app still run on its other operations. The app owns the container and disposes it.
     public AppComposition AddGateway(IServiceProvider app) {
         ArgumentNullException.ThrowIfNull(app);
-        Services.AddSingleton<IOperationConverter>(new GatewayConverter(app));
+        var gateway = new GatewayConverter(app);
+        Services.AddSingleton(gateway);
+        Services.AddSingleton<IOperationConverter>(gateway);
+        return this;
+    }
+
+    // Removes a default strategy. Without the message integration, no command of the type scan is an operation.
+    // Without the descriptors, AppHost adds no OperationCall pipeline: Expose and AddOperations then have no effect.
+    public AppComposition WithoutMessageIntegration() {
+        Services.AddSingleton(new DefaultChoice(DefaultChoice.Messages));
+        return this;
+    }
+
+    public AppComposition WithoutDescriptors() {
+        Services.AddSingleton(new DefaultChoice(DefaultChoice.Descriptors));
         return this;
     }
 

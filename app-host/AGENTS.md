@@ -18,7 +18,7 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 - Generate code with the source generator (`src/Generators/`), not with MSBuild tasks. The targets file only adds references.
 - Each host has its own folder and project. Its parts are internal services of that project, so the host class stays small.
 - A library needs no reference to AppHost. A descriptor or `Expose` binds it. A command type references only `libraries/Messages`.
-- Operations come from three strategies, each an `IOperationConverter`: message integration (`MessageConverter`), manual definition and expose (`DescriptorConverter`). See `docs/operations.md`.
+- Operations come from three strategies, each an `IOperationConverter`: message integration (`MessageConverter`), manual definition and expose (`DescriptorConverter`). An app with its own container uses `GatewayConverter`, which is also an `IMessageDispatcher` (it sends to the bus of that container). Each operation and each typed message has one owner; two owners give `Ambiguous`. See `docs/operations.md`.
 - `libraries/` holds the code shared with an architecture package: `TypeScan`, `Messages`, `Serialization`. They know nothing of AppHost or Umpire. Keep them close to vsa-template PR 681; write each change in `libraries/README.md`. The samples share the library source `samples/Calculator/Core/`; each sample is one project.
 - Keep each library and app as independent of AppHost as possible. Put the communication plumbing in AppHost, so the library stays self-contained.
 - AppHost adds no behavior to a library. A sample exposes only library methods; its extra parts are infrastructure.

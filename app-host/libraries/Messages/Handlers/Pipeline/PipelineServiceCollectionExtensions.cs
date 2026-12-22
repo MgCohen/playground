@@ -29,6 +29,10 @@ public static class PipelineServiceCollectionExtensions {
         return services;
     }
 
+    // True if the services already have a pipeline for this message type.
+    public static bool HasPipeline(this IServiceCollection services, Type message) =>
+        services.Any(d => d.ImplementationInstance is PipelineDefinition definition && definition.Message == message);
+
     public static IServiceCollection StopOnThrow(this IServiceCollection services, ThrowStop throwStop) {
         SettingsOf(services).ThrowStop = throwStop;
         return services.AddBus();

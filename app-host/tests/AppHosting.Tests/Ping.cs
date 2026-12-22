@@ -14,6 +14,8 @@ public sealed class PingHandler : IHandler<Ping, Pong> {
 
     public int Priority => 0;
 
-    public Task<Result<Pong>> HandleAsync(IEnvelope<Ping> envelope) =>
-        Task.FromResult<Result<Pong>>(new Pong($"pong {envelope.Message.Name}"));
+    // The name "boom" throws, for the tests of a failed handler.
+    public Task<Result<Pong>> HandleAsync(IEnvelope<Ping> envelope) => envelope.Message.Name == "boom"
+        ? throw new InvalidOperationException("boom")
+        : Task.FromResult<Result<Pong>>(new Pong($"pong {envelope.Message.Name}"));
 }

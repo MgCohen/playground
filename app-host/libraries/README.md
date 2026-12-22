@@ -22,4 +22,5 @@ The code is the same as in PR 681, except for these changes:
 | The group of a key is the last part of the nearest scope namespace | The kernel modules are not available |
 | The serializer API is public | AppHost is another assembly |
 | No TOML format | It needs `Umpire.Config` |
+| `HasPipeline(services, type)` added; one error text has no "Umpire" | AppHost adds a default pipeline only if the app has none |
 | Target `net10.0`, not `netstandard2.0` | The spike has no polyfills. Unity needs `netstandard2.0` later |

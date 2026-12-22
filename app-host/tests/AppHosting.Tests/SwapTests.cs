@@ -52,6 +52,33 @@ public class SwapTests {
     }
 
     [Test]
+    public async Task A_typed_send_that_two_converters_accept_is_ambiguous() {
+        await using var app = ProbeApp.On(new LocalHost())
+            .WithServices(services => services.AddSingleton<IOperationConverter, PingConverter>())
+            .Run();
+
+        var result = await app.SendAsync((object)new Ping("bo"));
+
+        Assert.That(result.Error?.Code, Is.EqualTo(Errors.Ambiguous));
+    }
+
+    [Test]
+    public async Task The_app_can_remove_a_default_strategy() {
+        await using var noMessages = ProbeApp.On(new LocalHost()).WithStep(app => app.WithoutMessageIntegration()).Run();
+        await using var noDescriptors = ProbeApp.On(new LocalHost()).WithStep(app => app.WithoutDescriptors()).Run();
+
+        var ping = await noMessages.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
+        var add = await noMessages.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
+        var noAdd = await noDescriptors.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
+        var pong = await noDescriptors.SendAsync(Operation.Of("tests/ping", ("name", "bo")));
+
+        Assert.That(ping.Error?.Code, Is.EqualTo(Errors.NotFound));
+        Assert.That(add.Value, Is.EqualTo(3d));
+        Assert.That(noAdd.Error?.Code, Is.EqualTo(Errors.NotFound));
+        Assert.That(pong.Value, Is.EqualTo(new Pong("pong bo")));
+    }
+
+    [Test]
     public async Task A_validation_stage_rejects_and_an_after_stage_sees_each_result() {
         var after = new Seen();
         await using var app = ProbeApp.On(new LocalHost())

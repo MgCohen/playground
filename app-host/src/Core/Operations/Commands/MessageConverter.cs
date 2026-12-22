@@ -8,15 +8,20 @@ using TypeScan;
 // The converter of the message integration: each ICommand type of the type scan that has a handler is an operation.
 // The serializer finds the type by its key ("group/name") and binds the values from JSON. So the command type is the
 // one definition of the operation for all hosts: no route, command or tool class next to it.
-sealed class MessageConverter(ISerializer serializer, TypesOf types, Pipelines pipelines) : IOperationConverter {
+// A command that a gateway accepts belongs to the gateway, so this converter skips it: each command has one owner.
+sealed class MessageConverter(ISerializer serializer, TypesOf types, Pipelines pipelines, IEnumerable<GatewayConverter> gateways)
+    : IOperationConverter {
+    readonly IReadOnlyList<GatewayConverter> gateways = [.. gateways];
     readonly Lazy<IReadOnlyList<OperationInfo>> operations = new(() => [.. types.Declared
-        .Where(type => Accepts(type, pipelines))
+        .Where(type => Accepts(type, pipelines) && !gateways.Any(g => g.Accepts(type)))
         .Select(type => InfoOf(type, types))
         .OrderBy(info => info.Name, StringComparer.Ordinal)]);
 
     public IReadOnlyList<OperationInfo> Operations => operations.Value;
 
-    public bool Accepts(Type message) => Accepts(message, pipelines);
+    public bool Accepts(Type message) => Accepts(message, pipelines) && !gateways.Any(g => g.Accepts(message));
+
+    public void CheckStart() => pipelines.CheckStart();
 
     public Result<object> Convert(Operation operation) {
         var read = serializer.FromJson<ICommand>(new Serialized(operation.Name, OperationJson.Node(operation.Values)));

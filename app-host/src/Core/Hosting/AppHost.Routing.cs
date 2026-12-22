@@ -25,9 +25,15 @@ public abstract partial class AppHost {
         BuildProvider(services, container);
 
     internal void Begin(IServiceProvider provider, AppStop stop) {
+        // Out of the lock: the converters run the descriptor code of the app, and the checks of each bus.
+        IReadOnlyList<IOperationConverter> found = [.. provider.GetServices<IOperationConverter>()];
+        provider.GetService<Pipelines>()?.CheckStart();
+        foreach (var gateway in found.OfType<GatewayConverter>()) {
+            gateway.CheckStart();
+        }
         lock (gate) {
             services = provider;
-            converters = [.. provider.GetServices<IOperationConverter>()];
+            converters = found;
             running = true;
         }
         Start(stop);
@@ -60,9 +66,17 @@ public abstract partial class AppHost {
                     return (Result<Unit>)error;
                 }
                 (message, owner) = converted.Value;
-            } else if ((owner = convert.FirstOrDefault(c => c.Accepts(message.GetType()))) is null) {
-                return (Result<Unit>)Errors.Of(Errors.NotExposed,
-                    $"The app does not expose {message.GetType().Name}. A send needs a message that a converter accepts.");
+            } else {
+                var accepting = convert.Where(c => c.Accepts(message.GetType())).ToList();
+                if (accepting.Count == 0) {
+                    return (Result<Unit>)Errors.Of(Errors.NotExposed,
+                        $"The app does not expose {message.GetType().Name}. A send needs a message that a converter accepts.");
+                }
+                if (accepting.Count > 1) {
+                    return (Result<Unit>)Errors.Of(Errors.Ambiguous,
+                        $"Two converters accept {message.GetType().Name}: {string.Join(", ", accepting.Select(c => c.GetType().Name))}.");
+                }
+                owner = accepting[0];
             }
             if (owner is IMessageDispatcher dispatcher) {
                 return await dispatcher.DispatchAsync(message, ct).ConfigureAwait(false);
@@ -96,7 +110,7 @@ public abstract partial class AppHost {
             return notFound;
         }
         var found = owners[name.Value];
-        if (found.Count > 1) {
+        if (found.Select(f => f.Converter).Distinct().Count() > 1) {
             return Errors.Of(Errors.Ambiguous, $"Two converters have the operation '{name.Value}'. Give one of them another name.");
         }
         var converted = found[0].Converter.Convert(operation with { Name = found[0].Name });

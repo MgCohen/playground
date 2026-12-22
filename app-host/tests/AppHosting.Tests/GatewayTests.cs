@@ -1,5 +1,7 @@
 namespace AppHosting.Tests;
 
+using System.Net.Http.Json;
+using System.Text.Json;
 using AppHosting.Hosts;
 using Microsoft.Extensions.DependencyInjection;
 using Serialization;
@@ -51,6 +53,51 @@ public class GatewayTests {
         Assert.That(result.Error?.Code, Is.EqualTo(Errors.NotFound));
         Assert.That(result.Error?.Message, Does.Contain("tests/ping"));
         Assert.That(result.Error?.Message, Does.Not.Contain("calc/"));
+    }
+
+    [Test]
+    public async Task The_stages_of_the_app_still_run_on_its_own_operations() {
+        using var inner = EncapsulatedApp();
+        var seen = new SwapTests.Seen();
+        await using var app = ProbeApp.On(new LocalHost())
+            .WithServices(services => services.AddSingleton(seen))
+            .WithStep(composition => composition.AddGateway(inner))
+            .Run();
+
+        var sum = await app.SendAsync(Operation.Of("calc/add", ("a", "1"), ("b", "2")));
+        var pong = await app.SendAsync(Operation.Of("tests/ping", ("name", "ann")));
+
+        Assert.That(sum.Value, Is.EqualTo(3d));
+        Assert.That(seen.Results, Is.EqualTo(new object?[] { 3d }));
+        Assert.That(pong.Value, Is.EqualTo(new Pong("pong ann")));
+        Assert.That(inner.GetRequiredService<InnerCalls>().Names, Is.EqualTo(new[] { "ann" }));
+    }
+
+    [Test]
+    public async Task A_handler_of_the_app_that_throws_gives_failed() {
+        using var inner = EncapsulatedApp();
+        await using var app = AppBuilder<DefaultApp>.WithHost(new LocalHost())
+            .WithStep(composition => composition.AddGateway(inner))
+            .Run();
+
+        var result = await app.SendAsync(new Ping("boom"));
+
+        Assert.That(result.Error?.Code, Is.EqualTo(Errors.Failed));
+    }
+
+    [Test]
+    public async Task The_web_host_runs_the_commands_of_the_app() {
+        using var inner = EncapsulatedApp();
+        var host = new WebHost();
+        await using var app = AppBuilder<DefaultApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"])
+            .WithStep(composition => composition.AddGateway(inner))
+            .Run();
+        using var http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
+
+        var pong = await http.PostAsJsonAsync("/api/tests/ping", new { name = "bo" });
+
+        Assert.That((await pong.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("text").GetString(), Is.EqualTo("pong bo"));
+        Assert.That(inner.GetRequiredService<InnerCalls>().Names, Is.EqualTo(new[] { "bo" }));
     }
 
     [Test]
