@@ -36,4 +36,43 @@ public class ExposeTests {
 
         Assert.That((IReadOnlyList<Note>)result.Value!, Has.Count.EqualTo(1));
     }
+
+    [Test]
+    public async Task With_marked_methods_only_those_are_operations_with_the_attribute_values() {
+        var host = new ListHost();
+        await using var marked = AppBuilder<DefaultApp>.WithHost(host).Expose<Marked>().WithStep(app => app.WithoutMessageIntegration()).Run();
+        var operations = host.Operations.ToList();
+
+        Assert.That(operations.Select(o => o.Name), Is.EqualTo(new[] { "marks/read-it" }));
+        Assert.That(operations[0].Description, Is.EqualTo("Reads."));
+        Assert.That(operations[0].Effect, Is.EqualTo(Effect.Read));
+    }
+
+    [Test]
+    public async Task Values_bind_with_the_serializer_rules() {
+        await using var bound = AppBuilder<DefaultApp>.WithHost(new LocalHost())
+            .AddOperation("x/day", (DayOfWeek day, bool flag) => $"{day} {flag}")
+            .Run();
+
+        var named = await bound.SendAsync(Operation.Of("x/day", ("day", "Monday"), ("flag", "true")));
+        var number = await bound.SendAsync(Operation.Of("x/day", ("day", "1"), ("flag", "true")));
+
+        Assert.That(named.Value, Is.EqualTo("Monday True"));
+        Assert.That(number.Error?.Code, Is.EqualTo(Errors.NotValid));
+    }
+
+    sealed class ListHost : AppHost {
+        public IReadOnlyList<OperationInfo> Operations => Channel.Operations;
+
+        protected override void Configure(string[] args) {
+        }
+    }
+
+    [Operations("marks")]
+    public sealed class Marked {
+        [Operation("Reads.", Name = "ReadIt", Effect = Effect.Read)]
+        public int Read() => 1;
+
+        public int NotAnOperation() => 2;
+    }
 }

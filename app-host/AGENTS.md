@@ -24,7 +24,9 @@ Spike. After the spike: domain model, then a move to its own repo. `vsa-template
 - AppHost adds no behavior to a library. A sample exposes only library methods; its extra parts are infrastructure.
 - Each default is a choice: register it with `TryAdd` after the app steps. The container (`WithContainer`) and the scope (`SendAsync(..., scope)`) are choices too.
 - Layout: `src/Core/` (folders by concern: `Apps/`, `Builder/`, `Hosting/`, `Operations/`), `src/Hosts/<Name>/`, `src/Generators/`. Short folder and project names; assembly names keep the prefix `AppHosting.`. One type for each file; split a big class into partial files by concern.
-- One copy of each shared piece in `src/Core/`: the command line parser, the name rule, the binder, the JSON forms, the error map, the stop signals. A host does not repeat them.
+- One copy of each shared piece in `src/Core/`: the command line parser, the name rule, the JSON forms, the error map, the stop signals. A host does not repeat them.
+- One verb for each operation strategy, the same in the manifest, `App.Compose` and the builder: `Expose` (`"expose"`), `AddDescriptor` (`"descriptors"`), `AddOperation`, `ScanTypes` (`"scan"`).
+- All values bind with the serializer options. The key and the effect of an operation are host-neutral; each host maps them (route, CLI words, tool name; HTTP method, MCP hints).
 - Keep the concepts and names of `vsa-template` unless the findings say why.
 
 ## Stack

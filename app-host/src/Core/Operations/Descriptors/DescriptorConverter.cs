@@ -2,7 +2,7 @@ namespace AppHosting;
 
 using Microsoft.Extensions.DependencyInjection;
 
-// The converter of the descriptors: manual operations (AddOperations) and exposed methods (Expose).
+// The converter of the descriptors: descriptors (AddDescriptor, AddOperation) and exposed methods (Expose).
 // Each operation becomes an OperationCall message, so the bus stages run on it as on any message.
 sealed class DescriptorConverter : IOperationConverter {
     readonly Dictionary<string, BoundOperation> byName = new(StringComparer.OrdinalIgnoreCase);

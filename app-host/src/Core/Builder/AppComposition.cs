@@ -7,7 +7,7 @@ using TypeScan;
 
 // What an app adds in its one composition hook (App.Compose): its services and its operations.
 // The operations come from three strategies: messages (each handled ICommand type of the type scan),
-// manual operations (AddOperations) and exposed methods (Expose).
+// descriptors and single operations (AddDescriptor, AddOperation) and exposed methods (Expose).
 public sealed class AppComposition {
     internal AppComposition(IServiceCollection services) {
         Services = services;
@@ -15,34 +15,38 @@ public sealed class AppComposition {
 
     public IServiceCollection Services { get; }
 
-    // Adds a descriptor: an IOperationSource with a constructor with no parameters, or a class with [Operation] methods.
-    public AppComposition AddOperations<TSource>() where TSource : class {
-        if (typeof(IOperationSource).IsAssignableFrom(typeof(TSource))) {
-            Services.AddSingleton(typeof(IOperationSource), typeof(TSource));
-        } else {
-            Services.TryAddScoped<TSource>();
-            Services.AddSingleton<IOperationSource>(new InlineSource(set => set.AddMethods(typeof(TSource))));
-        }
-        return this;
-    }
-
-    // Exposes each public method of TTarget as an operation. TTarget is a singleton, unless the app registers it.
+    // Exposes the methods of TTarget (the one Expose rule of OperationSet). TTarget is a singleton, unless the app
+    // registers it.
     public AppComposition Expose<TTarget>(string? group = null) where TTarget : class {
         Services.TryAddSingleton<TTarget>();
-        Services.AddSingleton<IOperationSource>(new InlineSource(set => set.AddType(typeof(TTarget), group)));
+        Services.AddSingleton<IOperationSource>(new InlineSource(set => set.Expose(typeof(TTarget), group)));
         return this;
     }
 
-    public AppComposition AddOperations(Action<OperationSet> describe) {
-        ArgumentNullException.ThrowIfNull(describe);
-        Services.AddSingleton<IOperationSource>(new InlineSource(describe));
+    // Adds a descriptor: a class that describes operations in code.
+    public AppComposition AddDescriptor<TDescriptor>() where TDescriptor : class, IOperationSource {
+        Services.AddSingleton<IOperationSource, TDescriptor>();
         return this;
     }
 
-    // The assemblies of the type scan: the message integration finds the commands and their handlers there.
-    // The default is the assembly of the app class and the entry assembly.
+    // Adds one operation that calls a delegate.
+    public AppComposition AddOperation(string name, Delegate run) => AddOperation(name, null, run);
+
+    public AppComposition AddOperation(string name, string? description, Delegate run, Effect effect = Effect.Write) {
+        ArgumentNullException.ThrowIfNull(run);
+        Services.AddSingleton<IOperationSource>(new InlineSource(set => set.Add(name, description, run, effect)));
+        return this;
+    }
+
+    // Adds assemblies to the type scan: the message integration finds the commands, the handlers and the stages there.
+    // Each call adds. Without a call, the scan is the assembly of the app class and the entry assembly.
     public AppComposition ScanTypes(params Assembly[] assemblies) {
-        Services.AddTypeScan(TypeScopes.Of(assemblies));
+        ArgumentNullException.ThrowIfNull(assemblies);
+        if (Services.LastOrDefault(d => d.ImplementationInstance is ScanList)?.ImplementationInstance is not ScanList list) {
+            list = new ScanList();
+            Services.AddSingleton(list);
+        }
+        list.Assemblies.AddRange(assemblies);
         return this;
     }
 
@@ -59,7 +63,7 @@ public sealed class AppComposition {
     }
 
     // Removes a default strategy. Without the message integration, no command of the type scan is an operation.
-    // Without the descriptors, AppHost adds no OperationCall pipeline: Expose and AddOperations then have no effect.
+    // Without the descriptors, AppHost adds no OperationCall pipeline: Expose, AddDescriptor and AddOperation then have no effect.
     public AppComposition WithoutMessageIntegration() {
         Services.AddSingleton(new DefaultChoice(DefaultChoice.Messages));
         return this;

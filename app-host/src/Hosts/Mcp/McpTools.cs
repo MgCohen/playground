@@ -6,7 +6,7 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 // Operations as MCP tools: the tool name is the operation name with '_' for '/', and the input schema comes
-// from the operation metadata. A failed operation gives a tool result with IsError.
+// from the operation metadata, and the effect gives the tool hints (read only, destructive). A failed operation gives a tool result with IsError.
 static class McpTools {
     public static McpServerOptions Options(string name, IOperationChannel channel) => new() {
         ServerInfo = new Implementation { Name = name, Version = "0.1.0" },
@@ -20,6 +20,10 @@ static class McpTools {
         Name = OperationNames.Tool(operation.Name),
         Description = operation.Description,
         InputSchema = JsonSerializer.SerializeToElement(OperationJson.Schema(operation)),
+        Annotations = new ToolAnnotations {
+            ReadOnlyHint = operation.Effect == Effect.Read,
+            DestructiveHint = operation.Effect == Effect.Delete,
+        },
     };
 
     static async ValueTask<CallToolResult> CallAsync(CallToolRequestParams? request, IOperationChannel channel, CancellationToken ct) {

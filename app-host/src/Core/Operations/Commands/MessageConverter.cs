@@ -36,7 +36,8 @@ sealed class MessageConverter(ISerializer serializer, TypesOf types, Pipelines p
 
     static OperationInfo InfoOf(Type type, TypesOf types) {
         var key = TypeKeys.Of(type, typeof(ICommand), types)[0];
-        return new OperationInfo(key, type.GetCustomAttribute<DescriptionAttribute>()?.Description, ParametersOf(type), ResultOf(type));
+        return new OperationInfo(key, type.GetCustomAttribute<DescriptionAttribute>()?.Description, ParametersOf(type), ResultOf(type),
+            EffectOf(type));
     }
 
     // The values of a command: the parameters of its one public constructor, else its public settable properties.
@@ -54,6 +55,12 @@ sealed class MessageConverter(ISerializer serializer, TypesOf types, Pipelines p
     static string? PropertyDescription(Type type, string name) =>
         type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)
             ?.GetCustomAttribute<DescriptionAttribute>()?.Description;
+
+    // The static Effect of a command, as VSA has it. Without one, the command writes.
+    static Effect EffectOf(Type type) =>
+        type.GetProperty("Effect", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)?.GetValue(null) is Effect effect
+            ? effect
+            : Effect.Write;
 
     static Type ResultOf(Type type) => type.GetInterfaces()
         .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IMessage<>))

@@ -65,14 +65,19 @@ public class HostTests {
         using var http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
         var add = await http.PostAsJsonAsync("/api/calc/add", new { a = 2, b = 3 });
-        var query = await http.GetStringAsync("/api/calc/subtract?a=5&b=2");
+        var query = await http.PostAsync("/api/calc/subtract?a=5&b=2", null);
+        var read = await http.GetAsync("/api/calc/history");
+        var wrongMethod = await http.GetAsync("/api/calc/add?a=1&b=2");
         var list = await http.GetFromJsonAsync<JsonElement>("/api");
-        var missing = await http.GetAsync("/api/nope");
-        var invalid = await http.GetAsync("/api/calc/add?a=1");
-        var failed = await http.GetAsync("/api/calc/divide?a=1&b=0");
+        var missing = await http.PostAsync("/api/nope", null);
+        var invalid = await http.PostAsync("/api/calc/add?a=1", null);
+        var failed = await http.PostAsync("/api/calc/divide?a=1&b=0", null);
 
         Assert.That(await add.Content.ReadAsStringAsync(), Is.EqualTo("5"));
-        Assert.That(query, Is.EqualTo("3"));
+        Assert.That(await query.Content.ReadAsStringAsync(), Is.EqualTo("3"));
+        Assert.That(read.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(wrongMethod.StatusCode, Is.EqualTo(HttpStatusCode.MethodNotAllowed));
+        Assert.That(wrongMethod.Content.Headers.Allow, Is.EqualTo(new[] { "POST" }));
         Assert.That(list.GetArrayLength(), Is.EqualTo(7));
         Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -92,6 +97,8 @@ public class HostTests {
 
         Assert.That(tools.Select(t => t.Name), Does.Contain("calc_add").And.Contain("notes_list"));
         Assert.That(tools.Single(t => t.Name == "calc_add").JsonSchema.GetProperty("required").GetArrayLength(), Is.EqualTo(2));
+        Assert.That(tools.Single(t => t.Name == "notes_list").ProtocolTool.Annotations?.ReadOnlyHint, Is.True);
+        Assert.That(tools.Single(t => t.Name == "calc_add").ProtocolTool.Annotations?.ReadOnlyHint, Is.False);
         Assert.That(((TextContentBlock)add.Content[0]).Text, Is.EqualTo("5"));
         Assert.That(divide.IsError, Is.True);
     }

@@ -51,13 +51,13 @@ public class MessageTests {
     }
 
     [Test]
-    public async Task Web_runs_the_command_and_a_missing_value_is_a_bad_request() {
+    public async Task Web_runs_the_command_with_the_method_of_its_effect() {
         var host = new WebHost();
         await using var app = AppBuilder<ProbeApp>.WithHost(host, ["--urls", "http://127.0.0.1:0"]).Run();
         using var http = new HttpClient { BaseAddress = new Uri(host.Urls[0]) };
 
-        var pong = await http.PostAsJsonAsync("/api/tests/ping", new { name = "bo" });
-        var missing = await http.PostAsJsonAsync("/api/tests/ping", new { });
+        var pong = await http.GetAsync("/api/tests/ping?name=bo");
+        var missing = await http.GetAsync("/api/tests/ping");
 
         Assert.That((await pong.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("text").GetString(), Is.EqualTo("pong bo"));
         Assert.That(missing.StatusCode, Is.EqualTo(System.Net.HttpStatusCode.BadRequest), await missing.Content.ReadAsStringAsync());
