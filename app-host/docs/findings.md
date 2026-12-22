@@ -1,6 +1,6 @@
 # Spike findings
 
-The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 51 tests pass: each host, the host selection, the lifecycle, the metadata, the message integration, and each swap (container, scope, converter, stages).
+The spike runs one plain library (`samples/Calculator`) on five hosts with one descriptor. 55 tests pass: each host, the host selection, the lifecycle, the metadata, the message integration, the gateway, and each swap (container, scope, converter, stages).
 
 ## What moved, and how it changed
 

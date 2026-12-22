@@ -17,7 +17,7 @@ host ── Operation(name, values) ──► base AppHost routing
                                      └─ Bus.PublishObject ─► stages ─► handler
 ```
 
-Each strategy is an `IOperationConverter`. The app can register more than one; the routing reads all of them:
+Each strategy is an `IOperationConverter`. The app can register more than one; the routing reads all of them. A converter that is also an `IMessageDispatcher` sends its messages itself; the others use the bus of the app container.
 
 ```csharp
 public interface IOperationConverter {
@@ -31,6 +31,7 @@ public interface IOperationConverter {
 |---|---|---|
 | `MessageConverter` | Message integration | The command, bound by the serializer |
 | `DescriptorConverter` | Manual definition and expose | `OperationCall`: the bound method and its values |
+| `GatewayConverter` | Message integration, app with its own container | The command, sent to the bus of that container |
 | Your own class | Any | Any message that has a handler |
 
 ## Message integration
@@ -68,17 +69,24 @@ The binding is the same for both: a parameter of a service type comes from the s
 A VSA app can compose in the AppHost container (one container, one bus). It can also keep its own container and ignore the host. For that case, the plumbing stays in AppHost: the app gives only its service provider.
 
 ```csharp
-var vsa = VsaApp.Build();                                          // its own container, serializer and bus
-return await AppBuilder.Create(args).WithStep(app => app.AddGateway(vsa.Services)).Run();
+// The app container: the shared libraries only, no AppHost code
+services.AddSerializer(new TypesOf(new TypeScope([assembly], [rootNamespace], [])));
+services.AddBus();
+var inner = services.BuildServiceProvider();
+
+// Program.cs
+return await AppBuilder.Create(args).WithStep(app => app.AddGateway(inner)).Run();
 ```
 
 ```text
 host → Operation → AppHost routing → gateway → serializer and bus of the app → handler
 ```
 
-- The gateway is an AppHost class. It reads `ISerializer`, `TypesOf` and `Bus` from the given provider. The app writes no AppHost code.
+- `GatewayConverter` is an AppHost class. It reads `ISerializer`, `TypesOf` and `Pipelines` from the given provider, and lists each handled command of that container.
+- It is also an `IMessageDispatcher`, so the routing sends its messages to the bus of the app container, in a new scope of that container.
+- With a gateway, the default AppHost type scan is empty, so each command has one owner. `ScanTypes` still adds one.
 - The stages of the app run. The AppHost stages do not run for these calls.
-- Status: proposal, not built.
+- The app container must have the type scan, the serializer and the bus. If not, `Run` stops with an error that names the missing service.
 
 ## Open questions
 

@@ -107,7 +107,8 @@ public sealed class AppBuilder<TApp> where TApp : App {
         services.TryAddSingleton(host.ReadArguments());
         services.TryAddSingleton<AppStop>();
         if (services.LastOrDefault(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf)?.ImplementationInstance is not TypesOf types) {
-            services.AddTypeScan(TypeScopes.Default(typeof(TApp)));
+            var gateway = services.Any(d => d.ServiceType == typeof(IOperationConverter) && d.ImplementationInstance is GatewayConverter);
+            services.AddTypeScan(gateway ? TypeScopes.Of([]) : TypeScopes.Default(typeof(TApp)));
             types = (TypesOf)services.Last(d => !d.IsKeyedService && d.ImplementationInstance is TypesOf).ImplementationInstance!;
         }
         services.AddPipeline(new PipelineBuilder<OperationCall>().Handlers(typeof(OperationCallHandler)));

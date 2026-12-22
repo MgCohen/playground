@@ -117,6 +117,7 @@ src/
     Hosting/            AppHost (base + routing), LocalHost, IOperationChannel, HostLoop, StopSignals, CommandLine
     Operations/         Operation, IOperationConverter, OperationInfo, names, binder, JSON, Errors
       Commands/         MessageConverter (message integration)
+      Gateways/         GatewayConverter (an app with its own container)
       Descriptors/      IOperationSource, OperationSet, attributes, OperationCall, DescriptorConverter
     build/              AppHosting.Entry.targets (MSBuild: the host references)
   Generators/           AppHosting.Generators.dll: apphost.json to typed code

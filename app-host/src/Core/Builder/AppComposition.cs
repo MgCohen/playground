@@ -46,6 +46,15 @@ public sealed class AppComposition {
         return this;
     }
 
+    // Fronts an app that keeps its own container: its handled commands become operations, and each send goes to its
+    // own bus. The container needs the type scan, the serializer and the bus of the shared libraries. With a gateway,
+    // the default type scan of AppHost is empty, so each command has one owner. ScanTypes still adds one.
+    public AppComposition AddGateway(IServiceProvider app) {
+        ArgumentNullException.ThrowIfNull(app);
+        Services.AddSingleton<IOperationConverter>(new GatewayConverter(app));
+        return this;
+    }
+
     sealed class InlineSource(Action<OperationSet> describe) : IOperationSource {
         public void Describe(OperationSet set) => describe(set);
     }
