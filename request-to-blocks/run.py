@@ -22,6 +22,9 @@ def stage1_schema():
     return json.dumps(out)
 
 
+SEEN = set()
+
+
 def claude(model, prompt_file, schema, text):
     """Call claude -p with a JSON schema (a file or a JSON string). Return (structured output, cost, error)."""
     proc = subprocess.run(
@@ -35,6 +38,7 @@ def claude(model, prompt_file, schema, text):
         data = json.loads(proc.stdout)
     except json.JSONDecodeError:
         return None, 0, proc.stderr[-2000:] or proc.stdout[-2000:]
+    SEEN.update((data.get("modelUsage") or {}).keys())  # the model IDs that really answered
     err = data.get("error") or (data.get("result") if data.get("is_error") else None)
     return data.get("structured_output"), data.get("total_cost_usd") or 0, err
 
@@ -44,7 +48,7 @@ def context_text():
     return (ROOT / "stage1" / "notes-app.md").read_text() + "\n## System catalog\n\n" + (ROOT / "catalog" / "systems.yaml").read_text()
 
 
-ANSWER_MODEL = "sonnet"  # the test user: one fixed model, so that each model under test gets the same answers
+ANSWER_MODEL = "claude-sonnet-5-6"  # the test user: one fixed model, so that each model under test gets the same answers
 ANSWER_SHEET = {}  # sample id -> answer sheet; empty = no test user (v4, v5 behaviour)
 
 
@@ -121,7 +125,7 @@ def run_one(model, sid, out_file):
         cost += sum(pool.map(lambda ch: run_change(model, ch, ch.get("facts", ""), context, "\n".join(
             f"- {o['title']}: {o['request']}" for o in changes if o is not ch) or "None.", sid), changes))
     out_file.write_text(json.dumps({"id": sid, "model": model, "cost_usd": cost, "split": bool(split),
-                                    "changes": changes, "error": err}, indent=2))
+                                    "changes": changes, "error": err, "models_seen": sorted(SEEN)}, indent=2))
 
 
 def main():
@@ -130,7 +134,7 @@ def main():
     p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--out", required=True)
     p.add_argument("--only", nargs="*")
-    p.add_argument("--answer-model", default="sonnet")
+    p.add_argument("--answer-model", default="claude-sonnet-5-6")
     p.add_argument("--no-answers", action="store_true")
     p.add_argument("--stage2-from", help="a results folder: keep its splits, answers and specs, and run stage 2 only")
     a = p.parse_args()

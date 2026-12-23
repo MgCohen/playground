@@ -1,0 +1,185 @@
+{
+  "id": "N3",
+  "model": "claude-opus-5-6",
+  "cost_usd": 0.0787562,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "update-list-after-delete",
+      "request": "Deleted notes stay in the list until a refresh.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Only the deleted note leaves the list. The other notes and their order stay the same.",
+          "If the delete fails (for example, note not found), no NoteDeleted event is sent and the list does not change.",
+          "If the deleted note was the last one, the list shows its normal empty state.",
+          "The update applies to the open list where the user deletes the note. Other open tabs or devices are not part of this change.",
+          "If the deleted note is not in the shown list, the event changes nothing and shows no error."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "A deleted note must leave the open notes list right after the delete, without a page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "A deleted note leaves the list right away"
+          },
+          {
+            "id": "B2",
+            "title": "The list stays the same when no shown note is deleted"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When NoteDeleted is published for a note in the open list, the list-notes slice shall remove that note from the list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When a deleted note leaves the open list, the list-notes slice shall keep the other notes in the same order.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When NoteDeleted is published for the last note in the open list, the list-notes slice shall show its normal empty state.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "list-notes slice",
+            "text": "If a delete fails and no NoteDeleted is published, then the list-notes slice shall keep the open list unchanged.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "list-notes slice",
+            "text": "If NoteDeleted is published for a note that is not in the open list, then the list-notes slice shall keep the list unchanged and show no error.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.93
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R4"
+                ],
+                "note": "The list changes only on this event, so a failed delete changes nothing"
+              },
+              {
+                "op": "check",
+                "arg": "note is in the open list",
+                "lines": [
+                  "R5"
+                ],
+                "note": "If not, stop with no change and no error"
+              },
+              {
+                "op": "remove",
+                "arg": "note, open list",
+                "lines": [
+                  "R1",
+                  "R2"
+                ],
+                "note": "No page refresh; the other notes keep their order"
+              },
+              {
+                "op": "check",
+                "arg": "open list is empty",
+                "lines": [
+                  "R3"
+                ],
+                "note": "If so, show the normal empty state"
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+  ]
+}

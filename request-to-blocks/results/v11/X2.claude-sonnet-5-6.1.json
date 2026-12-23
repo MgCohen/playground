@@ -1,0 +1,439 @@
+{
+  "id": "X2",
+  "model": "claude-sonnet-5-6",
+  "cost_usd": 0.1064519,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "confirm-note-deletion",
+      "request": "In the notes app, delete must ask for a confirmation, because people delete notes by mistake.",
+      "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The confirmation flag is a boolean. If it is missing or false, the delete is not confirmed.",
+          "The confirmation is checked first. An unconfirmed request for a note that does not exist returns the validation error, not \"not found\".",
+          "Existing callers of delete must send the flag. There is no grace period for old requests.",
+          "The validation error message says that the delete must be confirmed.",
+          "A confirmed delete works as it does today, including the NoteDeleted response and the not found error."
+        ],
+        "facts": "The delete request carries a confirmation flag. Without it, delete returns a validation error and deletes nothing."
+      },
+      "spec": {
+        "summary": "Deleting a note must require a confirmation flag, so that notes are not deleted by mistake.",
+        "change_type": "change_behaviour",
+        "target": "delete-note",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note"
+        ],
+        "capabilities": [
+          {
+            "id": "delete-note",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Unconfirmed delete is rejected"
+          },
+          {
+            "id": "B2",
+            "title": "Confirmed delete works as today"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "unwanted",
+            "subject": "DeleteNote slice",
+            "text": "If a DeleteNoteRequest has a missing or false confirmation flag, then the DeleteNote slice shall return a validation error that says the delete must be confirmed.",
+            "source": "request",
+            "capability": "delete-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "unwanted",
+            "subject": "DeleteNote slice",
+            "text": "If a DeleteNoteRequest is not confirmed, then the DeleteNote slice shall delete nothing.",
+            "source": "request",
+            "capability": "delete-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "DeleteNote slice",
+            "text": "If a DeleteNoteRequest is not confirmed and the note does not exist, then the DeleteNote slice shall return the validation error instead of the not found error.",
+            "source": "inferred",
+            "capability": "delete-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "DeleteNote slice",
+            "text": "When a confirmed DeleteNoteRequest names an existing note, the DeleteNote slice shall delete the note and return NoteDeleted.",
+            "source": "inferred",
+            "capability": "delete-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "DeleteNote slice",
+            "text": "If a confirmed DeleteNoteRequest names a note that does not exist, then the DeleteNote slice shall return the not found error.",
+            "source": "inferred",
+            "capability": "delete-note",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.97
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "change_behaviour",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "delete-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "delete-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "delete is confirmed",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ],
+                "note": "Added as the first step, before the note lookup. A missing or false flag returns the validation error and stops, so nothing is deleted. A confirmed request goes on as today (R4, R5)."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "email-author-on-note-created",
+      "request": "In the notes app, email the author when a note is created.",
+      "facts": "Send a plain email to the email address of the author, with the note title. The Author entity has an Email field.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The email is sent with send-email from smtp-mailer, after the NoteCreated event. Creating the note does not wait for the email.",
+          "If sending fails, the note stays created. The failure is logged and there is no retry.",
+          "If the author has no email address, no email is sent and a log line is written.",
+          "The subject and body are a short fixed English text, and the body includes the note title.",
+          "An email is sent for every created note. There is no opt-out setting."
+        ],
+        "facts": "Send a plain email to the email address of the author, with the note title. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "Send a plain email with the note title to the author when a note is created.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "email-note-created",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Email"
+        ],
+        "capabilities": [
+          {
+            "id": "email-note-created",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Email the author when a note is created"
+          },
+          {
+            "id": "B2",
+            "title": "Note creation still works if the email fails"
+          },
+          {
+            "id": "B3",
+            "title": "No email when the author has no address"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "EmailNoteCreated slice",
+            "text": "When NoteCreated is published, the EmailNoteCreated slice shall send one plain email to the email address of the author with smtp-mailer send-email.",
+            "source": "request",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "EmailNoteCreated slice",
+            "text": "When it sends the email for a new note, the EmailNoteCreated slice shall include the note title in the body.",
+            "source": "request",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "ubiquitous",
+            "subject": "EmailNoteCreated slice",
+            "text": "The EmailNoteCreated slice shall use a short fixed English text for the email subject and body, apart from the note title.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "create-note slice",
+            "text": "When a note is created, the create-note slice shall finish without waiting for the email to be sent.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "NoteStore",
+            "text": "If sending the email fails, then the NoteStore shall keep the created note.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If sending the email fails, then the EmailNoteCreated slice shall log the failure.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If sending the email fails, then the EmailNoteCreated slice shall not retry it.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If the author has no email address, then the EmailNoteCreated slice shall not send an email.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B3"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If the author has no email address, then the EmailNoteCreated slice shall write a log line.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "smtp-mailer",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "smtp-mailer",
+              "uses": "send-email"
+            }
+          ]
+        },
+        "choose": [
+          {
+            "feature": "send-email",
+            "providers": [
+              "smtp-mailer",
+              "notify-hub"
+            ],
+            "pick": "smtp-mailer",
+            "rule": "in_use",
+            "reason": "Both give plain email, and only smtp-mailer is in use; R1 also names it."
+          }
+        ],
+        "features": [
+          {
+            "system": "notes",
+            "id": "email-note-created",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9"
+            ]
+          },
+          {
+            "system": "smtp-mailer",
+            "id": "send-email",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "email-note-created",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R1",
+                  "R4",
+                  "R5"
+                ],
+                "note": "Runs after the note is saved, so create-note does not wait and the note is kept."
+              },
+              {
+                "op": "read",
+                "arg": "note title and email address of author",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "author has email address",
+                "lines": [
+                  "R8"
+                ],
+                "note": "If not, write the log line and stop. No email is sent."
+              },
+              {
+                "op": "add",
+                "arg": "missing address log line, log",
+                "lines": [
+                  "R9"
+                ],
+                "note": "Only when the author has no address."
+              },
+              {
+                "op": "transform",
+                "arg": "fixed English subject and body, insert note title",
+                "lines": [
+                  "R2",
+                  "R3"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "smtp-mailer.send-email",
+                "lines": [
+                  "R1"
+                ],
+                "note": "One plain email, one try."
+              },
+              {
+                "op": "check",
+                "arg": "email send failed",
+                "lines": [
+                  "R5",
+                  "R6",
+                  "R7"
+                ],
+                "note": "On failure, do not retry and do not change the note."
+              },
+              {
+                "op": "add",
+                "arg": "send failure log line, log",
+                "lines": [
+                  "R6"
+                ],
+                "note": "Only when sending fails."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "systems": [],
+          "primitives": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-sonnet-5-6"
+  ]
+}

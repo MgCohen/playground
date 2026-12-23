@@ -1,0 +1,275 @@
+{
+  "id": "N5",
+  "model": "claude-sonnet-5-6",
+  "cost_usd": 0.06377390000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "email-author-on-note-created",
+      "request": "Email the author when a note is created.",
+      "facts": "Send a plain email to the email address of the author, with the note title. The Author entity has an Email field.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The email is sent through smtp-mailer send-email, as a new reaction to NoteCreated, separate from the log line.",
+          "The subject is \"New note created\" and the body is one short line with the note title.",
+          "If the author has no email address, no email is sent and a warning is logged.",
+          "If sending fails, the note stays created, the error is logged, and the app does not add its own retry.",
+          "Each NoteCreated event sends one email. There is no opt-out setting and no grouping of emails."
+        ],
+        "facts": "Send a plain email to the email address of the author, with the note title. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "Send a plain email with the note title to the author when a note is created.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "email-note-created",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Email"
+        ],
+        "capabilities": [
+          {
+            "id": "email-note-created",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Email the author when a note is created"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "EmailNoteCreated slice",
+            "text": "When NoteCreated is published, the EmailNoteCreated slice shall send one plain email to the email address of the author through smtp-mailer send-email.",
+            "source": "request",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "EmailNoteCreated slice",
+            "text": "When it sends the email, the EmailNoteCreated slice shall put the note title in one short body line.",
+            "source": "request",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "EmailNoteCreated slice",
+            "text": "When it sends the email, the EmailNoteCreated slice shall set the subject to \"New note created\".",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If the author has no email address, then the EmailNoteCreated slice shall send no email.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If the author has no email address, then the EmailNoteCreated slice shall log a warning.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If sending the email fails, then the EmailNoteCreated slice shall keep the note created.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If sending the email fails, then the EmailNoteCreated slice shall log the error.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "EmailNoteCreated slice",
+            "text": "If sending the email fails, then the EmailNoteCreated slice shall not retry the send.",
+            "source": "inferred",
+            "capability": "email-note-created",
+            "behavior": "B1"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "smtp-mailer",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "smtp-mailer",
+              "uses": "send-email"
+            }
+          ]
+        },
+        "choose": [
+          {
+            "feature": "send-email",
+            "providers": [
+              "smtp-mailer",
+              "notify-hub"
+            ],
+            "pick": "smtp-mailer",
+            "rule": "forced_by",
+            "reason": "R1 says the email goes through smtp-mailer send-email."
+          }
+        ],
+        "features": [
+          {
+            "system": "notes",
+            "id": "email-note-created",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8"
+            ]
+          },
+          {
+            "system": "smtp-mailer",
+            "id": "send-email",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "email-note-created",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "read",
+                "arg": "note title and email address of the note author",
+                "lines": [
+                  "R1",
+                  "R2"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "author has an email address",
+                "lines": [
+                  "R4"
+                ],
+                "note": "If not, send no email. Log a warning and stop."
+              },
+              {
+                "op": "draft",
+                "arg": "log warning: author has no email address",
+                "lines": [
+                  "R5"
+                ],
+                "note": "Only when the author has no email address."
+              },
+              {
+                "op": "transform",
+                "arg": "note title -> email with subject \"New note created\" and one body line",
+                "lines": [
+                  "R2",
+                  "R3"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "smtp-mailer.send-email",
+                "lines": [
+                  "R1"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "email send succeeded",
+                "lines": [
+                  "R6",
+                  "R8"
+                ],
+                "note": "On failure, keep the note and do not retry."
+              },
+              {
+                "op": "draft",
+                "arg": "log error: email send failed",
+                "lines": [
+                  "R7"
+                ],
+                "note": "Only when the send fails."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "log",
+              "does": "Writes a log line with a level, such as warning or error",
+              "needed_by": "email-note-created"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-sonnet-5-6"
+  ]
+}

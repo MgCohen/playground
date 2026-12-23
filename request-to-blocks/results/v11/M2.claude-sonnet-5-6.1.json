@@ -1,0 +1,194 @@
+{
+  "id": "M2",
+  "model": "claude-sonnet-5-6",
+  "cost_usd": 0.048480100000000005,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "show-note-counts-per-author",
+      "request": "Show how many notes each author has.",
+      "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Each row shows the author ID and the note count, because the catalog gives no author name.",
+          "The list is sorted by note count, highest first. Ties are sorted by author ID.",
+          "The count includes all notes that exist when the view is requested. Deleted notes are not counted.",
+          "If there are no notes, the view shows an empty list, not an error.",
+          "The view shows all authors with notes in one list, with no paging or filter."
+        ],
+        "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is."
+      },
+      "spec": {
+        "summary": "Show a new view with the number of notes that each author has.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "count-notes-by-author",
+        "actors": [
+          "User"
+        ],
+        "entities": [
+          "Note",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "count-notes-by-author",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "See how many notes each author has"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "CountNotesByAuthor slice",
+            "text": "When the note counts are requested, the CountNotesByAuthor slice shall return one list with one row for each author who has notes.",
+            "source": "request",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "CountNotesByAuthor slice",
+            "text": "When the note counts are requested, the CountNotesByAuthor slice shall show in each row the author ID and the number of notes of that author that exist at that time.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "state",
+            "subject": "CountNotesByAuthor slice",
+            "text": "While an author has no notes, the CountNotesByAuthor slice shall leave that author out of the list.",
+            "source": "request",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "CountNotesByAuthor slice",
+            "text": "When a note was deleted before the request, the CountNotesByAuthor slice shall not count that note.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "ubiquitous",
+            "subject": "CountNotesByAuthor slice",
+            "text": "The CountNotesByAuthor slice shall sort the list by note count, highest first.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "state",
+            "subject": "CountNotesByAuthor slice",
+            "text": "While two or more authors have the same note count, the CountNotesByAuthor slice shall sort those authors by author ID.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R7",
+            "pattern": "state",
+            "subject": "CountNotesByAuthor slice",
+            "text": "While there are no notes, the CountNotesByAuthor slice shall return an empty list without an error.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.85
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "count-notes-by-author",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "count-notes-by-author",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "all existing notes",
+                "lines": [
+                  "R4",
+                  "R7"
+                ],
+                "note": "Deleted notes are not read. No notes gives an empty result, not an error."
+              },
+              {
+                "op": "transform",
+                "arg": "notes -> one row per author with author ID and note count",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ],
+                "note": "Only authors found in the notes get a row."
+              },
+              {
+                "op": "transform",
+                "arg": "sort rows by note count descending, then author ID",
+                "lines": [
+                  "R5",
+                  "R6"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-sonnet-5-6"
+  ]
+}

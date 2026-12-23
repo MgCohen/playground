@@ -1,0 +1,326 @@
+{
+  "id": "N8",
+  "model": "claude-opus-5-6",
+  "cost_usd": 0.11959650000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "import-markdown-notes",
+      "request": "Import notes from Markdown files.",
+      "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "What happens to the text below the heading in each file?",
+            "why": "A Note has only a title today, so keeping the text adds a new field to Note.",
+            "options": [
+              "Ignore it, import only the title",
+              "Save it in a new body field on Note"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "Each imported note publishes NoteCreated, like create-note, so log-note-created also writes a log line for it.",
+          "The files come in the request and are read there. The file-store system is not used.",
+          "A file whose title breaks the create-note rules (empty or too long) is skipped. The other files are still imported.",
+          "The result shows the number of imported notes and the names of the skipped files.",
+          "If the same file is imported again, it creates a new note. There is no check for duplicates."
+        ],
+        "facts": "The user uploads Markdown files in the request. The title is the first heading. Each file becomes one note. The author is the user who uploads. A file with no heading is skipped. Import is a new slice that creates notes like create-note."
+      },
+      "spec": {
+        "summary": "A user uploads Markdown files, and each file with a valid first heading becomes one note of that user.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "import-notes",
+        "actors": [
+          "User who uploads the files (author)"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Markdown file",
+          "Title",
+          "Import result"
+        ],
+        "capabilities": [
+          {
+            "id": "import-notes",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Import notes from Markdown files"
+          },
+          {
+            "id": "B2",
+            "title": "Skip files that have no valid title"
+          },
+          {
+            "id": "B3",
+            "title": "See the result of the import"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "import-notes slice",
+            "text": "When a user uploads Markdown files, the import-notes slice shall create one note for each file that has a valid title.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "import-notes slice",
+            "text": "When the import-notes slice creates a note from a file, the import-notes slice shall use the first heading of the file as the note title.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "import-notes slice",
+            "text": "When the import-notes slice creates a note from a file, the import-notes slice shall set the user who uploads as the author.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "import-notes slice",
+            "text": "When the import-notes slice creates a note from a file, the import-notes slice shall publish NoteCreated for that note.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "import-notes slice",
+            "text": "When a user uploads a file that was imported before, the import-notes slice shall create a new note.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "import-notes slice",
+            "text": "If a file has text below the first heading, then the import-notes slice shall create the note with the title only and not store the text.",
+            "source": "inferred",
+            "capability": "import-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "import-notes slice",
+            "text": "If a file has no heading, then the import-notes slice shall skip the file.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "import-notes slice",
+            "text": "If the title of a file is empty or longer than the create-note maximum length, then the import-notes slice shall skip the file.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "import-notes slice",
+            "text": "If the import-notes slice skips a file, then the import-notes slice shall still import the other valid files of the upload.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R10",
+            "pattern": "event",
+            "subject": "import-notes slice",
+            "text": "When an import ends, the import-notes slice shall return the number of imported notes.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R11",
+            "pattern": "event",
+            "subject": "import-notes slice",
+            "text": "When an import ends, the import-notes slice shall return the names of the skipped files.",
+            "source": "request",
+            "capability": "import-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.93
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "file-store",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "file-store",
+              "uses": "read-file"
+            }
+          ]
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "import-notes",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11"
+            ]
+          },
+          {
+            "system": "file-store",
+            "id": "read-file",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "import-notes",
+            "steps": [
+              {
+                "op": "call",
+                "arg": "file-store.read-file",
+                "lines": [
+                  "R1"
+                ],
+                "note": "Once for each uploaded file."
+              },
+              {
+                "op": "transform",
+                "arg": "file text -> title from first heading",
+                "lines": [
+                  "R2",
+                  "R6"
+                ],
+                "note": "Text below the first heading is not kept."
+              },
+              {
+                "op": "check",
+                "arg": "file has a heading",
+                "lines": [
+                  "R7",
+                  "R9"
+                ],
+                "note": "If not, skip this file and go on with the next file."
+              },
+              {
+                "op": "validate",
+                "arg": "title not empty, within create-note maximum length",
+                "lines": [
+                  "R8",
+                  "R9"
+                ],
+                "note": "If not valid, skip this file and go on with the next file."
+              },
+              {
+                "op": "add",
+                "arg": "file name, skipped files",
+                "lines": [
+                  "R11"
+                ],
+                "note": "Only for a skipped file."
+              },
+              {
+                "op": "add",
+                "arg": "new note, notes of author",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3",
+                  "R5",
+                  "R6"
+                ],
+                "note": "Only for a valid file. The author is the user who uploads. No check for an earlier import."
+              },
+              {
+                "op": "publish",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R4"
+                ],
+                "note": "Once for each new note."
+              },
+              {
+                "op": "read",
+                "arg": "number of imported notes and names of skipped files, this import",
+                "lines": [
+                  "R10",
+                  "R11"
+                ],
+                "note": "Returned to the user when the import ends."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "I have no decision on this, and neither option is recommended.",
+          "source": "recommended"
+        }
+      ]
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+  ]
+}

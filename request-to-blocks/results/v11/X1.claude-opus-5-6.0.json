@@ -1,0 +1,685 @@
+{
+  "id": "X1",
+  "model": "claude-opus-5-6",
+  "cost_usd": 0.3046333,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-notes-read-model",
+      "request": "ListNotes still reads straight from the note repository; it must read from its own read model.",
+      "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "What the user sees in the list does not change: same notes, same fields, same order.",
+          "The read model belongs to the list-notes slice. Create-note and delete-note keep using the note repository.",
+          "If the same event arrives twice, or a NoteDeleted event is for an unknown note, the read model stays correct and gives no error.",
+          "The start-up load finishes before the first list request is answered. If the load fails, the app does not start.",
+          "An author with no notes gets an empty list, not an error."
+        ],
+        "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "Make list-notes read from its own in-memory read model, kept up to date by NoteCreated and NoteDeleted, with no change in what the user sees.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "NoteCreated",
+          "NoteDeleted",
+          "List-notes read model (Id, AuthorId, Title)"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "List the notes of an author, same as before"
+          },
+          {
+            "id": "B2",
+            "title": "See created and deleted notes reflected in the list"
+          },
+          {
+            "id": "B3",
+            "title": "See existing notes in the list after the app starts"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When an author requests the list of notes, the list-notes slice shall read the notes from its own read model and not from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "list-notes slice",
+            "text": "The list-notes slice shall return the same notes, with the same fields and in the same order, as before the change.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When an author with no notes requests the list of notes, the list-notes slice shall return an empty list.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "list-notes read model",
+            "text": "The list-notes read model shall hold the Id, AuthorId and Title of each note in memory.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "list-notes read model",
+            "text": "When a NoteCreated event arrives, the list-notes read model shall add the note.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "list-notes read model",
+            "text": "When a NoteDeleted event arrives, the list-notes read model shall remove the note.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "list-notes read model",
+            "text": "If the same NoteCreated event arrives twice, then the list-notes read model shall keep one entry for the note and give no error.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "list-notes read model",
+            "text": "If a NoteDeleted event arrives for a note that is unknown or already removed, then the list-notes read model shall stay unchanged and give no error.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R9",
+            "pattern": "event",
+            "subject": "list-notes read model",
+            "text": "When the app starts, the list-notes read model shall load all notes from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R10",
+            "pattern": "state",
+            "subject": "list-notes slice",
+            "text": "While the start-up load is not finished, the list-notes slice shall not answer a list request.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R11",
+            "pattern": "unwanted",
+            "subject": "Notes app",
+            "text": "If the start-up load fails, then the Notes app shall not start.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.96
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "all notes, note repository",
+                "lines": [
+                  "R9"
+                ],
+                "note": "Runs once, when the app starts"
+              },
+              {
+                "op": "check",
+                "arg": "start-up load succeeded",
+                "lines": [
+                  "R11"
+                ],
+                "note": "If the load fails, the app does not start"
+              },
+              {
+                "op": "add",
+                "arg": "loaded notes (Id, AuthorId, Title), list-notes read model",
+                "lines": [
+                  "R4",
+                  "R9"
+                ],
+                "note": "The read model is in memory"
+              },
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note not in read model",
+                "lines": [
+                  "R7"
+                ],
+                "note": "If the note is already there, keep one entry and give no error"
+              },
+              {
+                "op": "add",
+                "arg": "note (Id, AuthorId, Title), list-notes read model",
+                "lines": [
+                  "R4",
+                  "R5"
+                ]
+              },
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note in read model",
+                "lines": [
+                  "R8"
+                ],
+                "note": "If the note is unknown or already removed, change nothing and give no error"
+              },
+              {
+                "op": "remove",
+                "arg": "note, list-notes read model",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "start-up load finished",
+                "lines": [
+                  "R10"
+                ],
+                "note": "Runs on a list request, before the read"
+              },
+              {
+                "op": "read",
+                "arg": "notes of author, list-notes read model",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ],
+                "note": "Same fields and same order as before; an empty list if the author has no notes"
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    },
+    {
+      "id": "C2",
+      "title": "tag-notes",
+      "request": "We need tags on notes, and the list of notes should filter by tag.",
+      "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error.",
+      "depends_on": [
+        "C1"
+      ],
+      "clarify": {
+        "questions": [
+          {
+            "id": "Q1",
+            "question": "Can a user remove a tag from a note in this change?",
+            "why": "A yes adds a new remove-tag feature to the scope.",
+            "options": [
+              "No, only set and add tags",
+              "Yes, also remove tags"
+            ],
+            "recommended": "No, only set and add tags"
+          },
+          {
+            "id": "Q2",
+            "question": "Does the list show the tags of each note?",
+            "why": "It changes what the user sees in the list in the normal case.",
+            "options": [
+              "Yes, show the tags of each note",
+              "No, only filter by tag"
+            ],
+            "recommended": ""
+          }
+        ],
+        "assumptions": [
+          "Tags are optional. A note can have no tags, and existing notes start with none.",
+          "The tag filter is optional. Without it, the list shows all notes of the author, as today.",
+          "The filter matches the full tag and ignores upper and lower case. If no note matches, the list is empty.",
+          "Spaces at the start and end of a tag are removed. An empty tag or a tag over 30 characters gives a validation error.",
+          "Adding a tag that the note already has changes nothing and gives no error."
+        ],
+        "facts": "A tag can be set when a note is created, and added to an existing note. The list filters by one tag. A note can have many tags. A tag is free text, 30 characters maximum. A missing note gives a not found error."
+      },
+      "spec": {
+        "summary": "Let an author set tags on a new note, add a tag to an existing note, and filter the list of notes by one tag.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Tag",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "create-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "add-tag-to-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Set tags when a note is created"
+          },
+          {
+            "id": "B2",
+            "title": "Add a tag to an existing note"
+          },
+          {
+            "id": "B3",
+            "title": "Filter the list of notes by tag"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "CreateNote slice",
+            "text": "When an author creates a note with one or more valid tags, the CreateNote slice shall save the note with all of those tags.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "CreateNote slice",
+            "text": "When an author creates a note without tags, the CreateNote slice shall save the note with no tags.",
+            "source": "inferred",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "CreateNote slice",
+            "text": "When an author creates a note with a tag that has spaces at the start or end, the CreateNote slice shall save the tag without those spaces.",
+            "source": "inferred",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "CreateNote slice",
+            "text": "If a tag of the new note is empty or longer than 30 characters after the spaces at its start and end are removed, then the CreateNote slice shall return a validation error and not create the note.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "AddTagToNote slice",
+            "text": "When an author adds a valid tag to an existing note, the AddTagToNote slice shall add the tag to the note and keep its other tags.",
+            "source": "request",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "AddTagToNote slice",
+            "text": "When an author adds a tag that has spaces at the start or end, the AddTagToNote slice shall save the tag without those spaces.",
+            "source": "inferred",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "AddTagToNote slice",
+            "text": "If the note does not exist, then the AddTagToNote slice shall return a not found error.",
+            "source": "request",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "AddTagToNote slice",
+            "text": "If the tag is empty or longer than 30 characters after the spaces at its start and end are removed, then the AddTagToNote slice shall return a validation error and not change the note.",
+            "source": "request",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "AddTagToNote slice",
+            "text": "If the note already has the tag, then the AddTagToNote slice shall leave the note unchanged and return no error.",
+            "source": "inferred",
+            "capability": "add-tag-to-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R10",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When an author lists notes with a tag filter, the ListNotes slice shall return only the notes of the author that have a tag equal to the full filter text, ignoring upper and lower case.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R11",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When an author lists notes without a tag filter, the ListNotes slice shall return all notes of the author.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R12",
+            "pattern": "unwanted",
+            "subject": "ListNotes slice",
+            "text": "If no note of the author has the filter tag, then the ListNotes slice shall return an empty list.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "add-tag-to-note",
+            "status": "new",
+            "lines": [
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R10",
+              "R11",
+              "R12"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "create-note",
+            "steps": [
+              {
+                "op": "transform",
+                "arg": "each tag, remove spaces at start and end",
+                "lines": [
+                  "R3"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "each tag has 1 to 30 characters",
+                "lines": [
+                  "R4"
+                ],
+                "note": "If not, return a validation error and do not create the note"
+              },
+              {
+                "op": "add",
+                "arg": "new note with its tags, notes",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ],
+                "note": "No tags given: save the note with no tags"
+              }
+            ]
+          },
+          {
+            "feature": "add-tag-to-note",
+            "steps": [
+              {
+                "op": "transform",
+                "arg": "tag, remove spaces at start and end",
+                "lines": [
+                  "R6"
+                ]
+              },
+              {
+                "op": "validate",
+                "arg": "tag has 1 to 30 characters",
+                "lines": [
+                  "R8"
+                ],
+                "note": "If not, return a validation error and do not change the note"
+              },
+              {
+                "op": "read",
+                "arg": "note by ID",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists",
+                "lines": [
+                  "R7"
+                ],
+                "note": "If not, return a not found error"
+              },
+              {
+                "op": "check",
+                "arg": "note does not have the tag",
+                "lines": [
+                  "R9"
+                ],
+                "note": "If it has the tag, stop with no change and no error"
+              },
+              {
+                "op": "add",
+                "arg": "tag, tags of note",
+                "lines": [
+                  "R5",
+                  "R6"
+                ],
+                "note": "Keep the other tags"
+              }
+            ]
+          },
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "tag filter is given",
+                "lines": [
+                  "R10",
+                  "R11"
+                ],
+                "note": "If not, read all notes of the author"
+              },
+              {
+                "op": "read",
+                "arg": "notes of author, tag equals full filter text, ignore case",
+                "lines": [
+                  "R10",
+                  "R12"
+                ],
+                "note": "Only with a tag filter. No match gives an empty list"
+              },
+              {
+                "op": "read",
+                "arg": "notes of author",
+                "lines": [
+                  "R11"
+                ],
+                "note": "Only without a tag filter"
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null,
+      "answers": [
+        {
+          "id": "Q1",
+          "answer": "No, only set and add tags. A tag can be set when a note is created, and added to an existing note.",
+          "source": "sheet"
+        },
+        {
+          "id": "Q2",
+          "answer": "No option is recommended, so I have no answer to this one.",
+          "source": "recommended"
+        }
+      ]
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+  ]
+}

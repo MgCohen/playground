@@ -1,0 +1,440 @@
+{
+  "id": "P1",
+  "model": "claude-opus-5-6",
+  "cost_usd": 0.1388798,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "archive-notes",
+      "request": "Let users archive a note.\nArchived notes leave the notes list and show in an archive list.\nEmail the author when a note is archived.\nLet users undo an archive for 10 seconds.",
+      "facts": "Send the email at once when the note is archived. Undo is possible only in the first 10 seconds. An undo sends no email. The Author entity has an Email field.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The email is one plain email with the note title, sent through smtp-mailer, which the app already uses. If sending fails, the note stays archived.",
+          "Undo puts the note back in the notes list and removes it from the archive list. After 10 seconds, undo gives an error and the note stays archived.",
+          "The app compares the archive time with the server time when the user clicks undo. It does not need the scheduler.",
+          "The archive list shows only the archived notes of one author, newest archive first.",
+          "Delete works on archived notes as it does today. Archiving a missing note gives a not found error, and archiving an archived note gives an error and sends no email."
+        ],
+        "facts": "Send the email at once when the note is archived. Undo is possible only in the first 10 seconds. An undo sends no email. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "Let users archive a note, see archived notes in an archive list, email the author on archive, and undo an archive for 10 seconds.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "User"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "Email"
+        ],
+        "capabilities": [
+          {
+            "id": "archive-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "undo-archive-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-archived-notes",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "email-author-on-archive",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Archive a note"
+          },
+          {
+            "id": "B2",
+            "title": "Archived notes leave the notes list"
+          },
+          {
+            "id": "B3",
+            "title": "See archived notes in an archive list"
+          },
+          {
+            "id": "B4",
+            "title": "Email the author when a note is archived"
+          },
+          {
+            "id": "B5",
+            "title": "Undo an archive for 10 seconds"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "ArchiveNote slice",
+            "text": "When a user archives a note, the ArchiveNote slice shall mark the note as archived.",
+            "source": "request",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "unwanted",
+            "subject": "ArchiveNote slice",
+            "text": "If the note to archive does not exist, then the ArchiveNote slice shall return a not found error.",
+            "source": "inferred",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "ArchiveNote slice",
+            "text": "If the note to archive is already archived, then the ArchiveNote slice shall return an error.",
+            "source": "inferred",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "state",
+            "subject": "ListNotes slice",
+            "text": "While a note is archived, the ListNotes slice shall leave the note out of the notes list.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "ListArchivedNotes slice",
+            "text": "When a user opens the archive list of an author, the ListArchivedNotes slice shall show only the archived notes of that author.",
+            "source": "request",
+            "capability": "list-archived-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "ListArchivedNotes slice",
+            "text": "The ListArchivedNotes slice shall sort the notes by archive time, newest first.",
+            "source": "inferred",
+            "capability": "list-archived-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R7",
+            "pattern": "event",
+            "subject": "EmailAuthorOnArchive slice",
+            "text": "When a note is archived, the EmailAuthorOnArchive slice shall at once send one plain email with the note title to the email address of the author.",
+            "source": "request",
+            "capability": "email-author-on-archive",
+            "behavior": "B4"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "EmailAuthorOnArchive slice",
+            "text": "If the email fails to send, then the EmailAuthorOnArchive slice shall leave the note archived.",
+            "source": "inferred",
+            "capability": "email-author-on-archive",
+            "behavior": "B4"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "EmailAuthorOnArchive slice",
+            "text": "If a user archives a note that is already archived, then the EmailAuthorOnArchive slice shall send no email.",
+            "source": "inferred",
+            "capability": "email-author-on-archive",
+            "behavior": "B4"
+          },
+          {
+            "id": "R10",
+            "pattern": "complex",
+            "subject": "UndoArchiveNote slice",
+            "text": "While 10 seconds or less have passed since the archive time by the server clock, when a user undoes the archive, the UndoArchiveNote slice shall move the note from the archive list back to the notes list.",
+            "source": "request",
+            "capability": "undo-archive-note",
+            "behavior": "B5"
+          },
+          {
+            "id": "R11",
+            "pattern": "unwanted",
+            "subject": "UndoArchiveNote slice",
+            "text": "If a user undoes the archive more than 10 seconds after the archive time, then the UndoArchiveNote slice shall return an error and keep the note archived.",
+            "source": "request",
+            "capability": "undo-archive-note",
+            "behavior": "B5"
+          },
+          {
+            "id": "R12",
+            "pattern": "event",
+            "subject": "UndoArchiveNote slice",
+            "text": "When a user undoes an archive, the UndoArchiveNote slice shall send no email.",
+            "source": "request",
+            "capability": "undo-archive-note",
+            "behavior": "B5"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "smtp-mailer",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "smtp-mailer",
+              "uses": "send-email"
+            }
+          ]
+        },
+        "choose": [
+          {
+            "feature": "send-email",
+            "providers": [
+              "smtp-mailer",
+              "notify-hub"
+            ],
+            "pick": "smtp-mailer",
+            "rule": "in_use",
+            "reason": "Both can send one plain email, but only smtp-mailer is in use."
+          }
+        ],
+        "features": [
+          {
+            "system": "notes",
+            "id": "archive-note",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R9"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "undo-archive-note",
+            "status": "new",
+            "lines": [
+              "R10",
+              "R11",
+              "R12"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-archived-notes",
+            "status": "new",
+            "lines": [
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "email-author-on-archive",
+            "status": "new",
+            "lines": [
+              "R7",
+              "R8",
+              "R9"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R4"
+            ]
+          },
+          {
+            "system": "smtp-mailer",
+            "id": "send-email",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "archive-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note exists",
+                "lines": [
+                  "R2"
+                ],
+                "note": "If not, return a not found error."
+              },
+              {
+                "op": "check",
+                "arg": "note is not archived",
+                "lines": [
+                  "R3",
+                  "R9"
+                ],
+                "note": "If archived, return an error and publish no event, so no email is sent."
+              },
+              {
+                "op": "move",
+                "arg": "note, notes -> archive",
+                "lines": [
+                  "R1"
+                ],
+                "note": "Mark the note as archived and store the archive time by the server clock."
+              },
+              {
+                "op": "publish",
+                "arg": "NoteArchived",
+                "lines": [
+                  "R1",
+                  "R7"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "undo-archive-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note exists",
+                "lines": []
+              },
+              {
+                "op": "check",
+                "arg": "note is archived",
+                "lines": [
+                  "R10"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "10 seconds or less since archive time",
+                "lines": [
+                  "R10",
+                  "R11"
+                ],
+                "note": "Use the server clock. If more, return an error and keep the note archived."
+              },
+              {
+                "op": "move",
+                "arg": "note, archive -> notes",
+                "lines": [
+                  "R10",
+                  "R12"
+                ],
+                "note": "Clear the archive time. Send no email and publish no event."
+              }
+            ]
+          },
+          {
+            "feature": "list-archived-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of author, archived",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "sort notes by archive time, newest first",
+                "lines": [
+                  "R6"
+                ]
+              }
+            ]
+          },
+          {
+            "feature": "email-author-on-archive",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteArchived",
+                "lines": [
+                  "R7",
+                  "R9"
+                ],
+                "note": "The event comes only from a successful archive."
+              },
+              {
+                "op": "read",
+                "arg": "note title and author email address, by note",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "smtp-mailer.send-email",
+                "lines": [
+                  "R7",
+                  "R8"
+                ],
+                "note": "Send at once. If the send fails, leave the note archived."
+              }
+            ]
+          },
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of author, not archived",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+  ]
+}

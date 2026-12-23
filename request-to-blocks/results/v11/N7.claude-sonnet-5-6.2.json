@@ -1,0 +1,334 @@
+{
+  "id": "N7",
+  "model": "claude-sonnet-5-6",
+  "cost_usd": 0.0729103,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-notes-from-own-read-model",
+      "request": "ListNotes must read from its own read model, not from the note repository.",
+      "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "ListNotes returns the same notes, fields and order as today. Only the data source changes.",
+          "A list request made after a create or delete request completes already shows that change.",
+          "The initial load from the repository finishes before ListNotes answers any request.",
+          "If the read model update fails, the create or delete still succeeds. The error is logged, and a restart reloads the read model.",
+          "Repeated events do no harm: a note is never listed twice, and deleting a note that is not in the read model does nothing."
+        ],
+        "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "ListNotes must read from its own in-memory read model instead of the note repository, with no change to what the list returns.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteCreated",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "List the notes of an author, as today"
+          },
+          {
+            "id": "B2",
+            "title": "Created and deleted notes show in the list"
+          },
+          {
+            "id": "B3",
+            "title": "Stored notes are listed after a start"
+          },
+          {
+            "id": "B4",
+            "title": "Create and delete still work if the list update fails"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall read from its own in-memory read model, which holds Id, AuthorId and Title, and not from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When a list request for an author arrives, the ListNotes slice shall return the same notes, fields and order as before the change.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteCreated is published, the ListNotes read model shall add the note.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteDeleted is published, the ListNotes read model shall remove the note.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When a list request arrives after a create or delete request has completed, the ListNotes slice shall return a list that shows that change.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If NoteCreated arrives for a note that is already in the read model, then the ListNotes read model shall keep only one entry for that note.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If NoteDeleted arrives for a note that is not in the read model, then the ListNotes read model shall do nothing.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When the app starts, the ListNotes read model shall load the notes from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R9",
+            "pattern": "state",
+            "subject": "ListNotes slice",
+            "text": "While the initial load is not finished, the ListNotes slice shall not answer any list request.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R10",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If the read model update fails, then the ListNotes read model shall let the create or delete request succeed.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B4"
+          },
+          {
+            "id": "R11",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If the read model update fails, then the ListNotes read model shall log the error.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B4"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.95
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "draft",
+                "arg": "on app start",
+                "lines": [
+                  "R8"
+                ],
+                "note": "Starts the initial load. No catalog event exists for app start."
+              },
+              {
+                "op": "read",
+                "arg": "all notes from note repository",
+                "lines": [
+                  "R8"
+                ],
+                "note": "Only for the initial load."
+              },
+              {
+                "op": "add",
+                "arg": "notes (Id, AuthorId, Title), read model",
+                "lines": [
+                  "R1",
+                  "R8"
+                ],
+                "note": "The read model is in memory. Keep the data needed for the same order as today."
+              },
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R3",
+                  "R5"
+                ],
+                "note": "The read model must be updated before the create request completes."
+              },
+              {
+                "op": "check",
+                "arg": "note not in read model",
+                "lines": [
+                  "R6"
+                ],
+                "note": "If the note is already there, keep one entry."
+              },
+              {
+                "op": "add",
+                "arg": "note, read model",
+                "lines": [
+                  "R3",
+                  "R6"
+                ]
+              },
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R4",
+                  "R5"
+                ],
+                "note": "The read model must be updated before the delete request completes."
+              },
+              {
+                "op": "check",
+                "arg": "note in read model",
+                "lines": [
+                  "R7"
+                ],
+                "note": "If the note is not there, do nothing."
+              },
+              {
+                "op": "remove",
+                "arg": "note, read model",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "update failure does not fail the request",
+                "lines": [
+                  "R10"
+                ],
+                "note": "Applies to both event reactions. Catch the error here."
+              },
+              {
+                "op": "add",
+                "arg": "error line, log",
+                "lines": [
+                  "R11"
+                ],
+                "note": "Only if the read model update fails."
+              },
+              {
+                "op": "check",
+                "arg": "initial load finished",
+                "lines": [
+                  "R9"
+                ],
+                "note": "Start of a list request. No answer until the load is finished."
+              },
+              {
+                "op": "read",
+                "arg": "notes of author from read model",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R5"
+                ],
+                "note": "Same notes, fields and order as before. The note repository is not read."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "on-start",
+              "does": "Starts steps when the app starts",
+              "needed_by": "list-notes"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-sonnet-5-6"
+  ]
+}

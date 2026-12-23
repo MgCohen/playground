@@ -1,0 +1,406 @@
+{
+  "id": "N6",
+  "model": "claude-fable-5-2",
+  "cost_usd": 0.35031499999999993,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "note-due-date-reminder",
+      "request": "A note can have a due date, and the user gets a reminder on that date.",
+      "facts": "The due date is set when the note is created. The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The app uses the scheduler system: create-note stores a job for 9:00 on the due date, and delete-note cancels that job.",
+          "The reminder is sent with smtp-mailer send-email, as a fixed plain text that contains the note title.",
+          "9:00 is in the time zone of the server.",
+          "A due date in the past is rejected when the note is created. A due date of today is allowed only before 9:00.",
+          "list-notes does not change. It does not show the due date."
+        ],
+        "facts": "The due date is set when the note is created. The reminder is a plain email to the author on the due date. A deleted note gets no reminder. The due date is optional, a date only. The reminder goes at 9:00 on that date. The Author entity has an Email field."
+      },
+      "spec": {
+        "summary": "A note can get an optional due date when it is created, and the author gets a plain email reminder at 9:00 on that date unless the note is deleted.",
+        "change_type": "extend",
+        "target": "create-note",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "DueDate",
+          "Email",
+          "Job"
+        ],
+        "capabilities": [
+          {
+            "id": "create-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "delete-note",
+            "status": "modified",
+            "system": "notes"
+          },
+          {
+            "id": "send-due-reminder",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Set a due date when creating a note"
+          },
+          {
+            "id": "B2",
+            "title": "Reject a due date that is too late to remind"
+          },
+          {
+            "id": "B3",
+            "title": "Get a reminder email on the due date"
+          },
+          {
+            "id": "B4",
+            "title": "No reminder for a deleted note"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "create-note slice",
+            "text": "When a CreateNoteRequest has a due date, the create-note slice shall store the due date on the Note as a date without a time.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "create-note slice",
+            "text": "When a CreateNoteRequest has no due date, the create-note slice shall create the Note without a due date and without a reminder.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "create-note slice",
+            "text": "When a Note is created with a due date, the create-note slice shall set a reminder for 9:00 server time on the due date.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "create-note slice",
+            "text": "If the due date of a CreateNoteRequest is before today, then the create-note slice shall reject the request with a validation error and create no Note.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "unwanted",
+            "subject": "create-note slice",
+            "text": "If the due date of a CreateNoteRequest is today and the server time is 9:00 or later, then the create-note slice shall reject the request with a validation error and create no Note.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "event",
+            "subject": "create-note slice",
+            "text": "When the due date of a CreateNoteRequest is today and the server time is before 9:00, the create-note slice shall accept the request.",
+            "source": "request",
+            "capability": "create-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "event",
+            "subject": "send-due-reminder slice",
+            "text": "When the time is 9:00 server time on the due date of a Note, the send-due-reminder slice shall send one plain email to the Email of the Author of the Note.",
+            "source": "request",
+            "capability": "send-due-reminder",
+            "behavior": "B3"
+          },
+          {
+            "id": "R8",
+            "pattern": "ubiquitous",
+            "subject": "send-due-reminder slice",
+            "text": "The send-due-reminder slice shall send a fixed plain text that contains the title of the Note.",
+            "source": "request",
+            "capability": "send-due-reminder",
+            "behavior": "B3"
+          },
+          {
+            "id": "R9",
+            "pattern": "event",
+            "subject": "delete-note slice",
+            "text": "When a Note with a due date is deleted, the delete-note slice shall cancel the reminder of that Note.",
+            "source": "request",
+            "capability": "delete-note",
+            "behavior": "B4"
+          },
+          {
+            "id": "R10",
+            "pattern": "unwanted",
+            "subject": "send-due-reminder slice",
+            "text": "If the Note of a due reminder no longer exists, then the send-due-reminder slice shall send no email.",
+            "source": "inferred",
+            "capability": "send-due-reminder",
+            "behavior": "B4"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.8
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            },
+            {
+              "id": "scheduler",
+              "role": "integration",
+              "change": "none"
+            },
+            {
+              "id": "smtp-mailer",
+              "role": "integration",
+              "change": "none"
+            }
+          ],
+          "links": [
+            {
+              "from": "notes",
+              "to": "scheduler",
+              "uses": "schedule-at"
+            },
+            {
+              "from": "notes",
+              "to": "scheduler",
+              "uses": "cancel-job"
+            },
+            {
+              "from": "notes",
+              "to": "smtp-mailer",
+              "uses": "send-email"
+            }
+          ]
+        },
+        "choose": [
+          {
+            "feature": "send-email",
+            "providers": [
+              "smtp-mailer",
+              "notify-hub"
+            ],
+            "pick": "smtp-mailer",
+            "rule": "in_use",
+            "reason": "Only smtp-mailer is in use, and a plain email to one person needs no push or text message."
+          }
+        ],
+        "features": [
+          {
+            "system": "notes",
+            "id": "create-note",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "delete-note",
+            "status": "changed",
+            "lines": [
+              "R9"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "send-due-reminder",
+            "status": "new",
+            "lines": [
+              "R7",
+              "R8",
+              "R10"
+            ]
+          },
+          {
+            "system": "scheduler",
+            "id": "schedule-at",
+            "status": "reused",
+            "lines": []
+          },
+          {
+            "system": "scheduler",
+            "id": "cancel-job",
+            "status": "reused",
+            "lines": []
+          },
+          {
+            "system": "smtp-mailer",
+            "id": "send-email",
+            "status": "reused",
+            "lines": []
+          }
+        ],
+        "compose": [
+          {
+            "feature": "create-note",
+            "steps": [
+              {
+                "op": "validate",
+                "arg": "due date not before today",
+                "lines": [
+                  "R4"
+                ],
+                "note": "Only when the request has a due date. On failure: validation error, no note."
+              },
+              {
+                "op": "validate",
+                "arg": "due date is today only if server time is before 9:00",
+                "lines": [
+                  "R5",
+                  "R6"
+                ],
+                "note": "Only when the request has a due date. On failure: validation error, no note."
+              },
+              {
+                "op": "add",
+                "arg": "note with optional due date, notes",
+                "lines": [
+                  "R1",
+                  "R2"
+                ],
+                "note": "The due date is a date without a time. It is empty when the request has none."
+              },
+              {
+                "op": "check",
+                "arg": "note has due date",
+                "lines": [
+                  "R2",
+                  "R3"
+                ],
+                "note": "Without a due date, no reminder is set."
+              },
+              {
+                "op": "call",
+                "arg": "scheduler.schedule-at",
+                "lines": [
+                  "R3"
+                ],
+                "note": "Job for the note at 9:00 server time on the due date. Keep the job reference on the note."
+              }
+            ]
+          },
+          {
+            "feature": "delete-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note has due date",
+                "lines": [
+                  "R9"
+                ],
+                "note": "Without a due date, there is no reminder to cancel."
+              },
+              {
+                "op": "call",
+                "arg": "scheduler.cancel-job",
+                "lines": [
+                  "R9"
+                ],
+                "note": "Cancels the reminder job of the deleted note."
+              }
+            ]
+          },
+          {
+            "feature": "send-due-reminder",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "JobDue",
+                "lines": [
+                  "R7"
+                ],
+                "note": "The job fires at 9:00 server time on the due date."
+              },
+              {
+                "op": "read",
+                "arg": "note of the job",
+                "lines": [
+                  "R7",
+                  "R10"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note exists",
+                "lines": [
+                  "R10"
+                ],
+                "note": "If the note no longer exists, stop and send no email."
+              },
+              {
+                "op": "read",
+                "arg": "author of the note, email",
+                "lines": [
+                  "R7"
+                ]
+              },
+              {
+                "op": "transform",
+                "arg": "note title -> fixed plain reminder text",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "call",
+                "arg": "smtp-mailer.send-email",
+                "lines": [
+                  "R7",
+                  "R8"
+                ],
+                "note": "One plain email to the email of the author."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-fable-5-2"
+  ]
+}

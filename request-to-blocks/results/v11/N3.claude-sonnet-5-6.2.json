@@ -1,0 +1,162 @@
+{
+  "id": "N3",
+  "model": "claude-sonnet-5-6",
+  "cost_usd": 0.04597930000000001,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "remove-deleted-notes-from-list",
+      "request": "Deleted notes stay in the list until a refresh.",
+      "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Only open lists in the same running app update from NoteDeleted. No push to other devices or processes, and no new system.",
+          "The list removes only the deleted note. Other notes and their order stay the same.",
+          "If the delete fails, for example with not found, no NoteDeleted event is published and the list does not change.",
+          "If the deleted note is not in the shown list, such as another author's note, the list ignores the event."
+        ],
+        "facts": "The note is deleted in the repository. The list shows it until the page is refreshed. The list must update right after a delete. The list updates from the NoteDeleted event."
+      },
+      "spec": {
+        "summary": "A deleted note must leave the open list right after the delete, without a page refresh.",
+        "change_type": "bug_fix",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "A deleted note leaves the list right away"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When a NoteDeleted event is published, the list-notes slice shall remove the deleted note from the open list without a page refresh.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When a deleted note is removed from the open list, the list-notes slice shall keep the other notes in the same order.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "list-notes slice",
+            "text": "If a delete fails and no NoteDeleted event is published, then the list-notes slice shall keep the open list unchanged.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "list-notes slice",
+            "text": "If a NoteDeleted event names a note that is not in the open list, then the list-notes slice shall ignore the event.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B1"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.92
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "bug_fix",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R1",
+                  "R3"
+                ],
+                "note": "A failed delete publishes no event, so the list stays the same."
+              },
+              {
+                "op": "check",
+                "arg": "note in open list",
+                "lines": [
+                  "R4"
+                ],
+                "note": "If the note is not in the list, ignore the event."
+              },
+              {
+                "op": "remove",
+                "arg": "deleted note, open list",
+                "lines": [
+                  "R1",
+                  "R2"
+                ],
+                "note": "No page refresh. The other notes keep their order."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-sonnet-5-6"
+  ]
+}

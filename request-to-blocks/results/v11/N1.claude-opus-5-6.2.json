@@ -1,0 +1,338 @@
+{
+  "id": "N1",
+  "model": "claude-opus-5-6",
+  "cost_usd": 0.21557779999999999,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "archive-notes",
+      "request": "Let users archive notes and undo it.",
+      "facts": "Undo is a separate unarchive action that works at any time. The notes list hides archived notes. Only the author can archive or unarchive a note. Archive of an archived note does nothing. No list of archived notes in this change.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "Unarchive of a note that is not archived does nothing and gives no error.",
+          "Archive or unarchive of an unknown note Id gives the same not found error as delete-note.",
+          "If a user who is not the author tries to archive or unarchive, the app returns an error and the note does not change.",
+          "The user gives the note Id to unarchive, because this change has no list of archived notes.",
+          "An archived note keeps its data and can still be deleted. An unarchived note shows in the notes list again."
+        ],
+        "facts": "Undo is a separate unarchive action that works at any time. The notes list hides archived notes. Only the author can archive or unarchive a note. Archive of an archived note does nothing. No list of archived notes in this change."
+      },
+      "spec": {
+        "summary": "Let the author of a note archive it, which hides it from the notes list, and unarchive it at any time.",
+        "change_type": "extend",
+        "target": "notebook",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "archive-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "unarchive-note",
+            "status": "new",
+            "system": "notes"
+          },
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "Archive a note"
+          },
+          {
+            "id": "B2",
+            "title": "Unarchive a note"
+          },
+          {
+            "id": "B3",
+            "title": "Hide archived notes from the notes list"
+          },
+          {
+            "id": "B4",
+            "title": "Delete an archived note"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "archive-note slice",
+            "text": "When the author archives a note by its Id, the archive-note slice shall mark the note as archived.",
+            "source": "request",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "complex",
+            "subject": "archive-note slice",
+            "text": "While a note is archived, when the author archives it again, the archive-note slice shall leave the note unchanged and give no error.",
+            "source": "request",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "archive-note slice",
+            "text": "If a user who is not the author tries to archive a note, then the archive-note slice shall reject the request with an error and no change to the note.",
+            "source": "request",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "unwanted",
+            "subject": "archive-note slice",
+            "text": "If the note Id to archive is unknown, then the archive-note slice shall return the same not found error as delete-note.",
+            "source": "inferred",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "ubiquitous",
+            "subject": "archive-note slice",
+            "text": "The archive-note slice shall keep the Id, author and title of the note that it archives.",
+            "source": "inferred",
+            "capability": "archive-note",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "complex",
+            "subject": "unarchive-note slice",
+            "text": "While a note is archived, when the author unarchives it by its Id at any time, the unarchive-note slice shall mark the note as not archived.",
+            "source": "request",
+            "capability": "unarchive-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "complex",
+            "subject": "unarchive-note slice",
+            "text": "While a note is not archived, when the author unarchives it, the unarchive-note slice shall leave the note unchanged and give no error.",
+            "source": "inferred",
+            "capability": "unarchive-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "unwanted",
+            "subject": "unarchive-note slice",
+            "text": "If a user who is not the author tries to unarchive a note, then the unarchive-note slice shall reject the request with an error and no change to the note.",
+            "source": "request",
+            "capability": "unarchive-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "unarchive-note slice",
+            "text": "If the note Id to unarchive is unknown, then the unarchive-note slice shall return the same not found error as delete-note.",
+            "source": "inferred",
+            "capability": "unarchive-note",
+            "behavior": "B2"
+          },
+          {
+            "id": "R10",
+            "pattern": "state",
+            "subject": "list-notes slice",
+            "text": "While a note is archived, the list-notes slice shall leave the note out of the notes list of its author.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R11",
+            "pattern": "event",
+            "subject": "list-notes slice",
+            "text": "When an archived note is unarchived, the list-notes slice shall show the note in the notes list of its author again.",
+            "source": "inferred",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R12",
+            "pattern": "complex",
+            "subject": "delete-note slice",
+            "text": "While a note is archived, when a user deletes it by its Id, the delete-note slice shall delete the note.",
+            "source": "inferred",
+            "capability": "archive-note",
+            "behavior": "B4"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.82
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "extend",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "archive-note",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R12"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "unarchive-note",
+            "status": "new",
+            "lines": [
+              "R6",
+              "R7",
+              "R8",
+              "R9"
+            ]
+          },
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R10",
+              "R11"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "archive-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note exists",
+                "lines": [
+                  "R4"
+                ],
+                "note": "If not, return the same not found error as delete-note."
+              },
+              {
+                "op": "check",
+                "arg": "user is the author of the note",
+                "lines": [
+                  "R3"
+                ],
+                "note": "If not, reject with an error and do not change the note."
+              },
+              {
+                "op": "check",
+                "arg": "note is not archived",
+                "lines": [
+                  "R2"
+                ],
+                "note": "If it is already archived, stop with success and no change."
+              },
+              {
+                "op": "transform",
+                "arg": "note, mark as archived",
+                "lines": [
+                  "R1",
+                  "R5",
+                  "R12"
+                ],
+                "note": "Change only the archived mark. Keep Id, author and title. The note stays in the same set, so delete-note still finds and deletes it."
+              }
+            ]
+          },
+          {
+            "feature": "unarchive-note",
+            "steps": [
+              {
+                "op": "check",
+                "arg": "note exists",
+                "lines": [
+                  "R9"
+                ],
+                "note": "If not, return the same not found error as delete-note."
+              },
+              {
+                "op": "check",
+                "arg": "user is the author of the note",
+                "lines": [
+                  "R8"
+                ],
+                "note": "If not, reject with an error and do not change the note."
+              },
+              {
+                "op": "check",
+                "arg": "note is archived",
+                "lines": [
+                  "R7"
+                ],
+                "note": "If it is not archived, stop with success and no change."
+              },
+              {
+                "op": "transform",
+                "arg": "note, mark as not archived",
+                "lines": [
+                  "R6"
+                ],
+                "note": "There is no time limit."
+              }
+            ]
+          },
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "notes of author, not archived",
+                "lines": [
+                  "R10",
+                  "R11"
+                ],
+                "note": "The filter uses the current mark, so an unarchived note shows again."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+  ]
+}

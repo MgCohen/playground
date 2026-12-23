@@ -1,0 +1,207 @@
+{
+  "id": "M2",
+  "model": "claude-opus-5-6",
+  "cost_usd": 0.0857018,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "count-notes-per-author",
+      "request": "Show how many notes each author has.",
+      "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The list is sorted by author, A to Z.",
+          "Deleted notes are not counted.",
+          "If there are no notes at all, the view shows a short 'no notes' message.",
+          "Each row shows the author as it is stored on the note, and the count as a whole number.",
+          "The list shows all authors with notes, with no paging and no filter."
+        ],
+        "facts": "Show one count for each author, in one list. Authors with no notes are not shown. The count is a new view; list-notes stays as it is."
+      },
+      "spec": {
+        "summary": "Add a new view that lists each author who has notes, with the number of notes of that author.",
+        "change_type": "new_feature",
+        "target": "new",
+        "new_name": "count-notes-by-author",
+        "actors": [
+          "User"
+        ],
+        "entities": [
+          "Note",
+          "Author"
+        ],
+        "capabilities": [
+          {
+            "id": "count-notes-by-author",
+            "status": "new",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "See how many notes each author has"
+          },
+          {
+            "id": "B2",
+            "title": "See a 'no notes' message when there are no notes"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "event",
+            "subject": "count-notes-by-author view",
+            "text": "When a user opens the view, the count-notes-by-author view shall show one list with one row for each author who has notes.",
+            "source": "request",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall show in each row the author as stored on the note and the number of notes of that author as a whole number.",
+            "source": "request",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "unwanted",
+            "subject": "count-notes-by-author view",
+            "text": "If an author has no notes, then the count-notes-by-author view shall leave that author out of the list.",
+            "source": "request",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall sort the rows by author, A to Z.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "count-notes-by-author view",
+            "text": "When a user opens the view after a note is deleted, the count-notes-by-author view shall not count the deleted note.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R6",
+            "pattern": "ubiquitous",
+            "subject": "count-notes-by-author view",
+            "text": "The count-notes-by-author view shall show all authors with notes in one list, with no paging and no filter.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B1"
+          },
+          {
+            "id": "R7",
+            "pattern": "complex",
+            "subject": "count-notes-by-author view",
+            "text": "While there are no notes at all, when a user opens the view, the count-notes-by-author view shall show a short 'no notes' message.",
+            "source": "inferred",
+            "capability": "count-notes-by-author",
+            "behavior": "B2"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.87
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "new_feature",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "extend"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "count-notes-by-author",
+            "status": "new",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "count-notes-by-author",
+            "steps": [
+              {
+                "op": "read",
+                "arg": "all notes, not deleted",
+                "lines": [
+                  "R1",
+                  "R5",
+                  "R6"
+                ],
+                "note": "No paging and no filter by author."
+              },
+              {
+                "op": "check",
+                "arg": "at least one note exists",
+                "lines": [
+                  "R7"
+                ],
+                "note": "If there are no notes, show a short 'no notes' message."
+              },
+              {
+                "op": "transform",
+                "arg": "notes -> one row per author with note count",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ],
+                "note": "Rows come from notes only, so an author with no notes has no row."
+              },
+              {
+                "op": "transform",
+                "arg": "rows -> rows sorted by author, A to Z",
+                "lines": [
+                  "R4"
+                ]
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+  ]
+}

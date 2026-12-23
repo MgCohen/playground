@@ -78,6 +78,22 @@ Sonnet: 3 runs for each sample. Opus: 1 run.
 
 `results/v0/score.md` gives each run.
 
+## Results (v11: Opus 5.6, Sonnet 5.6 and Fable 5.2)
+
+The same flow and prompts as v10, with new models. The full flow runs again (split to blocks). Opus and Sonnet: 3 runs for each sample. Fable: 1 run. The test user is fixed to `claude-sonnet-5-6`. From v11, each result file records the model IDs that answered (`models_seen`). The CLI names `opus` and `sonnet` now point to 5.6; the earlier batches used those names and did not record the ID (most likely 5.5).
+
+| Test | Opus 5.6 | Sonnet 5.6 | Fable 5.2 |
+|---|---|---|---|
+| Checks pass | 100% | 100% | 100% |
+| All gold tests pass | 100% | 100% | 100% |
+| Step recall | 96% | 96% | 98% |
+| Changes that ask | 14 of 54 | 14 of 54 | 2 of 18 |
+| Cost for each run (USD) | 0.164 | 0.095 | 0.391 |
+
+- All three models pass all checks and all gold tests in all runs (98 runs, no errors).
+- Sonnet 5.6 asks as often as Opus (14 of 54). Sonnet 5.5 asked in 0 or 1 change.
+- The 14 samples do not separate the models now. More and harder samples are necessary.
+
 ## Results (v10: a note field in each step)
 
 The v9 check fails came from notes in `arg`, for example `notify-hub.send-push (AuthorId on event...)`. The code compares `arg` to the catalog, so the extra text failed the check. Change: each step has an optional `note` field (blocks schema v2), and the stage 2 prompt says that `arg` of publish, on and call is only the name. `run.py --stage2-from results/v9` keeps the v9 specs and runs stage 2 only.

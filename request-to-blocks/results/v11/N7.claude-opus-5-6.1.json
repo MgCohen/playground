@@ -1,0 +1,290 @@
+{
+  "id": "N7",
+  "model": "claude-opus-5-6",
+  "cost_usd": 0.1036542,
+  "split": true,
+  "changes": [
+    {
+      "id": "C1",
+      "title": "list-notes-read-model",
+      "request": "ListNotes must read from its own read model, not from the note repository.",
+      "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository.",
+      "depends_on": [],
+      "clarify": {
+        "questions": [],
+        "assumptions": [
+          "The output of ListNotes does not change: same fields, same order, and the same result for an author with no notes.",
+          "The read model belongs to the list-notes slice. No other slice reads from it.",
+          "The read model is updated in the same process, right after the event. A new note shows in the next list.",
+          "An event that comes twice, or a NoteDeleted for an unknown Id, changes nothing and gives no error.",
+          "If the load from the repository fails at start, the app does not start and shows the error."
+        ],
+        "facts": "The read model is updated from the NoteCreated and NoteDeleted events, and is kept in memory. The read model holds Id, AuthorId and Title. At start it loads the notes from the repository."
+      },
+      "spec": {
+        "summary": "ListNotes reads from its own in-memory read model, not from the note repository, and its output stays the same.",
+        "change_type": "refactor",
+        "target": "list-notes",
+        "actors": [
+          "Author"
+        ],
+        "entities": [
+          "Note",
+          "Notes read model (Id, AuthorId, Title)",
+          "NoteCreated",
+          "NoteDeleted"
+        ],
+        "capabilities": [
+          {
+            "id": "list-notes",
+            "status": "modified",
+            "system": "notes"
+          }
+        ],
+        "behaviors": [
+          {
+            "id": "B1",
+            "title": "List the notes of an author with the same output"
+          },
+          {
+            "id": "B2",
+            "title": "See created and deleted notes in the next list"
+          },
+          {
+            "id": "B3",
+            "title": "See existing notes after the app starts"
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "pattern": "ubiquitous",
+            "subject": "ListNotes slice",
+            "text": "The ListNotes slice shall read notes from its own read model, not from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R2",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When an author lists notes, the ListNotes slice shall return the same fields in the same order as before the change.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R3",
+            "pattern": "event",
+            "subject": "ListNotes slice",
+            "text": "When an author with no notes lists notes, the ListNotes slice shall return the same result as before the change.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B1"
+          },
+          {
+            "id": "R4",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteCreated is published, the ListNotes read model shall add the note with its Id, AuthorId and Title before the next list.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R5",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When NoteDeleted is published, the ListNotes read model shall remove the note with that Id before the next list.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R6",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If the same NoteCreated event comes twice, then the ListNotes read model shall stay unchanged and give no error.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R7",
+            "pattern": "unwanted",
+            "subject": "ListNotes read model",
+            "text": "If NoteDeleted comes for an unknown Id, then the ListNotes read model shall stay unchanged and give no error.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B2"
+          },
+          {
+            "id": "R8",
+            "pattern": "event",
+            "subject": "ListNotes read model",
+            "text": "When the Notes app starts, the ListNotes read model shall load all notes from the note repository.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          },
+          {
+            "id": "R9",
+            "pattern": "unwanted",
+            "subject": "Notes app",
+            "text": "If the load from the note repository fails at start, then the Notes app shall stop the start and show the error.",
+            "source": "request",
+            "capability": "list-notes",
+            "behavior": "B3"
+          }
+        ]
+      },
+      "stage1": {
+        "confidence": 0.95
+      },
+      "blocks": {
+        "scope": {
+          "change_type": "refactor",
+          "systems": [
+            {
+              "id": "notes",
+              "role": "owner",
+              "change": "change"
+            }
+          ],
+          "links": []
+        },
+        "choose": [],
+        "features": [
+          {
+            "system": "notes",
+            "id": "list-notes",
+            "status": "changed",
+            "lines": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9"
+            ]
+          }
+        ],
+        "compose": [
+          {
+            "feature": "list-notes",
+            "steps": [
+              {
+                "op": "draft",
+                "arg": "run-at-start",
+                "lines": [
+                  "R8"
+                ],
+                "note": "Starts the load when the Notes app starts. The catalog has no app start event."
+              },
+              {
+                "op": "read",
+                "arg": "all notes from note repository",
+                "lines": [
+                  "R8"
+                ],
+                "note": "Only at app start, not when an author lists notes."
+              },
+              {
+                "op": "check",
+                "arg": "load from note repository succeeded",
+                "lines": [
+                  "R9"
+                ],
+                "note": "If not, stop the app start and show the error."
+              },
+              {
+                "op": "add",
+                "arg": "loaded notes, ListNotes read model",
+                "lines": [
+                  "R8"
+                ]
+              },
+              {
+                "op": "on",
+                "arg": "NoteCreated",
+                "lines": [
+                  "R4"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note Id not in ListNotes read model",
+                "lines": [
+                  "R6"
+                ],
+                "note": "If the Id is there, change nothing and give no error."
+              },
+              {
+                "op": "add",
+                "arg": "note (Id, AuthorId, Title), ListNotes read model",
+                "lines": [
+                  "R4"
+                ],
+                "note": "Done before the next list."
+              },
+              {
+                "op": "on",
+                "arg": "NoteDeleted",
+                "lines": [
+                  "R5"
+                ]
+              },
+              {
+                "op": "check",
+                "arg": "note Id in ListNotes read model",
+                "lines": [
+                  "R7"
+                ],
+                "note": "If the Id is unknown, change nothing and give no error."
+              },
+              {
+                "op": "remove",
+                "arg": "note, ListNotes read model",
+                "lines": [
+                  "R5"
+                ],
+                "note": "Done before the next list."
+              },
+              {
+                "op": "read",
+                "arg": "notes of author from ListNotes read model",
+                "lines": [
+                  "R1",
+                  "R2",
+                  "R3"
+                ],
+                "note": "Replaces the read from the note repository. Same fields, same order and same result for an author with no notes."
+              }
+            ]
+          }
+        ],
+        "drafts": {
+          "primitives": [
+            {
+              "name": "run-at-start",
+              "does": "Starts steps when the app starts, before it takes requests",
+              "needed_by": "list-notes"
+            }
+          ],
+          "systems": []
+        }
+      },
+      "asks": false,
+      "error": null
+    }
+  ],
+  "error": null,
+  "models_seen": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6"
+  ]
+}
