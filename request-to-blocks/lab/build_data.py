@@ -14,6 +14,7 @@ data = {
                 "blocks": json.loads(rd("stage2/blocks.schema.json")), "blocks_v0": json.loads(rd("prompts/blocks-v0.schema.json")),
                 "spec_v0": json.loads(rd("prompts/spec-v0.schema.json")),
                 "stage1_out": json.loads(rd("stage1/output.schema.json")), "system": json.loads(rd("catalog/system.schema.json"))},
+    "apps": {"blockstore": {"context": rd("apps/blockstore/context.md"), "systems": rd("apps/blockstore/systems.yaml")}},
     "facts": json.loads(rd("samples/facts.json")),
     "answer_sheets": json.loads(rd("samples/answers.json")),
     "samples": [{**l, "request": rd(f"samples/requests/{l['id']}.md").strip()} for l in json.loads(rd("samples/labels.json"))],

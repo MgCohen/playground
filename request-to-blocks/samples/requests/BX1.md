@@ -1,0 +1,1 @@
+Two things for the block store. Add a date property type for collections, with filters for before and after a date. Also add delete for pages: a mention of a deleted page must show that the page is missing.

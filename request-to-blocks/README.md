@@ -58,6 +58,9 @@ Gold tests use `samples/labels.json`: systems, links, provider, changed features
 | P1 | The sample of the shapes page | Four new features, one changed, one link |
 | M1 | Push notification on delete | `forced_by`: only `notify-hub` sends push |
 | M2 | Count of notes for each author | One system, one step |
+| B1 to B16, BX1, BX2 | Block store app (`apps/blockstore/`), drafts for review | Larger and vague requests, no new feature, changes to existing features, two or three intents |
+
+Each label has `app` (`notes` or `blockstore`) and `set` (`seen` or `unseen`). The 6 unseen samples (B5, B10, B12, B14, B16, BX2) are never used to tune a prompt. A block-store label also lists the user-visible behaviors; the scorer does not test them yet.
 
 Labels N2, N6 and N7 accept more than one reading: tags can be a change of `create-note`, a reminder can cancel its job on delete, and a read model can have one projection for each event.
 

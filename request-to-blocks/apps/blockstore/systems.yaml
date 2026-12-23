@@ -1,0 +1,97 @@
+# System catalog of the block store: one entry for each system.
+# A system owns its entities. tier: app | service | infrastructure.
+# Shared systems also give when_to_use, avoid_when and preference (lower wins).
+systems:
+  documents:
+    tier: app
+    in_use: true
+    entities: [Document, Block]
+    events: [DocumentChanged]
+    features:
+      create-document: "CreateDocumentCommand(Title, Collection?, Properties?, Content?) -> DocumentRef; publishes DocumentChanged(created)"
+      get-document: "GetDocumentCommand(KeyOrId) -> DocumentView; resolves views, mentions and relations at each read"
+      write-blocks: "WriteBlocksCommand(Document, ExpectedVersion, Ops) -> all ops or none; publishes DocumentChanged(blocks)"
+      set-properties: "SetPropertiesCommand(Document, Title?, Properties, ExpectedVersion?) -> publishes DocumentChanged(properties)"
+      change-log: "On DocumentChanged, keeps the last 100 changes in memory"
+      text-block-type: "Block type for rich text; a mention keeps a key and resolves to the current title, or missing"
+      view-block-type: "Block type for a live query of a collection; calls collections.query-rows at each read"
+  collections:
+    tier: app
+    in_use: true
+    entities: [Collection, PropertyDef]
+    features:
+      define-collection: "DefineCollectionCommand(Key, Name, KeyPrefix, Schema) -> makes or replaces a collection"
+      query-rows: "QueryRowsCommand(Collection, Filter, Sort, Columns?) -> rows of the collection"
+      text-property: "Property type: text"
+      number-property: "Property type: number; gt and lt"
+      checkbox-property: "Property type: true or false"
+      select-property: "Property type: one option of a list; sorts by option order"
+      relation-property: "Property type: links to pages of a target collection; sorts by the number of links"
+  templates:
+    tier: app
+    in_use: true
+    entities: [Template]
+    features:
+      define-template: "DefineTemplateCommand(Key, Name, Collection?, TitleFormat, Defaults?, Content)"
+      instantiate: "InstantiateCommand(Template, Title, Inputs?, Properties?) -> calls documents.create-document; placeholders title, today, input"
+  search-index:
+    tier: service
+    in_use: false
+    entities: [IndexEntry]
+    features:
+      index-document: "Adds or replaces the text of one document in the index"
+      remove-document: "Removes one document from the index"
+      search: "Full-text search; returns document ids with a score"
+  smtp-mailer:
+    tier: service
+    in_use: true
+    entities: [Email]
+    features:
+      send-email: "Sends one plain email to one address"
+    when_to_use: plain email to one person
+    avoid_when: push or text messages
+    preference: 1
+  notify-hub:
+    tier: service
+    in_use: false
+    entities: [Message, Channel]
+    features:
+      send-email: "Sends one email"
+      send-push: "Sends one push notification to the devices of a user"
+      send-sms: "Sends one text message"
+    when_to_use: more than one channel, or push and text messages
+    preference: 2
+  scheduler:
+    tier: infrastructure
+    in_use: false
+    entities: [Job]
+    events: [JobDue]
+    features:
+      schedule-at: "Runs a job once at a time; publishes JobDue"
+      schedule-daily: "Runs a job each day at a time; publishes JobDue"
+      cancel-job: "Cancels a job"
+  file-store:
+    tier: infrastructure
+    in_use: false
+    entities: [StoredFile]
+    features:
+      store-file: "Stores bytes; returns a file id and a URL"
+      read-file: "Reads a stored file by id"
+  identity:
+    tier: service
+    in_use: false
+    entities: [User]
+    features:
+      current-user: "Returns the user of the request (id, name, email)"
+  notion-mirror:
+    tier: service
+    in_use: false
+    entities: [MirroredPage]
+    features:
+      mirror-document: "Writes one document to a Notion page, by key"
+  webhook-relay:
+    tier: service
+    in_use: false
+    entities: [Delivery]
+    features:
+      send-webhook: "POSTs a JSON body to a URL, with retries"

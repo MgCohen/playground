@@ -36,13 +36,14 @@ async function drawMermaid(root) {
   root.querySelectorAll("[data-go] svg g.node").forEach(g => { const id = (g.id.match(/flowchart-(\w+)-/) || [])[1]; const go = g.closest("[data-go]").dataset.go.split(",").find(x => x.startsWith(id + ":")); if (!go) return; g.style.cursor = "pointer"; g.onclick = () => openStep(go.split(":")[1]); });
 }
 
-/* ---------- tabs: #overview, #shapes, #shapes-<sub>, #flow, #runs ---------- */
+/* ---------- tabs: #overview, #shapes, #shapes-<sub>, #flow, #samples, #runs ---------- */
 const show = () => {
-  const h = location.hash.slice(1) || "overview"; let top = h.split("-")[0]; if (!["overview", "shapes", "flow", "runs"].includes(top)) top = "overview";
+  const h = location.hash.slice(1) || "overview"; let top = h.split("-")[0]; if (!["overview", "shapes", "flow", "samples", "runs"].includes(top)) top = "overview";
   document.querySelectorAll("section.tab").forEach(s => s.hidden = s.dataset.p !== top);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.t === top ? "true" : "false"));
   if (top === "shapes") { S.sub = SHAPES.find(x => "shapes-" + x.id === h)?.id || SHAPES[0].id; renderShapes(); }
   if (top === "flow") drawMermaid($("#flowGraph"));
+  if (top === "samples") renderSamples();
   if (top === "overview") drawMermaid(document.querySelector('section[data-p="overview"]'));
   fitAll();
 };
@@ -67,6 +68,8 @@ const validate = (v, s, p = "$") => {
 };
 
 /* ---------- checks and gold tests (a port of score.py) ---------- */
+/* A block-store sample uses the block-store context pack and system catalog (label field "app"). */
+const appCfg = (cfg, sid) => { const a = S.data.samples.find(x => x.id === sid)?.app; const p = a && S.data.apps?.[a]; return p ? {...cfg, stage1_context: p.context, systems: p.systems} : cfg; };
 const catOf = cfg => { try { return jsyaml.load(cfg.systems).systems || {}; } catch (e) { return {}; } };
 const providers = (CAT, f) => Object.keys(CAT).filter(s => f in (CAT[s].features || {}));
 const rulePick = (CAT, ps) => { const used = ps.filter(p => CAT[p].in_use); if (used.length === 1) return used[0]; return ps.slice().sort((a, b) => (CAT[a].preference ?? 99) - (CAT[b].preference ?? 99))[0]; };
@@ -137,7 +140,7 @@ function scoreRun(r) {
   if (r.asked) return {asked: true};
   if (!r.blocks || !r.spec) return r._score = {error: r.error || "no output"};
   const cfg = r.config ? (S.configs[r.config] || S.repoCfg) : S.repoCfg;
-  const fails = checks(r.spec, r.blocks, catOf(cfg), schemaFor(r)).filter(x => !x.startsWith("draft"));
+  const fails = checks(r.spec, r.blocks, catOf(appCfg(cfg, r.sample)), schemaFor(r)).filter(x => !x.startsWith("draft"));
   const lab = r.cid ? (r.part ? labelOf(r.part) : null) : labelOf(r.sample); /* a change with no labelled part has no gold */
   return r._score = {fails, g: lab ? gold(lab, r.mergedBlocks || r.blocks) : null};
 }
@@ -364,6 +367,34 @@ async function finish(r, cfg, tier, signal) {
 }
 async function saveRun(r) { if (!S.db) return; try { const {_score, ...doc} = r; await S.db.doc("runs/" + r.id).set(JSON.parse(JSON.stringify(doc))); } catch (e) { r.error = (r.error ? r.error + "; " : "") + "not saved: " + (e.message || e.code); } }
 
+/* ---------- Samples tab: each request and its expected result (label), for review ---------- */
+const APP_NAME = {notes: "Notes app", blockstore: "Block store"};
+const codes = xs => xs && xs.length ? xs.map(x => `<code>${esc(x)}</code>`).join(" ") : "None";
+function sampleItem(l) {
+  const one = l.request.split("\n")[0];
+  const f0 = S.data.facts[l.id] || ""; let sheet = S.data.answer_sheets[l.id] || "";
+  if (f0 && sheet.startsWith(f0)) sheet = sheet.slice(f0.length).trim(); /* the facts have their own line */
+  const head = `<summary><span class="id">${esc(l.id)}</span><span class="tt"><b>${esc(one)}</b><small>${esc(l.note || "")}</small></span></summary>`;
+  const req = `<div><div class="lbl">Request</div><p class="pre">${esc(l.request)}</p></div>`;
+  const facts = S.data.facts[l.id] ? `<div><div class="lbl">Facts (given with the request)</div><p>${esc(S.data.facts[l.id])}</p></div>` : "";
+  const ans = sheet ? `<div><div class="lbl">Answer sheet, more than the facts (the test user answers from it)</div><p>${esc(sheet)}</p></div>` : "";
+  if (l.parts) return `<details>${head}<div class="body">${req}${facts}${ans}<div><div class="lbl">Expected result</div><p>One change or more for each part. Each part is scored with its own expected result: ${codes(l.parts)}.</p></div></div></details>`;
+  const sys = Object.entries(l.systems).map(([k, v]) => `${k} (${v.join(" or ")})`);
+  const rows = [
+    ["Systems", codes(sys)], ["Optional systems", codes(l.optional_systems)], ["Links", codes(l.links)], ["Optional links", codes(l.links_ok)],
+    ["Provider", codes(Object.entries(l.choose).map(([f, p]) => `${f}: ${p}`))], ["Changed, one of", codes(l.changed_any)], ["Changed, allowed", codes(l.changed_ok)],
+    ["Reused", codes(l.reused)], ["New features", `<span class="num">${l.new_count[0] === l.new_count[1] ? l.new_count[0] : l.new_count.join(" to ")}</span> (information only)`], ["Gold steps", codes(l.ops)]];
+  const beh = l.behaviors ? `<div><div class="lbl">Behaviors (user-visible)</div><ul>${l.behaviors.map(b => `<li>${esc(b)}</li>`).join("")}</ul></div>` : "";
+  return `<details>${head}<div class="body">${req}${facts}${ans}${beh}<div><div class="lbl">Expected result</div>${table(["Test", "Expected"], rows)}</div></div></details>`;
+}
+function renderSamples() {
+  const L = S.data.samples; const app = l => l.app || "notes";
+  const groups = [["blockstore", "seen"], ["blockstore", "unseen"], ["notes", "seen"]].map(([a, st]) => [a, st, L.filter(l => app(l) === a && (l.set || "seen") === st)]).filter(g => g[2].length);
+  const bs = L.filter(l => app(l) === "blockstore");
+  $("#sampleTiles").innerHTML = [[bs.length, "block-store samples"], [bs.filter(l => l.set === "unseen").length, "unseen: never used to tune prompts"], [L.length - bs.length, "Notes app samples"]].map(([v, t]) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`).join("");
+  $("#sampleList").innerHTML = `<div class="fl">${groups.map(([a, st, ls], i) => `<details${i === 0 ? " open" : ""}><summary><span class="tt"><b>${APP_NAME[a]}: ${st} samples</b><small>${ls.length} samples</small></span></summary><div class="body"><div class="fl">${ls.map(sampleItem).join("")}</div></div></details>`).join("")}</div>`;
+}
+
 /* ---------- Runs tab ---------- */
 function renderRunForm() {
   $("#samplePick").innerHTML = S.data.samples.map(s => `<label class="ck"><input type="checkbox" value="${esc(s.id)}" ${["P1", "M1", "N6"].includes(s.id) ? "checked" : ""}> <b>${esc(s.id)}</b> <span>${esc(s.request.split("\n")[0])}</span></label>`).join("");
@@ -411,14 +442,15 @@ async function startBatch() {
       const j = jobs.shift();
       const rk = `${batch.id}.${j.sample}.${j.n}`; const base = {rk, batch: batch.id, sample: j.sample, n: j.n, model: tier, facts: j.facts, config: cid, at: Date.now()};
       let changes;
-      try { changes = await split(j.request, j.facts, cfg, tier, S.ac.signal); }
+      const jc = appCfg(cfg, j.sample);
+      try { changes = await split(j.request, j.facts, jc, tier, S.ac.signal); }
       catch (e) { const r = {...base, id: rk + ".C0", cid: "C0", title: "split", request: j.request, nChanges: 0, error: (e.code ? e.code + ": " : "") + (e.message || String(e))}; if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; S.runs.push(r); done++; prog(); renderRuns(); await saveRun(r); continue; }
       await Promise.all(changes.map(async ch => {
         const r = {...base, id: `${rk}.${ch.id}`, cid: ch.id, title: ch.title, request: ch.request, facts: ch.facts || "", depends_on: ch.depends_on, nChanges: changes.length, others: changes.filter(o => o !== ch).map(o => `- ${o.title}: ${o.request}`).join("\n")};
         try {
-          await clarify(r, cfg, tier, S.ac.signal);
+          await clarify(r, jc, tier, S.ac.signal);
           if (r.clarify.questions.length) r.waiting = true; /* OpenSpec rule: a material gap goes to you before the spec */
-          else await finish(r, cfg, tier, S.ac.signal);
+          else await finish(r, jc, tier, S.ac.signal);
         } catch (e) { r.error = (e.code ? e.code + ": " : "") + (e.message || String(e)); if (e.code === "rate_limited" || e.code === "not_granted") S.stop = true; }
         S.runs.push(r); renderRuns(); await saveRun(r);
       }));
@@ -435,7 +467,7 @@ document.addEventListener("click", async e => {
   r.clarify.questions.forEach(q => { const own = box.querySelector(`[data-q="${q.id}"]`).value.trim(); const pick = box.querySelector(`input[name="q_${r.id}_${q.id}"]:checked`)?.value; r.clarify.answers[q.id] = {answer: own || pick || q.recommended || q.options?.[0] || "", by: "you"}; });
   b.disabled = true; b.textContent = "Running...";
   const cfg = S.configs[r.config] || S.cfg;
-  try { delete r.waiting; delete r._score; await finish(r, cfg, r.model, new AbortController().signal); } catch (er) { r.error = (er.code ? er.code + ": " : "") + (er.message || String(er)); }
+  try { delete r.waiting; delete r._score; await finish(r, appCfg(cfg, r.sample), r.model, new AbortController().signal); } catch (er) { r.error = (er.code ? er.code + ": " : "") + (er.message || String(er)); }
   delete r._score; renderRuns(); await saveRun(r);
 });
 

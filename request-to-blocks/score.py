@@ -11,7 +11,10 @@ from collections import defaultdict, Counter
 import jsonschema, yaml
 
 ROOT = pathlib.Path(__file__).parent
-CAT = yaml.safe_load((ROOT / "catalog" / "systems.yaml").read_text())["systems"]
+# One system catalog for each app (label field "app"). main() sets CAT for the app of each run.
+CATS = {"notes": yaml.safe_load((ROOT / "catalog" / "systems.yaml").read_text())["systems"],
+        "blockstore": yaml.safe_load((ROOT / "apps" / "blockstore" / "systems.yaml").read_text())["systems"]}
+CAT = CATS["notes"]
 SCHEMA = json.loads((ROOT / "stage2" / "blocks.schema.json").read_text())
 SCHEMA_V0 = json.loads((ROOT / "prompts" / "blocks-v0.schema.json").read_text())  # runs with no clarify step
 
@@ -230,6 +233,8 @@ def main(folder):
     rows = []
     for (model, sid), rs in sorted(runs.items(), key=lambda kv: (kv[0][0], order.index(kv[0][1]))):
         lab = labels[sid]
+        global CAT
+        CAT = CATS[lab.get("app", "notes")]
         sigs, shapes = set(), set()
         for r in rs:
             t = totals[model]

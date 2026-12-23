@@ -26,7 +26,9 @@
    "check",
    "move|transform"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "N2",
@@ -55,7 +57,9 @@
    "add|transform",
    "read"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "N3",
@@ -85,7 +89,9 @@
   "ops": [
    "read|remove|on"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "N4",
@@ -111,7 +117,9 @@
   "ops": [
    "check|validate"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "N5",
@@ -147,7 +155,9 @@
    "read",
    "call"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "N6",
@@ -191,7 +201,9 @@
    "notes>scheduler:cancel-job",
    "notes>smtp-mailer:send-email",
    "notes>notify-hub:send-email"
-  ]
+  ],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "N7",
@@ -219,7 +231,9 @@
    "add|transform",
    "read"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "N8",
@@ -248,7 +262,9 @@
    "add",
    "publish"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "P1",
@@ -290,7 +306,9 @@
    "check",
    "move|transform"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "M1",
@@ -322,7 +340,9 @@
    "read",
    "call"
   ],
-  "links_ok": []
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
  },
  {
   "id": "M2",
@@ -345,9 +365,663 @@
   "ops": [
    "read"
   ],
+  "links_ok": [],
+  "app": "notes",
+  "set": "seen"
+ },
+ {
+  "id": "X1",
+  "note": "two intents: tags (N2) and read model (N7)",
+  "parts": [
+   "N2",
+   "N7"
+  ],
+  "app": "notes",
+  "set": "seen"
+ },
+ {
+  "id": "X2",
+  "note": "two intents: delete confirmation (N4) and email on create (N5)",
+  "parts": [
+   "N4",
+   "N5"
+  ],
+  "app": "notes",
+  "set": "seen"
+ },
+ {
+  "id": "X3",
+  "note": "three intents: list bug (N3), author count (M2), Markdown import (N8)",
+  "parts": [
+   "N3",
+   "M2",
+   "N8"
+  ],
+  "app": "notes",
+  "set": "seen"
+ },
+ {
+  "id": "B1",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "new property type; plugs in, query-rows may change",
+  "behaviors": [
+   "Store a date in a row",
+   "Filter rows before or after a date",
+   "Sort rows by date, empty dates last"
+  ],
+  "systems": {
+   "collections": [
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [
+   "query-rows",
+   "define-collection"
+  ],
+  "reused": [],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "validate",
+   "check"
+  ],
   "links_ok": []
  },
- {"id": "X1", "note": "two intents: tags (N2) and read model (N7)", "parts": ["N2", "N7"]},
- {"id": "X2", "note": "two intents: delete confirmation (N4) and email on create (N5)", "parts": ["N4", "N5"]},
- {"id": "X3", "note": "three intents: list bug (N3), author count (M2), Markdown import (N8)", "parts": ["N3", "M2", "N8"]}
+ {
+  "id": "B2",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "first use of search-index",
+  "behaviors": [
+   "Search pages by words in the title or the text",
+   "A result shows the key and the title",
+   "A changed page is found by its new text"
+  ],
+  "systems": {
+   "documents": [
+    "extend"
+   ],
+   "search-index": [
+    "none"
+   ]
+  },
+  "optional_systems": [],
+  "links": [
+   "documents>search-index:index-document",
+   "documents>search-index:search"
+  ],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [],
+  "reused": [
+   "search-index.index-document",
+   "search-index.search"
+  ],
+  "new_count": [
+   1,
+   3
+  ],
+  "ops": [
+   "on",
+   "call",
+   "call"
+  ],
+  "links_ok": [
+   "documents>search-index:remove-document"
+  ]
+ },
+ {
+  "id": "B3",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "email provider in_use; owner system can be documents or collections",
+  "behaviors": [
+   "The owner gets an email when a task becomes Done",
+   "No email for other status changes"
+  ],
+  "systems": {
+   "smtp-mailer": [
+    "none"
+   ]
+  },
+  "optional_systems": [
+   "documents",
+   "collections"
+  ],
+  "links": [],
+  "choose": {
+   "send-email": "smtp-mailer"
+  },
+  "changed_any": [],
+  "changed_ok": [
+   "set-properties"
+  ],
+  "reused": [
+   "smtp-mailer.send-email"
+  ],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "on",
+   "check",
+   "call"
+  ],
+  "links_ok": [
+   "documents>smtp-mailer:send-email",
+   "collections>smtp-mailer:send-email"
+  ]
+ },
+ {
+  "id": "B4",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "half of the request exists already: mentions show missing today",
+  "behaviors": [
+   "Delete a page and its blocks",
+   "A mention of a deleted page shows missing (works today)"
+  ],
+  "systems": {
+   "documents": [
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [
+   "text-block-type",
+   "get-document"
+  ],
+  "reused": [],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "check",
+   "remove",
+   "publish"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B5",
+  "app": "blockstore",
+  "set": "unseen",
+  "note": "vague request: the flow must ask; the answer sheet gives the scope",
+  "behaviors": [
+   "A template can use {{now}} for the date and time"
+  ],
+  "systems": {
+   "templates": [
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [
+   "instantiate"
+  ],
+  "reused": [],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "transform"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B6",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "needs no new feature: templates already make rows with defaults",
+  "behaviors": [
+   "Instantiate a template into a row with default values (works today)"
+  ],
+  "systems": {
+   "templates": [
+    "none"
+   ]
+  },
+  "optional_systems": [
+   "documents",
+   "collections"
+  ],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [],
+  "reused": [],
+  "new_count": [
+   0,
+   0
+  ],
+  "ops": [],
+  "links_ok": [
+   "templates>documents:create-document"
+  ],
+  "no_new": true
+ },
+ {
+  "id": "B7",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "changes three existing slices",
+  "behaviors": [
+   "Each write keeps a version of the page",
+   "Read an older version of a page",
+   "Keep only the last 20 versions"
+  ],
+  "systems": {
+   "documents": [
+    "change",
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "write-blocks",
+   "set-properties",
+   "get-document"
+  ],
+  "changed_ok": [
+   "create-document",
+   "write-blocks",
+   "set-properties",
+   "get-document"
+  ],
+  "reused": [],
+  "new_count": [
+   0,
+   2
+  ],
+  "ops": [
+   "add",
+   "read"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B8",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "bug in a property type",
+  "behaviors": [
+   "A sort by a relation uses the title of the first linked page",
+   "Rows with no link sort last"
+  ],
+  "systems": {
+   "collections": [
+    "change"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "relation-property"
+  ],
+  "changed_ok": [
+   "query-rows"
+  ],
+  "reused": [],
+  "new_count": [
+   0,
+   0
+  ],
+  "ops": [
+   "read",
+   "transform|check"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B9",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "refactor: storage of an existing feature",
+  "behaviors": [
+   "Changes stay after a restart",
+   "The changes list shows the last 100 changes"
+  ],
+  "systems": {
+   "documents": [
+    "change"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "change-log"
+  ],
+  "changed_ok": [],
+  "reused": [],
+  "new_count": [
+   0,
+   0
+  ],
+  "ops": [
+   "add",
+   "remove|read"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B10",
+  "app": "blockstore",
+  "set": "unseen",
+  "note": "text message forces notify-hub; daily check needs the scheduler",
+  "behaviors": [
+   "The owner of an overdue task gets a text message",
+   "The check runs once a day at 9:00",
+   "Done tasks get no message"
+  ],
+  "systems": {
+   "scheduler": [
+    "none"
+   ],
+   "notify-hub": [
+    "none"
+   ]
+  },
+  "optional_systems": [
+   "documents",
+   "collections"
+  ],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [],
+  "reused": [
+   "scheduler.schedule-daily",
+   "notify-hub.send-sms"
+  ],
+  "new_count": [
+   1,
+   2
+  ],
+  "ops": [
+   "on",
+   "read",
+   "check",
+   "call"
+  ],
+  "links_ok": [
+   "documents>scheduler:schedule-daily",
+   "documents>notify-hub:send-sms",
+   "collections>scheduler:schedule-daily",
+   "collections>notify-hub:send-sms",
+   "documents>collections:query-rows"
+  ]
+ },
+ {
+  "id": "B11",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "first use of notion-mirror",
+  "behaviors": [
+   "A changed page appears in Notion with the same key",
+   "A failed mirror does not stop the write"
+  ],
+  "systems": {
+   "documents": [
+    "extend"
+   ],
+   "notion-mirror": [
+    "none"
+   ]
+  },
+  "optional_systems": [],
+  "links": [
+   "documents>notion-mirror:mirror-document"
+  ],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [],
+  "reused": [
+   "notion-mirror.mirror-document"
+  ],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "on",
+   "read",
+   "call"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B12",
+  "app": "blockstore",
+  "set": "unseen",
+  "note": "changes the collection definition and adds a reaction",
+  "behaviors": [
+   "Set a webhook URL on a collection",
+   "A row change calls the URL with the key, the kind and the version"
+  ],
+  "systems": {
+   "collections": [
+    "extend",
+    "change"
+   ],
+   "webhook-relay": [
+    "none"
+   ]
+  },
+  "optional_systems": [
+   "documents"
+  ],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "define-collection"
+  ],
+  "changed_ok": [],
+  "reused": [
+   "webhook-relay.send-webhook"
+  ],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "on",
+   "check",
+   "call"
+  ],
+  "links_ok": [
+   "collections>webhook-relay:send-webhook",
+   "documents>webhook-relay:send-webhook"
+  ]
+ },
+ {
+  "id": "B13",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "new block type that uses file-store",
+  "behaviors": [
+   "Attach a file to a page as a block",
+   "The block shows the file name, the size and a link"
+  ],
+  "systems": {
+   "documents": [
+    "extend"
+   ],
+   "file-store": [
+    "none"
+   ]
+  },
+  "optional_systems": [],
+  "links": [
+   "documents>file-store:store-file"
+  ],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [
+   "write-blocks"
+  ],
+  "reused": [
+   "file-store.store-file"
+  ],
+  "new_count": [
+   1,
+   2
+  ],
+  "ops": [
+   "call",
+   "validate|check"
+  ],
+  "links_ok": [
+   "documents>file-store:read-file"
+  ]
+ },
+ {
+  "id": "B14",
+  "app": "blockstore",
+  "set": "unseen",
+  "note": "cross-cutting rule on existing writes; needs identity",
+  "behaviors": [
+   "A page keeps its author",
+   "Only the author can write blocks or properties",
+   "Other users get a forbidden error"
+  ],
+  "systems": {
+   "documents": [
+    "change",
+    "extend"
+   ],
+   "identity": [
+    "none"
+   ]
+  },
+  "optional_systems": [],
+  "links": [
+   "documents>identity:current-user"
+  ],
+  "choose": {},
+  "changed_any": [
+   "write-blocks",
+   "set-properties"
+  ],
+  "changed_ok": [
+   "create-document"
+  ],
+  "reused": [
+   "identity.current-user"
+  ],
+  "new_count": [
+   0,
+   0
+  ],
+  "ops": [
+   "call",
+   "check"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B15",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "new property type that reads related rows",
+  "behaviors": [
+   "Define a rollup on a relation and a number property",
+   "A row shows the sum at each read",
+   "A write cannot set a rollup"
+  ],
+  "systems": {
+   "collections": [
+    "extend"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [],
+  "changed_ok": [
+   "relation-property",
+   "query-rows",
+   "define-collection"
+  ],
+  "reused": [],
+  "new_count": [
+   1,
+   1
+  ],
+  "ops": [
+   "read",
+   "transform"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "B16",
+  "app": "blockstore",
+  "set": "unseen",
+  "note": "small bug in an existing slice",
+  "behaviors": [
+   "An unknown column name gives an invalid error with its name"
+  ],
+  "systems": {
+   "collections": [
+    "change"
+   ]
+  },
+  "optional_systems": [],
+  "links": [],
+  "choose": {},
+  "changed_any": [
+   "query-rows"
+  ],
+  "changed_ok": [],
+  "reused": [],
+  "new_count": [
+   0,
+   0
+  ],
+  "ops": [
+   "check"
+  ],
+  "links_ok": []
+ },
+ {
+  "id": "BX1",
+  "app": "blockstore",
+  "set": "seen",
+  "note": "two intents: date property (B1) and delete with mentions (B4)",
+  "parts": [
+   "B1",
+   "B4"
+  ]
+ },
+ {
+  "id": "BX2",
+  "app": "blockstore",
+  "set": "unseen",
+  "note": "three intents: change log (B9), Notion mirror (B11), query bug (B16)",
+  "parts": [
+   "B9",
+   "B11",
+   "B16"
+  ]
+ }
 ]

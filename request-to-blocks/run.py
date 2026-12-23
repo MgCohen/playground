@@ -43,9 +43,19 @@ def claude(model, prompt_file, schema, text):
     return data.get("structured_output"), data.get("total_cost_usd") or 0, err
 
 
-def context_text():
-    """The app catalog and the system catalog: the CONTEXT of the split, clarify and spec steps."""
-    return (ROOT / "stage1" / "notes-app.md").read_text() + "\n## System catalog\n\n" + (ROOT / "catalog" / "systems.yaml").read_text()
+# The app of a sample (label field "app"): its context pack and its system catalog.
+APPS = {"notes": ("stage1/notes-app.md", "catalog/systems.yaml"),
+        "blockstore": ("apps/blockstore/context.md", "apps/blockstore/systems.yaml")}
+APP_OF = {l["id"]: l.get("app", "notes") for l in json.loads((ROOT / "samples" / "labels.json").read_text())}
+
+
+def catalog_text(app):
+    return (ROOT / APPS[app][1]).read_text()
+
+
+def context_text(app):
+    """The app context pack and the system catalog: the CONTEXT of the split, clarify and spec steps."""
+    return (ROOT / APPS[app][0]).read_text() + "\n## System catalog\n\n" + catalog_text(app)
 
 
 ANSWER_MODEL = "claude-sonnet-5-6"  # the test user: one fixed model, so that each model under test gets the same answers
@@ -95,7 +105,7 @@ def run_change(model, ch, facts, context, others, sid):
 def stage2(model, ch):
     """Stage 2 only: spec to blocks."""
     text = (f"REQUEST:\n{ch['request']}\nSPEC:\n{json.dumps(ch['spec'], indent=2)}\n"
-            f"SYSTEM CATALOG:\n{(ROOT / 'catalog' / 'systems.yaml').read_text()}\n"
+            f"SYSTEM CATALOG:\n{catalog_text(ch.get('app', 'notes'))}\n"
             f"PRIMITIVE CATALOG:\n{(ROOT / 'catalog' / 'primitives.yaml').read_text()}")
     ch["blocks"], c2, ch["error"] = claude(model, ROOT / "stage2" / "prompt.md", ROOT / "stage2" / "blocks.schema.json", text)
     return c2
@@ -106,6 +116,8 @@ def rerun_stage2(model, src, out_file):
     if out_file.exists():
         return
     r = json.loads(src.read_text())
+    for ch in r["changes"]:
+        ch["app"] = APP_OF[r["id"]]
     r["cost_usd"] = sum(stage2(model, ch) for ch in r["changes"] if ch.get("spec"))
     r["stage2_from"] = str(src.relative_to(ROOT))
     out_file.write_text(json.dumps(r, indent=2))
@@ -116,11 +128,13 @@ def run_one(model, sid, out_file):
     if out_file.exists():
         return
     request = (ROOT / "samples" / "requests" / f"{sid}.md").read_text()
-    context = context_text()
+    context = context_text(APP_OF[sid])
     facts = json.loads((ROOT / "samples" / "facts.json").read_text()).get(sid, "")
     split, cost, err = claude(model, ROOT / "split" / "prompt.md", ROOT / "split" / "split.schema.json",
                               f"CONTEXT:\n{context}\nREQUEST:\n{request}\nFACTS:\n{facts or 'None.'}")
     changes = split["changes"] if split else []
+    for ch in changes:
+        ch["app"] = APP_OF[sid]
     with ThreadPoolExecutor(3) as pool:
         cost += sum(pool.map(lambda ch: run_change(model, ch, ch.get("facts", ""), context, "\n".join(
             f"- {o['title']}: {o['request']}" for o in changes if o is not ch) or "None.", sid), changes))
